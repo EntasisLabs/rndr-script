@@ -33,6 +33,25 @@ pub struct SpawnedAsset {
     pub position: [f32; 3],
 }
 
+/// A vehicle placed in a game level (backed by `rndr_game::vehicle`).
+#[derive(Debug, Clone, Serialize)]
+pub struct VehicleSpec {
+    pub name: String,
+    pub kind: String,
+    pub position: [f32; 3],
+    pub mass: f32,
+    pub max_speed: f32,
+    pub suspension_stiffness: f32,
+}
+
+/// A ragdoll actor placed in a game level (backed by `rndr_game::ragdoll`).
+#[derive(Debug, Clone, Serialize)]
+pub struct RagdollSpec {
+    pub name: String,
+    pub rig: String,
+    pub position: [f32; 3],
+}
+
 /// A compiled 3D game level backed by `rndr_motion::Document` (the same scene
 /// representation used by `rndr_game::Level` and playable via `rndr_motion::Play`).
 #[derive(Debug, Clone)]
@@ -41,8 +60,12 @@ pub struct GameBundle {
     pub title: String,
     pub lives: u32,
     pub controls: Option<String>,
+    pub hud: Option<String>,
+    pub world: Option<String>,
     pub hero_character: Option<String>,
     pub spawned_assets: Vec<SpawnedAsset>,
+    pub vehicles: Vec<VehicleSpec>,
+    pub ragdolls: Vec<RagdollSpec>,
     pub document: Document,
     pub pieces: Vec<PlacedPiece>,
     pub rules: Vec<GameRule>,
@@ -61,6 +84,8 @@ pub fn lower_game(ext: &MirExtension) -> Result<GameBundle> {
         .to_string();
     let lives = prop_u32(&ext.items, "lives").unwrap_or(3);
     let controls = prop_str(&ext.items, "controls").map(str::to_string);
+    let hud = prop_str(&ext.items, "hud").map(str::to_string);
+    let world = prop_str(&ext.items, "world").map(str::to_string);
     let mut project = Project::new(Document::default());
 
     if let Some(sky) = prop_str(&ext.items, "sky") {
@@ -80,6 +105,8 @@ pub fn lower_game(ext: &MirExtension) -> Result<GameBundle> {
 
     let mut hero_character = None;
     let mut spawned_assets = Vec::new();
+    let mut vehicles = Vec::new();
+    let mut ragdolls = Vec::new();
     let mut rules = Vec::new();
     let mut pieces = Vec::new();
 
@@ -231,6 +258,38 @@ pub fn lower_game(ext: &MirExtension) -> Result<GameBundle> {
                     position: pos,
                 });
             }
+            "vehicle" => {
+                let name = slot_str(item, "name")?.to_string();
+                let kind = slot_str(item, "kind")?.to_string();
+                let pos = [
+                    slot_f32(item, "x")?,
+                    slot_f32(item, "y")?,
+                    slot_f32(item, "z")?,
+                ];
+                vehicles.push(VehicleSpec {
+                    name,
+                    kind,
+                    position: pos,
+                    mass: prop_f32(children, "mass").unwrap_or(1200.0),
+                    max_speed: prop_f32(children, "max_speed").unwrap_or(28.0),
+                    suspension_stiffness: prop_f32(children, "suspension_stiffness")
+                        .unwrap_or(35.0),
+                });
+            }
+            "ragdoll" => {
+                let name = slot_str(item, "name")?.to_string();
+                let rig = slot_str(item, "rig")?.to_string();
+                let pos = [
+                    slot_f32(item, "x")?,
+                    slot_f32(item, "y")?,
+                    slot_f32(item, "z")?,
+                ];
+                ragdolls.push(RagdollSpec {
+                    name,
+                    rig,
+                    position: pos,
+                });
+            }
             "rule" => {
                 let event = slot_str(item, "event")?.to_string();
                 let call = slot_call(item, "action")?;
@@ -250,8 +309,12 @@ pub fn lower_game(ext: &MirExtension) -> Result<GameBundle> {
         title,
         lives,
         controls,
+        hud,
+        world,
         hero_character,
         spawned_assets,
+        vehicles,
+        ragdolls,
         document: project.document().clone(),
         pieces,
         rules,

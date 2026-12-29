@@ -135,6 +135,13 @@ pub fn prop_u32(items: &[Item], name: &str) -> Option<u32> {
     }
 }
 
+pub fn prop_i64(items: &[Item], name: &str) -> Option<i64> {
+    match prop_slot(items, name) {
+        Some(Slot::Literal(v)) => v.as_i64(),
+        _ => None,
+    }
+}
+
 pub fn prop_bool(items: &[Item], name: &str) -> Option<bool> {
     match prop_slot(items, name) {
         Some(Slot::Literal(Value::Bool(b))) => Some(*b),

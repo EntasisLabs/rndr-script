@@ -2,18 +2,21 @@ use anyhow::{Result, bail};
 use grapheme_artifact::{MirExtension, MirExtensionItem as Item};
 use rndr_motion::MaterialGraph;
 use rndr_pipeline::{
-    LayerSurface, LinearRgb, MaterialLayer, MaterialStack, SmartMask, StackBlendMode,
+    LayerSurface, LinearRgb, MaterialLayer, MaterialStack, PbrSurfaceHints, SmartMask,
+    StackBlendMode,
 };
 
 use crate::helpers::{parse_hex_color, prop_bool, prop_f32, prop_str, prop_u32, slot_str};
 
 /// A compiled geometry-aware PBR smart-material stack (`rndr_pipeline::MaterialStack`
-/// lowered and validated into `rndr_motion::MaterialGraph`).
+/// lowered and validated into `rndr_motion::MaterialGraph`) plus PBR extension hints
+/// (clearcoat, sheen, anisotropy, subsurface).
 #[derive(Debug, Clone)]
 pub struct MaterialBundle {
     pub name: String,
     pub stack: MaterialStack,
     pub graph: MaterialGraph,
+    pub pbr_hints: PbrSurfaceHints,
 }
 
 fn hex_to_linear_rgb(hex: &str) -> Result<LinearRgb> {
@@ -166,6 +169,37 @@ pub fn lower_material(ext: &MirExtension) -> Result<MaterialBundle> {
         stack.push_layer(layer);
     }
 
+    let mut pbr_hints = PbrSurfaceHints::default();
+    if let Some(v) = prop_f32(&ext.items, "clearcoat") {
+        pbr_hints.clearcoat_factor = v.clamp(0.0, 1.0);
+    }
+    if let Some(v) = prop_f32(&ext.items, "clearcoat_roughness") {
+        pbr_hints.clearcoat_roughness = v.clamp(0.0, 1.0);
+    }
+    if let Some(hex) = prop_str(&ext.items, "sheen_color") {
+        let c = parse_hex_color(hex)?;
+        pbr_hints.sheen_color = [c.r, c.g, c.b];
+    }
+    if let Some(v) = prop_f32(&ext.items, "sheen_roughness") {
+        pbr_hints.sheen_roughness = v.clamp(0.0, 1.0);
+    }
+    if let Some(v) = prop_f32(&ext.items, "anisotropy") {
+        pbr_hints.anisotropy_strength = v.clamp(0.0, 1.0);
+    }
+    if let Some(v) = prop_f32(&ext.items, "anisotropy_rotation") {
+        pbr_hints.anisotropy_rotation = v;
+    }
+    if let Some(v) = prop_f32(&ext.items, "subsurface") {
+        pbr_hints.subsurface_strength = v.clamp(0.0, 1.0);
+    }
+    if let Some(hex) = prop_str(&ext.items, "subsurface_color") {
+        let c = parse_hex_color(hex)?;
+        pbr_hints.subsurface_color = [c.r, c.g, c.b];
+    }
+    if let Some(v) = prop_f32(&ext.items, "subsurface_extent") {
+        pbr_hints.subsurface_extent = v.max(0.0);
+    }
+
     let graph = stack
         .compile_to_material_graph()
         .map_err(|e| anyhow::anyhow!("material '{}' failed to compile: {e}", ext.name))?;
@@ -174,5 +208,6 @@ pub fn lower_material(ext: &MirExtension) -> Result<MaterialBundle> {
         name: ext.name.clone(),
         stack,
         graph,
+        pbr_hints,
     })
 }

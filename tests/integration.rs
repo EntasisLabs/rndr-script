@@ -29,6 +29,8 @@ fn syntax_catalog_prechecks_with_zero_errors_and_zero_warnings() {
         "material",
         "asset",
         "controls",
+        "hud",
+        "world",
         "app",
     ] {
         assert!(
@@ -39,18 +41,18 @@ fn syntax_catalog_prechecks_with_zero_errors_and_zero_warnings() {
 }
 
 #[test]
-fn studio_showcase_compiles_ext_ir_and_lowers_all_15_capabilities() {
+fn studio_showcase_compiles_ext_ir_and_lowers_all_17_capabilities() {
     let ir = rndr_script::emit_ext_ir(STUDIO).expect("ext-ir emission must succeed");
     assert_eq!(ir["$ir"], "grapheme-ext/1");
 
     let bundle = rndr_script::compile_source(STUDIO).expect("studio.gr must compile and lower");
-    assert_eq!(bundle.total_declarations(), 17);
+    assert_eq!(bundle.total_declarations(), 19);
 
     // 1. Screen -> mounts headlessly into rndr_core::App + UiPlugin + ViewBindings
     let screen = &bundle.screens["Studio"];
     assert_eq!(screen.window.title, "rndr Unified Studio");
     assert!(screen.glass);
-    assert_eq!(screen.embeds.len(), 11);
+    assert_eq!(screen.embeds.len(), 13);
     let (_app, _bindings) = screen
         .mount_headless()
         .expect("screen must mount headlessly");
@@ -87,7 +89,7 @@ fn studio_showcase_compiles_ext_ir_and_lowers_all_15_capabilities() {
     let doc = &bundle.docs["LaunchNotes"];
     assert!(doc.blocks().len() >= 2);
 
-    // 7. Scene3d -> evaluates Scene3d across keyframed timeline
+    // 7. Scene3d -> evaluates Scene3d across keyframed timeline + Wave 3 TAA, probes, volumetrics
     let s3d = &bundle.scenes3d["HeroStage"];
     let f0 = s3d.scene_at(0.0);
     let f60 = s3d.scene_at(60.0);
@@ -97,6 +99,9 @@ fn studio_showcase_compiles_ext_ir_and_lowers_all_15_capabilities() {
         (f60.cubes[1].position[1] - f0.cubes[1].position[1]).abs() > 0.5,
         "orb keyframe must animate Y position between frame 0 and frame 60"
     );
+    assert!(f0.taa.is_some_and(|t| t.enabled));
+    assert!(f0.volumetrics.is_some_and(|v| v.is_active()));
+    assert_eq!(f0.probes.len(), 1);
 
     // 8. Cutscene -> spawns into Sim + AnimationPlugin + evaluates 3D CutsceneBridge3d performance
     let cs = &bundle.cutscenes["Intro"];
@@ -117,11 +122,15 @@ fn studio_showcase_compiles_ext_ir_and_lowers_all_15_capabilities() {
         "3D performance bridge must drive facial morphs from speak/express cues"
     );
 
-    // 9. Game -> starts headless Play session with hero, spawned assets, controls & rules
+    // 9. Game -> starts headless Play session with hero, hud, world, vehicles, ragdolls & rules
     let game = &bundle.games["CoinRush"];
     assert_eq!(game.hero_character.as_deref(), Some("Nix"));
     assert_eq!(game.controls.as_deref(), Some("ThirdPersonRig"));
+    assert_eq!(game.hud.as_deref(), Some("ArcadeHud"));
+    assert_eq!(game.world.as_deref(), Some("FrontierWorld"));
     assert_eq!(game.spawned_assets.len(), 1);
+    assert_eq!(game.vehicles.len(), 1);
+    assert_eq!(game.ragdolls.len(), 1);
     assert_eq!(game.pieces.len(), 4);
     assert_eq!(game.rules.len(), 2);
     assert!(game.start_play().is_some());
@@ -139,24 +148,25 @@ fn studio_showcase_compiles_ext_ir_and_lowers_all_15_capabilities() {
     assert_eq!(bundle.surfaces.len(), 3);
     assert!(bundle.surfaces["Trailer"].surface_fit().is_some());
 
-    // 12. Material -> Substance-style MaterialStack compiled to MaterialGraph
+    // 12. Material -> Substance-style MaterialStack + PBR extension hints
     let mat = &bundle.materials["CobaltArmor"];
     assert!((mat.stack.patina_strength - 0.65).abs() < 1e-4);
     assert!(mat.stack.layers.len() >= 2);
+    assert!((mat.pbr_hints.clearcoat_factor - 0.45).abs() < 1e-4);
+    assert!((mat.pbr_hints.anisotropy_strength - 0.35).abs() < 1e-4);
 
-    // 13. Asset -> 7-stage Merkle-hashed rndr_pipeline DAG producing real .glb + cache hits
+    // 13. Asset -> 7-stage Merkle-hashed rndr_pipeline DAG + StreamingAssetBundle + cache hits
     let asset = &bundle.assets["AxleScout"];
+    assert!(asset.streaming_bundle);
     let mut cache = PipelineCache::new();
-    let compiled = asset
-        .compile(Some(&mat.stack), &mut cache)
-        .expect("asset 7-stage pipeline must succeed");
-    let glb_bytes = compiled
-        .glb_bytes
-        .as_deref()
-        .expect("compiled asset must include glb_bytes");
+    let sbundle = asset
+        .compile_streaming_bundle(Some(&mat.stack), mat.pbr_hints, &mut cache)
+        .expect("asset 7-stage streaming bundle must succeed");
     assert!(
-        glb_bytes.starts_with(b"glTF"),
-        "compiled asset must export valid glTF/GLB"
+        sbundle
+            .glb_for_lod(0)
+            .is_some_and(|b| b.starts_with(b"glTF")),
+        "streaming bundle LOD 0 must contain valid glTF/GLB"
     );
     let cached = asset
         .compile(Some(&mat.stack), &mut cache)
@@ -172,12 +182,30 @@ fn studio_showcase_compiles_ext_ir_and_lowers_all_15_capabilities() {
     assert_eq!(ctrl.prompts.len(), 1);
     let _cam = ctrl.camera();
 
-    // 15. App -> E2E manifest tying everything together
+    // 15. HUD -> declarative .hud.json format
+    let hud = &bundle.huds["ArcadeHud"];
+    let hud_json = hud.to_hud_json();
+    assert_eq!(hud_json["look"], "arcade");
+    assert_eq!(hud_json["parts"].as_array().unwrap().len(), 6);
+    assert_eq!(hud_json["try"]["coins"], 12);
+
+    // 16. World -> headless WorldStreamer + deterministic procedural terrain cells
+    let world = &bundle.worlds["FrontierWorld"];
+    let mut streamer = world.into_streamer().expect("world streamer must validate");
+    let diff = streamer.update(Vec3::ZERO, Vec3::new(4.0, 0.0, 0.0), &world.generator);
+    assert!(
+        !diff.loaded_cells.is_empty(),
+        "world streamer must activate cells around origin"
+    );
+
+    // 17. App -> E2E manifest tying everything together
     let app = &bundle.apps["RndrStudioApp"];
     assert_eq!(app.entry_screen.as_deref(), Some("Studio"));
     assert_eq!(app.controls.as_deref(), Some("ThirdPersonRig"));
     assert_eq!(app.game.as_deref(), Some("CoinRush"));
     assert_eq!(app.cutscene.as_deref(), Some("Intro"));
+    assert_eq!(app.hud.as_deref(), Some("ArcadeHud"));
+    assert_eq!(app.world.as_deref(), Some("FrontierWorld"));
     assert_eq!(app.includes.len(), 3);
 }
 

@@ -39,7 +39,7 @@ syntax screen {
     clause segmented <id: String> <options: Call>
     clause progress <value: Float>
     clause widget <kind: String> <id: String> <props: Call>?
-    clause embed <kind: chart | graph | space | board | doc | scene3d | cutscene | game | surface | material | asset> <target: String>
+    clause embed <kind: chart | graph | space | board | doc | scene3d | cutscene | game | surface | material | asset | hud | world> <target: String>
     clause filter <effect: Call>
     clause backdrop <effect: Call>
     clause wipe <kind: linear | blinds | barn | iris | clock | checkerboard> <progress: Float>
@@ -68,7 +68,7 @@ block UiContainer {
     clause segmented <id: String> <options: Call>
     clause progress <value: Float>
     clause widget <kind: String> <id: String> <props: Call>?
-    clause embed <kind: chart | graph | space | board | doc | scene3d | cutscene | game | surface | material | asset> <target: String>
+    clause embed <kind: chart | graph | space | board | doc | scene3d | cutscene | game | surface | material | asset | hud | world> <target: String>
     clause filter <effect: Call>
     clause backdrop <effect: Call>
     clause wipe <kind: linear | blinds | barn | iris | clock | checkerboard> <progress: Float>
@@ -228,8 +228,58 @@ syntax scene3d {
 
     clause camera block Camera3d
     at_most_one camera
+    clause taa block TaaSpec?
+    at_most_one taa
+    clause clouds block CloudsSpec?
+    at_most_one clouds
+    clause mist block MistSpec?
+    at_most_one mist
+    clause probe <name: String> <kind: sky_ground | interior_box> block ProbeSpec
     clause object <name: String> <kind: cube | sphere | cylinder | plane> block Object3d
     unique (name)
+}
+
+block TaaSpec {
+    prop enabled: Bool?
+    prop blend_factor: Float?
+    prop variance_gamma: Float?
+    prop jitter_scale: Float?
+}
+
+block CloudsSpec {
+    prop preset: custom | golden_hour?
+    prop coverage: Float?
+    prop density: Float?
+    prop base_altitude: Float?
+    prop top_altitude: Float?
+    prop detail_scale: Float?
+    prop silver_lining: Float?
+}
+
+block MistSpec {
+    prop density: Float?
+    prop base_height: Float?
+    prop ceiling_height: Float?
+    prop turbulence: Float?
+    prop color: String?
+    prop sun_scatter: Float?
+    prop max_distance: Float?
+}
+
+block ProbeSpec {
+    prop x: Float?
+    prop y: Float?
+    prop z: Float?
+    prop sx: Float?
+    prop sy: Float?
+    prop sz: Float?
+    prop intensity: Float?
+    prop specular_intensity: Float?
+    prop priority: Int(-100..=100)?
+    prop sky_color: String?
+    prop ground_color: String?
+    prop horizon_color: String?
+    prop parallax_correct: Bool?
 }
 
 block Camera3d {
@@ -307,13 +357,23 @@ syntax game {
     prop sky: day | sunset | night | space?
     prop lives: Int(1..=99)?
     prop controls: String?
+    prop hud: String?
+    prop world: String?
 
     clause hero <character: String>
     at_most_one hero
     clause spawn_asset <name: String> <asset: String> at <x: Float> <y: Float> <z: Float>
+    clause vehicle <name: String> <kind: buggy | hover | mech | boat> at <x: Float> <y: Float> <z: Float> block VehicleSpec?
+    clause ragdoll <name: String> <rig: String> at <x: Float> <y: Float> <z: Float>
     clause place <piece: wall | floor | ramp | stairs | platform | mover | crates | coin_row | coin_arc | hammer | lava | door | checkpoint | goal> at <x: Float> <y: Float> <z: Float>
     clause block_obj <name: String> <role: solid | scenery | loose | coin | danger | goal | checkpoint | door | enemy | hero> block GameObj
     clause rule on <event: coin | hurt | win | lose | start | checkpoint> <action: Call>
+}
+
+block VehicleSpec {
+    prop mass: Float?
+    prop max_speed: Float?
+    prop suspension_stiffness: Float?
 }
 
 block GameObj {
@@ -372,6 +432,15 @@ syntax material {
     prop primary_color: String?
     prop secondary_color: String?
     prop accent_color: String?
+    prop clearcoat: Float?
+    prop clearcoat_roughness: Float?
+    prop sheen_color: String?
+    prop sheen_roughness: Float?
+    prop anisotropy: Float?
+    prop anisotropy_rotation: Float?
+    prop subsurface: Float?
+    prop subsurface_color: String?
+    prop subsurface_extent: Float?
 
     clause layer <name: String> block MatLayer
 }
@@ -404,6 +473,8 @@ syntax asset {
     prop material: String?
     prop rig: none | biped | quadruped | winged_dragon | serpentine | asymmetric_mech?
     prop lod_ratios: Call?
+    prop streaming_bundle: Bool?
+    prop collision_proxy: none | convex_hull | compound_box?
 
     clause sdf <op: union | smooth_union | subtract | smooth_subtract> <shape: sphere | ellipsoid | capsule | rounded_box | tapered_limb | curved_horn | torus> block SdfShape
     clause attach <name: String> <kind: curved_horn | fang_tooth | claw | tail_spike | armor_plate | wing_membrane> on <bone: String> block AttachSpec?
@@ -464,7 +535,69 @@ block PromptSpec {
     prop range: Float?
 }
 
-// ── 15. End-to-End Application Manifest (`app`) ──────────────────────────────
+// ── 15. Declarative Game HUDs (`rndr_motion_ui` `.hud.json`) ─────────────────
+
+syntax hud {
+    prop look: arcade | clean | cozy | legend | visor?
+
+    clause part <kind: hero | clock | count | words | map | goals | bag | rank | title | letter | hits> block HudPart?
+    clause preview <key: String> <value: String>
+    required part
+}
+
+block HudPart {
+    prop at: top_left | top | top_right | left | middle | right | bottom_left | bottom | bottom_right?
+    prop size: Float?
+    prop behind: Bool?
+    prop show: String?
+    prop sign: String?
+    prop power: String?
+    prop seconds: String?
+    prop name: String?
+    prop value: String?
+    prop of: Float?
+    prop words: String?
+    prop title: String?
+    prop above: String?
+    prop from: String?
+    prop far: Float?
+    prop north: Bool?
+    prop dark: Float?
+    prop level: String?
+    prop places: Int(1..=16)?
+    prop chosen: String?
+
+    clause goal <words: String> <done: String>
+    clause item <name: String> <sign: String>
+}
+
+// ── 16. Open-World Spatial Streaming (`rndr_motion::streaming`) ──────────────
+
+syntax world {
+    prop cell_size: Float?
+    prop active_ring: Float?
+    prop prefetch_ring: Float?
+    prop unload_ring: Float?
+    prop hlod_distance: Float?
+    prop lookahead_seconds: Float?
+    prop max_active_cells: Int(1..=1000)?
+    prop max_triangles: Int(1000..=10000000)?
+    prop max_loads_per_frame: Int(1..=64)?
+    prop props_per_cell: Int(0..=200)?
+
+    clause terrain block TerrainSpec
+    at_most_one terrain
+}
+
+block TerrainSpec {
+    prop subdivisions: Int(2..=128)?
+    prop height_scale: Float?
+    prop frequency: Float?
+    prop seed: Int(0..=1000000)?
+    prop octaves: Int(1..=8)?
+}
+
+// ── 17. End-to-End Application Manifest (`app`) ──────────────────────────────
 
 syntax app {
     prop title: String?
@@ -472,7 +605,9 @@ syntax app {
     prop controls: String?
     prop game: String?
     prop cutscene: String?
+    prop hud: String?
+    prop world: String?
     prop out_dir: String?
 
-    clause include <kind: screen | chart | graph | space | board | doc | scene3d | cutscene | game | character | surface | material | asset | controls> <target: String>
+    clause include <kind: screen | chart | graph | space | board | doc | scene3d | cutscene | game | character | surface | material | asset | controls | hud | world> <target: String>
 }

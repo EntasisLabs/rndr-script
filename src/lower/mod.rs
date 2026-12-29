@@ -8,11 +8,13 @@ pub mod cutscene;
 pub mod doc;
 pub mod game;
 pub mod graph;
+pub mod hud;
 pub mod material;
 pub mod scene3d;
 pub mod screen;
 pub mod space;
 pub mod surface;
+pub mod world;
 
 use std::collections::BTreeMap;
 
@@ -30,13 +32,15 @@ use cutscene::CutsceneBundle;
 use doc::DocBundle;
 use game::GameBundle;
 use graph::GraphBundle;
+use hud::HudBundle;
 use material::MaterialBundle;
 use scene3d::Scene3dBundle;
 use screen::ScreenBundle;
 use space::SpaceBundle;
 use surface::SurfaceSpec;
+use world::WorldBundle;
 
-/// Complete lowered output of an `rndr-script` `.gr` file across all 15 capabilities.
+/// Complete lowered output of an `rndr-script` `.gr` file across all 17 capabilities.
 #[derive(Debug, Default)]
 pub struct Bundle {
     pub screens: BTreeMap<String, ScreenBundle>,
@@ -53,6 +57,8 @@ pub struct Bundle {
     pub materials: BTreeMap<String, MaterialBundle>,
     pub assets: BTreeMap<String, AssetBundle>,
     pub controls: BTreeMap<String, ControlsBundle>,
+    pub huds: BTreeMap<String, HudBundle>,
+    pub worlds: BTreeMap<String, WorldBundle>,
     pub apps: BTreeMap<String, AppManifest>,
 }
 
@@ -73,6 +79,8 @@ pub struct BundleSummary {
     pub materials: Vec<String>,
     pub assets: Vec<String>,
     pub controls: Vec<String>,
+    pub huds: Vec<String>,
+    pub worlds: Vec<String>,
     pub apps: Vec<String>,
 }
 
@@ -93,6 +101,8 @@ impl Bundle {
             materials: self.materials.keys().cloned().collect(),
             assets: self.assets.keys().cloned().collect(),
             controls: self.controls.keys().cloned().collect(),
+            huds: self.huds.keys().cloned().collect(),
+            worlds: self.worlds.keys().cloned().collect(),
             apps: self.apps.keys().cloned().collect(),
         }
     }
@@ -112,6 +122,8 @@ impl Bundle {
             + self.materials.len()
             + self.assets.len()
             + self.controls.len()
+            + self.huds.len()
+            + self.worlds.len()
             + self.apps.len()
     }
 
@@ -131,6 +143,8 @@ impl Bundle {
             "material" => self.materials.contains_key(target),
             "asset" => self.assets.contains_key(target),
             "controls" => self.controls.contains_key(target),
+            "hud" => self.huds.contains_key(target),
+            "world" => self.worlds.contains_key(target),
             "app" => self.apps.contains_key(target),
             _ => false,
         }
@@ -211,6 +225,14 @@ pub fn lower_extensions(extensions: &[MirExtension]) -> Result<Bundle> {
                     .controls
                     .insert(ext.name.clone(), controls::lower_controls(ext)?);
             }
+            "hud" => {
+                bundle.huds.insert(ext.name.clone(), hud::lower_hud(ext)?);
+            }
+            "world" => {
+                bundle
+                    .worlds
+                    .insert(ext.name.clone(), world::lower_world(ext)?);
+            }
             "app" => {
                 bundle.apps.insert(ext.name.clone(), app::lower_app(ext)?);
             }
@@ -267,6 +289,16 @@ pub fn lower_extensions(extensions: &[MirExtension]) -> Result<Bundle> {
         {
             bail!("game '{}' references unknown controls '{}'", g.name, ctrl);
         }
+        if let Some(hud) = &g.hud
+            && !bundle.huds.contains_key(hud)
+        {
+            bail!("game '{}' references unknown hud '{}'", g.name, hud);
+        }
+        if let Some(world) = &g.world
+            && !bundle.worlds.contains_key(world)
+        {
+            bail!("game '{}' references unknown world '{}'", g.name, world);
+        }
         for sa in &g.spawned_assets {
             if !bundle.assets.contains_key(&sa.asset) {
                 bail!(
@@ -274,6 +306,18 @@ pub fn lower_extensions(extensions: &[MirExtension]) -> Result<Bundle> {
                     g.name,
                     sa.asset,
                     sa.name
+                );
+            }
+        }
+        for rd in &g.ragdolls {
+            let exists =
+                bundle.characters.contains_key(&rd.rig) || bundle.assets.contains_key(&rd.rig);
+            if !exists {
+                bail!(
+                    "game '{}' ragdoll '{}' references unknown character/asset '{}'",
+                    g.name,
+                    rd.name,
+                    rd.rig
                 );
             }
         }
@@ -303,6 +347,16 @@ pub fn lower_extensions(extensions: &[MirExtension]) -> Result<Bundle> {
             && !bundle.cutscenes.contains_key(cs)
         {
             bail!("app '{}' references unknown cutscene '{}'", app.name, cs);
+        }
+        if let Some(hud) = &app.hud
+            && !bundle.huds.contains_key(hud)
+        {
+            bail!("app '{}' references unknown hud '{}'", app.name, hud);
+        }
+        if let Some(world) = &app.world
+            && !bundle.worlds.contains_key(world)
+        {
+            bail!("app '{}' references unknown world '{}'", app.name, world);
         }
         for inc in &app.includes {
             if !bundle.has_declaration(&inc.kind, &inc.target) {

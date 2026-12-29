@@ -1,4 +1,4 @@
-// Unified showcase exercising all 15 rndr capabilities in one Grapheme DSL file.
+// Unified showcase exercising all 17 rndr capabilities in one Grapheme DSL file.
 
 character Nix {
     preset: simple
@@ -77,6 +77,16 @@ scene3d HeroStage {
     frames: 120
     sky: sunset
     camera { yaw: 0.5 pitch: 0.25 distance: 5.5 }
+    taa { enabled: true blend_factor: 0.12 variance_gamma: 1.25 }
+    clouds { preset: golden_hour coverage: 0.55 density: 0.85 }
+    mist { density: 0.04 base_height: 0.0 ceiling_height: 8.0 color: "#8aa4c2" }
+    probe "StageBounce" sky_ground {
+        x: 0.0 y: 2.0 z: 0.0
+        sx: 10.0 sy: 6.0 sz: 10.0
+        sky_color: "#8ab8f2"
+        ground_color: "#38322c"
+        intensity: 1.1
+    }
     object "pedestal" cylinder {
         x: 0.0 y: -0.5 z: 0.0
         scale: 1.5
@@ -132,6 +142,9 @@ material CobaltArmor {
     primary_color: "#2a5298"
     secondary_color: "#8c929e"
     accent_color: "#6b3819"
+    clearcoat: 0.45
+    clearcoat_roughness: 0.15
+    anisotropy: 0.35
     layer "EdgeChips" {
         color: "#cfd6e0"
         roughness: 0.25
@@ -154,6 +167,8 @@ asset AxleScout {
     material: "CobaltArmor"
     rig: asymmetric_mech
     lod_ratios: ratios(1.0, 0.5)
+    streaming_bundle: true
+    collision_proxy: convex_hull
 
     sdf union rounded_box { x: 0.0 y: 0.9 z: 0.0 sx: 0.38 sy: 0.45 sz: 0.28 rounding: 0.06 }
     sdf smooth_union sphere { x: 0.0 y: 1.55 z: 0.0 radius: 0.24 blend: 0.08 }
@@ -179,13 +194,48 @@ controls ThirdPersonRig {
     prompt "interact" "Inspect Mech" { hold_seconds: 0.25 range: 3.0 }
 }
 
+hud ArcadeHud {
+    look: arcade
+    part hero { at: top_left power: "{stamina}" }
+    part clock { at: top seconds: "99 - {seconds}" name: "Round {round}" }
+    part count { at: top_right sign: "coin" value: "{coins}" }
+    part map { at: bottom_right far: 18.0 name: "{place}" north: true }
+    part words { at: bottom words: "Hurry!" show: "{seconds} > 80" }
+    part hits
+    preview "stamina" "0.75"
+    preview "coins" "12"
+    preview "round" "1"
+    preview "place" "Highland Ridge"
+}
+
+world FrontierWorld {
+    cell_size: 32.0
+    active_ring: 48.0
+    prefetch_ring: 80.0
+    unload_ring: 104.0
+    hlod_distance: 72.0
+    max_active_cells: 25
+    props_per_cell: 6
+    terrain {
+        subdivisions: 16
+        height_scale: 8.5
+        frequency: 0.03
+        seed: 2026
+        octaves: 4
+    }
+}
+
 game CoinRush {
     title: "Coin Rush"
     sky: day
     lives: 3
     controls: "ThirdPersonRig"
+    hud: "ArcadeHud"
+    world: "FrontierWorld"
     hero "Nix"
     spawn_asset "ScoutUnit" "AxleScout" at 3 0 6
+    vehicle "DuneRunner" buggy at -4 0 8 { mass: 1150.0 max_speed: 32.0 suspension_stiffness: 38.0 }
+    ragdoll "TrainingDummy" "Nix" at 5 0 10
     place coin_row at 0 0 5
     place hammer at 0 0 9
     place goal at 0 0 14
@@ -235,7 +285,7 @@ screen Studio {
         column "content" {
             gap: 12
             heading "rndr Unified Studio"
-            text "All 15 rndr capabilities declared end-to-end in one Grapheme file."
+            text "All 17 rndr capabilities declared end-to-end in one Grapheme file."
             segmented "mode" options("Design", "Animate", "Play")
             button "export" "Export All" { variant: primary action: "export_all" }
             embed chart "QuarterlyRevenue"
@@ -249,6 +299,8 @@ screen Studio {
             embed surface "DevShell"
             embed material "CobaltArmor"
             embed asset "AxleScout"
+            embed hud "ArcadeHud"
+            embed world "FrontierWorld"
         }
     }
     backdrop glass_blur(radius: 18)
@@ -261,6 +313,8 @@ app RndrStudioApp {
     controls: "ThirdPersonRig"
     game: "CoinRush"
     cutscene: "Intro"
+    hud: "ArcadeHud"
+    world: "FrontierWorld"
     out_dir: "dist"
     include material "CobaltArmor"
     include asset "AxleScout"

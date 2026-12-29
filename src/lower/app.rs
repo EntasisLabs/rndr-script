@@ -21,6 +21,8 @@ pub struct AppManifest {
     pub controls: Option<String>,
     pub game: Option<String>,
     pub cutscene: Option<String>,
+    pub hud: Option<String>,
+    pub world: Option<String>,
     pub out_dir: Option<String>,
     pub includes: Vec<AppInclude>,
 }
@@ -33,6 +35,8 @@ pub fn lower_app(ext: &MirExtension) -> Result<AppManifest> {
     let controls = prop_str(&ext.items, "controls").map(str::to_string);
     let game = prop_str(&ext.items, "game").map(str::to_string);
     let cutscene = prop_str(&ext.items, "cutscene").map(str::to_string);
+    let hud = prop_str(&ext.items, "hud").map(str::to_string);
+    let world = prop_str(&ext.items, "world").map(str::to_string);
     let out_dir = prop_str(&ext.items, "out_dir").map(str::to_string);
 
     let mut includes = Vec::new();
@@ -56,6 +60,8 @@ pub fn lower_app(ext: &MirExtension) -> Result<AppManifest> {
         controls,
         game,
         cutscene,
+        hud,
+        world,
         out_dir,
         includes,
     })

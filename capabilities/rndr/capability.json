@@ -1,7 +1,7 @@
 {
   "$schema": "grapheme.capability/v1",
   "id": "rndr",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "grapheme_version": ">=0.16.0",
   "runtime": {
     "kind": "gr",
@@ -9,7 +9,7 @@
   },
   "cli": {
     "command": "rndr",
-    "summary": "Unified end-to-end declarative DSL for all 15 rndr capabilities",
+    "summary": "Unified end-to-end declarative DSL for all 17 rndr capabilities",
     "entry": "rndr"
   },
   "compiler": {

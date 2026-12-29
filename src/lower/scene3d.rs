@@ -3,25 +3,36 @@ use grapheme_artifact::{MirExtension, MirExtensionItem as Item};
 use rndr_core::Color;
 use rndr_motion::glam::Vec3;
 use rndr_motion::{
-    Document, Ease, Edit, Key, Look, Object, OrbitCamera, Project, Role, Scene3d, Shape, SkyKind,
-    Track,
+    Document, Ease, Edit, GroundMist, Key, LightProbe, Look, Object, OrbitCamera, Project, Role,
+    Scene3d, Shape, SkyKind, TaaConfig, Track, VolumetricAtmosphere, VolumetricClouds,
 };
 
-use crate::helpers::{parse_hex_color, prop_f32, prop_str, prop_u32, slot_f32, slot_str, slot_u32};
+use crate::helpers::{
+    parse_hex_color, prop_bool, prop_f32, prop_i64, prop_str, prop_u32, slot_f32, slot_str,
+    slot_u32,
+};
 
-/// A compiled `rndr_motion::Document` with camera defaults and keyframe tracks.
+/// A compiled `rndr_motion::Document` with camera defaults, keyframe tracks,
+/// and Wave 3 rendering quality settings (TAA, local SH probes, volumetric atmosphere).
 #[derive(Debug, Clone)]
 pub struct Scene3dBundle {
     pub name: String,
     pub document: Document,
     pub camera: OrbitCamera,
     pub keyframes: Vec<(String, u32, [f32; 3])>,
+    pub taa: Option<TaaConfig>,
+    pub volumetrics: Option<VolumetricAtmosphere>,
+    pub probes: Vec<LightProbe>,
 }
 
 impl Scene3dBundle {
-    /// Evaluate the 3D scene at a given frame index.
+    /// Evaluate the 3D scene at a given frame index, applying TAA, probes, and volumetrics.
     pub fn scene_at(&self, frame: f32) -> Scene3d {
-        self.document.scene(frame, self.camera)
+        let mut scene = self.document.scene(frame, self.camera);
+        scene.taa = self.taa;
+        scene.volumetrics = self.volumetrics;
+        scene.probes = self.probes.clone();
+        scene
     }
 }
 
@@ -46,6 +57,9 @@ pub fn lower_scene3d(ext: &MirExtension) -> Result<Scene3dBundle> {
 
     let mut camera = OrbitCamera::default();
     let mut keyframes = Vec::new();
+    let mut taa: Option<TaaConfig> = None;
+    let mut volumetrics: Option<VolumetricAtmosphere> = None;
+    let mut probes: Vec<LightProbe> = Vec::new();
 
     for item in &ext.items {
         let Item::Clause {
@@ -65,6 +79,144 @@ pub fn lower_scene3d(ext: &MirExtension) -> Result<Scene3dBundle> {
                 if let Some(d) = prop_f32(children, "distance") {
                     camera.distance = d;
                 }
+            }
+            "taa" => {
+                let mut cfg = TaaConfig::default();
+                if let Some(en) = prop_bool(children, "enabled") {
+                    cfg.enabled = en;
+                }
+                if let Some(bf) = prop_f32(children, "blend_factor") {
+                    cfg.blend_factor = bf;
+                }
+                if let Some(vg) = prop_f32(children, "variance_gamma") {
+                    cfg.variance_gamma = vg;
+                }
+                if let Some(js) = prop_f32(children, "jitter_scale") {
+                    cfg.jitter_scale = js;
+                }
+                taa = Some(cfg.sanitized());
+            }
+            "clouds" => {
+                let mut atmo = volumetrics.unwrap_or_default();
+                let mut clouds = if prop_str(children, "preset") == Some("golden_hour") {
+                    VolumetricAtmosphere::golden_hour_clouds().clouds
+                } else {
+                    VolumetricClouds {
+                        enabled: true,
+                        ..VolumetricClouds::default()
+                    }
+                };
+                if let Some(v) = prop_f32(children, "coverage") {
+                    clouds.coverage = v;
+                }
+                if let Some(v) = prop_f32(children, "density") {
+                    clouds.density = v;
+                }
+                if let Some(v) = prop_f32(children, "base_altitude") {
+                    clouds.base_altitude = v;
+                }
+                if let Some(v) = prop_f32(children, "top_altitude") {
+                    clouds.top_altitude = v;
+                }
+                if let Some(v) = prop_f32(children, "detail_scale") {
+                    clouds.detail_scale = v;
+                }
+                if let Some(v) = prop_f32(children, "silver_lining") {
+                    clouds.silver_lining = v;
+                }
+                atmo.clouds = clouds;
+                volumetrics = Some(atmo);
+            }
+            "mist" => {
+                let mut atmo = volumetrics.unwrap_or_default();
+                let mut mist = GroundMist {
+                    enabled: true,
+                    ..GroundMist::default()
+                };
+                if let Some(v) = prop_f32(children, "density") {
+                    mist.density = v;
+                }
+                if let Some(v) = prop_f32(children, "base_height") {
+                    mist.base_height = v;
+                }
+                if let Some(v) = prop_f32(children, "ceiling_height") {
+                    mist.ceiling_height = v;
+                }
+                if let Some(v) = prop_f32(children, "turbulence") {
+                    mist.turbulence = v;
+                }
+                if let Some(hex) = prop_str(children, "color") {
+                    let c = parse_hex_color(hex)?;
+                    mist.color = [c.r, c.g, c.b];
+                }
+                if let Some(v) = prop_f32(children, "sun_scatter") {
+                    mist.sun_scatter = v;
+                }
+                if let Some(v) = prop_f32(children, "max_distance") {
+                    mist.max_distance = v;
+                }
+                atmo.mist = mist;
+                volumetrics = Some(atmo);
+            }
+            "probe" => {
+                let kind = slot_str(item, "kind")?;
+                let pos = Vec3::new(
+                    prop_f32(children, "x").unwrap_or(0.0),
+                    prop_f32(children, "y").unwrap_or(2.0),
+                    prop_f32(children, "z").unwrap_or(0.0),
+                );
+                let half_extents = Vec3::new(
+                    prop_f32(children, "sx").unwrap_or(8.0),
+                    prop_f32(children, "sy").unwrap_or(5.0),
+                    prop_f32(children, "sz").unwrap_or(8.0),
+                );
+                let sky_rgb = match prop_str(children, "sky_color") {
+                    Some(hex) => {
+                        let c = parse_hex_color(hex)?;
+                        [c.r, c.g, c.b]
+                    }
+                    None => [0.55, 0.72, 0.95],
+                };
+                let ground_rgb = match prop_str(children, "ground_color") {
+                    Some(hex) => {
+                        let c = parse_hex_color(hex)?;
+                        [c.r, c.g, c.b]
+                    }
+                    None => [0.22, 0.20, 0.18],
+                };
+                let horizon_rgb = match prop_str(children, "horizon_color") {
+                    Some(hex) => {
+                        let c = parse_hex_color(hex)?;
+                        [c.r, c.g, c.b]
+                    }
+                    None => [0.68, 0.74, 0.80],
+                };
+                let mut probe = match kind {
+                    "sky_ground" => {
+                        LightProbe::sky_ground(pos, half_extents, sky_rgb, ground_rgb, horizon_rgb)
+                    }
+                    "interior_box" => LightProbe::interior_box(
+                        pos,
+                        half_extents,
+                        sky_rgb,
+                        ground_rgb,
+                        horizon_rgb,
+                    ),
+                    other => bail!("unsupported probe kind '{other}'"),
+                };
+                if let Some(v) = prop_f32(children, "intensity") {
+                    probe.intensity = v;
+                }
+                if let Some(v) = prop_f32(children, "specular_intensity") {
+                    probe.specular_intensity = v;
+                }
+                if let Some(p) = prop_i64(children, "priority") {
+                    probe.priority = p as i32;
+                }
+                if let Some(pc) = prop_bool(children, "parallax_correct") {
+                    probe.parallax_correct = pc;
+                }
+                probes.push(probe);
             }
             "object" => {
                 let name = slot_str(item, "name")?;
@@ -143,6 +295,9 @@ pub fn lower_scene3d(ext: &MirExtension) -> Result<Scene3dBundle> {
         document: project.document().clone(),
         camera,
         keyframes,
+        taa,
+        volumetrics,
+        probes,
     })
 }
 

@@ -4,12 +4,12 @@ use rndr_motion::glam::{Quat, Vec3};
 use rndr_pipeline::{
     AnatomyAttachment, AnatomyKind, AssetPipeline, AssetRecipe, BakeStageSpec, CompiledAsset,
     FullPipelineExecutor, GeometrySource, LodStageSpec, MaterialStack, MaterialStageSpec,
-    PipelineCache, RetopoStageSpec, RigStageSpec, SdfBoolOp, SdfField, SdfNode, SdfPrimitive,
-    SkeletonTemplate,
+    PbrSurfaceHints, PipelineCache, ProxyBuildConfig, RetopoStageSpec, RigStageSpec, SdfBoolOp,
+    SdfField, SdfNode, SdfPrimitive, SkeletonTemplate, StreamingAssetBundle,
 };
 use serde::Serialize;
 
-use crate::helpers::{call_f32s, prop_f32, prop_str, prop_u32, slot_str};
+use crate::helpers::{call_f32s, prop_bool, prop_f32, prop_str, prop_u32, slot_str};
 
 /// Optional PBD cloth simulation attachment spec for a rigged asset.
 #[derive(Debug, Clone, Serialize)]
@@ -33,6 +33,8 @@ pub struct AssetBundle {
     pub rig_kind: String,
     pub attachments: Vec<AnatomyAttachment>,
     pub cloths: Vec<ClothAttachmentSpec>,
+    pub streaming_bundle: bool,
+    pub collision_proxy: String,
 }
 
 impl AssetBundle {
@@ -55,6 +57,18 @@ impl AssetBundle {
         }
         AssetPipeline::compile(&self.recipe, cache, &executor)
             .map_err(|e| anyhow::anyhow!("asset '{}' pipeline failed: {e}", self.name))
+    }
+
+    /// Compile and package a multi-LOD [`StreamingAssetBundle`] with Forsyth
+    /// vertex-cache optimization, collision proxy, and PBR surface hints.
+    pub fn compile_streaming_bundle(
+        &self,
+        material_override: Option<&MaterialStack>,
+        pbr_hints: PbrSurfaceHints,
+        cache: &mut PipelineCache,
+    ) -> Result<StreamingAssetBundle> {
+        let compiled = self.compile(material_override, cache)?;
+        Ok(compiled.to_streaming_bundle(&ProxyBuildConfig::default(), pbr_hints))
     }
 }
 
@@ -304,6 +318,11 @@ pub fn lower_asset(ext: &MirExtension) -> Result<AssetBundle> {
         ..LodStageSpec::default()
     };
 
+    let streaming_bundle = prop_bool(&ext.items, "streaming_bundle").unwrap_or(false);
+    let collision_proxy = prop_str(&ext.items, "collision_proxy")
+        .unwrap_or("convex_hull")
+        .to_string();
+
     Ok(AssetBundle {
         name: ext.name.clone(),
         recipe,
@@ -311,5 +330,7 @@ pub fn lower_asset(ext: &MirExtension) -> Result<AssetBundle> {
         rig_kind,
         attachments,
         cloths,
+        streaming_bundle,
+        collision_proxy,
     })
 }

@@ -26,14 +26,17 @@ cargo run -- check examples/studio.gr
 cargo run -- build examples/studio.gr --out dist
 ```
 
-Running `build` on `examples/studio.gr` compiles all 15 capabilities and writes ready-to-use files to `dist/`:
+Running `build` on `examples/studio.gr` compiles all 17 capabilities and writes ready-to-use files to `dist/`:
 
 ```text
 dist/
 ├── AxleScout.glb              # Sculpted, rigged, textured 3D mech (glTF binary)
+├── AxleScout.bundle.json      # Multi-LOD streaming bundle + collision proxy
 ├── Nix.glb                    # Stylized procedural character rig (glTF binary)
 ├── CobaltArmor.material.json  # Compiled PBR material graph
-├── HeroStage.scene.json       # Keyframed 3D scene
+├── HeroStage.scene.json       # Keyframed 3D scene (TAA, probes, volumetric sky)
+├── ArcadeHud.hud.json         # Declarative game HUD overlay
+├── FrontierWorld.world.json   # Open-world spatial streaming & terrain config
 ├── Architecture.canvas.json   # Infinite-canvas whiteboard document
 ├── LaunchNotes.md             # Structured Markdown document
 ├── RndrStudioApp.app.json     # End-to-end application manifest
@@ -162,9 +165,9 @@ cutscene Intro {
 }
 ```
 
-### 4. Controls, Games & Complete App Manifests
+### 4. Open Worlds, HUDs, Games & Complete App Manifests
 
-Wire up camera presets, rebindable controls, interactive HUD prompts, a playable level with spawned assets and event rules, and a top-level `app` declaration that ties the whole project together:
+Wire up camera presets, rebindable controls, a declarative game HUD, an open-world terrain streamer, a playable level with vehicles and spawned assets, and a top-level `app` declaration that ties the whole project together:
 
 ```grapheme
 controls ThirdPersonRig {
@@ -179,13 +182,33 @@ controls ThirdPersonRig {
     prompt "interact" "Inspect Mech" { hold_seconds: 0.25 range: 3.0 }
 }
 
+hud ArcadeHud {
+    look: arcade
+    part hero { at: top_left power: "{stamina}" }
+    part count { at: top_right sign: "coin" value: "{coins}" }
+    part map { at: bottom_right far: 18.0 name: "{place}" north: true }
+    part hits
+    preview "coins" "12"
+}
+
+world FrontierWorld {
+    cell_size: 32.0
+    active_ring: 48.0
+    prefetch_ring: 80.0
+    unload_ring: 104.0
+    terrain { subdivisions: 16 height_scale: 8.5 seed: 2026 octaves: 4 }
+}
+
 game CoinRush {
     title: "Coin Rush"
     sky: day
     lives: 3
     controls: "ThirdPersonRig"
+    hud: "ArcadeHud"
+    world: "FrontierWorld"
     hero "Nix"
     spawn_asset "ScoutUnit" "AxleScout" at 3 0 6
+    vehicle "DuneRunner" buggy at -4 0 8 { mass: 1150.0 max_speed: 32.0 }
     place coin_row at 0 0 5
     place goal at 0 0 14
     rule on coin say("Nice!")
@@ -198,6 +221,8 @@ app RndrStudioApp {
     controls: "ThirdPersonRig"
     game: "CoinRush"
     cutscene: "Intro"
+    hud: "ArcadeHud"
+    world: "FrontierWorld"
     out_dir: "dist"
     include material "CobaltArmor"
     include asset "AxleScout"
@@ -205,7 +230,7 @@ app RndrStudioApp {
 }
 ```
 
-For a complete file exercising all 15 capabilities together, see [`examples/studio.gr`](examples/studio.gr).
+For a complete file exercising all 17 capabilities together, see [`examples/studio.gr`](examples/studio.gr).
 
 ---
 
@@ -222,14 +247,16 @@ Every top-level declaration in `rndr-script` maps to a native `rndr` capability:
 | `board` | Infinite-canvas whiteboards with shapes, sticky notes, and connectors | `.canvas.json` |
 | `doc` | Rich Markdown documents with structured callouts and sections | `.md` |
 | `surface` | Embedded terminal, web browser, or video/audio media panels | Surface configuration |
-| `scene3d` | Keyframed 3D scenes with cameras, lights, and animated primitives | `.scene.json` |
-| `material` | Layered PBR materials with procedural wear, grime, fabric, and patina masks | `.material.json` |
-| `asset` | Procedural 3D assets (SDF sculpting, retopology, UVs, baking, rigging, LODs) | `.glb` |
-| `character` | Stylized procedural humanoid characters with hair, eyes, and accessories | `.glb` |
+| `scene3d` | Keyframed 3D scenes with TAA, local SH light probes, volumetric clouds, and mist | `.scene.json` |
+| `material` | Layered PBR materials with wear masks, patina, clearcoat, sheen, and anisotropy | `.material.json` |
+| `asset` | Procedural 3D assets (SDF sculpting, retopo, UVs, baking, rigging, LODs, bundles) | `.glb`, `.bundle.json` |
+| `character` | Stylized procedural humanoid characters with hair, outfits, and sliders | `.glb` |
 | `cutscene` | 2D cel animation and 3D actor performances (lip-sync, expressions, gaze, IK) | Animation & performance rig |
 | `controls` | First/third-person camera presets, input bindings, and interaction prompts | Camera & input config |
-| `game` | Playable 3D levels with hero characters, spawned assets, obstacles, and rules | Playable game scene |
-| `app` | Top-level project manifest linking screens, controls, games, cutscenes, and assets | `.app.json` |
+| `hud` | Declarative game HUD overlays (health, timers, counters, minimaps, quest goals) | `.hud.json` |
+| `world` | Open-world spatial streaming grids, hysteresis residency, and procedural terrain | `.world.json` |
+| `game` | Playable 3D levels with heroes, vehicles, ragdolls, spawned assets, and rules | Playable game scene |
+| `app` | Top-level project manifest linking screens, HUDs, worlds, controls, games, and assets | `.app.json` |
 
 ---
 
@@ -259,7 +286,7 @@ cargo run -- catalog
 
 ## Platform Notes
 
-- All 15 capabilities compile, validate, and pass the test suite (`cargo test`) headlessly with no GPU or audio device required.
+- All 17 capabilities compile, validate, and pass the test suite (`cargo test`) headlessly with no GPU or audio device required.
 - Enabling direct desktop game runtime execution via the optional `game-runtime` Cargo feature requires system audio/input headers (`alsa` and `udev` development packages on Linux).
 
 ## License

@@ -102,15 +102,38 @@ fn build_artifacts(path: &Path, out_dir: &Path) -> Result<()> {
 
     let mut cache = PipelineCache::new();
     for (name, asset) in &bundle.assets {
-        let mat_override = asset
+        let linked_mat = asset
             .material_ref
             .as_deref()
-            .and_then(|m| bundle.materials.get(m))
-            .map(|m| &m.stack);
+            .and_then(|m| bundle.materials.get(m));
+        let mat_override = linked_mat.map(|m| &m.stack);
+        let pbr_hints = linked_mat.map(|m| m.pbr_hints).unwrap_or_default();
         let compiled = asset.compile(mat_override, &mut cache)?;
         if let Some(glb_bytes) = &compiled.glb_bytes {
             fs::write(out_dir.join(format!("{name}.glb")), glb_bytes)?;
         }
+        if asset.streaming_bundle {
+            let sbundle = compiled
+                .to_streaming_bundle(&rndr_pipeline::ProxyBuildConfig::default(), pbr_hints);
+            fs::write(
+                out_dir.join(format!("{name}.bundle.json")),
+                serde_json::to_string_pretty(&sbundle)?,
+            )?;
+        }
+    }
+
+    for (name, hud) in &bundle.huds {
+        fs::write(
+            out_dir.join(format!("{name}.hud.json")),
+            serde_json::to_string_pretty(&hud.to_hud_json())?,
+        )?;
+    }
+
+    for (name, world) in &bundle.worlds {
+        fs::write(
+            out_dir.join(format!("{name}.world.json")),
+            serde_json::to_string_pretty(world)?,
+        )?;
     }
 
     for (name, app) in &bundle.apps {
