@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.95"
 license = "MIT"
-repository = "https://github.com/EntasisLabs/rndr-dsl"
+repository = "https://github.com/EntasisLabs/rndr-script"
 description = "Unified declarative DSL for all rndr capabilities, built on Grapheme syntax expansion (RFC-0021)"
 
 [dependencies]
