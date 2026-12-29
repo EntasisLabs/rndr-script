@@ -1,0 +1,349 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// rndr Declarative DSL — Grapheme Syntax Expansion (RFC-0021 / grapheme-syntax/1)
+//
+// Unified declarative grammar covering all 11 rndr capabilities:
+//   screen    — Desktop UI & windowing (rndr_core, rndr_ui, rndr_view, rndr_paint)
+//   chart     — 10 chart families (rndr_chart)
+//   graph     — Force-directed node-link graphs (rndr_graph)
+//   space     — 3D glowing fibers & camera travel (rndr_space)
+//   board     — Infinite canvas / whiteboard documents (rndr_canvas)
+//   doc       — Live Markdown & Liquid Markdown fences (rndr_liquid, rndr_markdown)
+//   scene3d   — Animated 3D scenes with live canvases (rndr_motion)
+//   cutscene  — 2D/2.5D/3D anime & cutscene animation (rndr_animation)
+//   game      — 3D game levels, physics, pieces & rules (rndr_game)
+//   character — Procedural 3D characters & .glb export (rndr_character)
+//   surface   — Embedded terminal, browser & media surfaces (rndr_term/browser/media)
+// ─────────────────────────────────────────────────────────────────────────────
+
+// ── 1. Desktop UI & Windowing (`rndr_view` + `rndr_ui` + `rndr_core`) ───────
+
+syntax screen {
+    prop title: String?
+    prop width: Float?
+    prop height: Float?
+    prop appearance: light | dark | system?
+    prop glass: Bool?
+    prop reduced_transparency: Bool?
+
+    clause row <id: String> block UiContainer
+    clause column <id: String> block UiContainer
+    clause stack <id: String> block UiContainer
+    clause scroll <id: String> block UiContainer
+    clause card <id: String> block UiContainer
+    clause sidebar <id: String> block SidebarBlock
+    clause heading <text: String>
+    clause text <content: String>
+    clause button <id: String> <label: String> block ButtonProps?
+    clause badge <label: String>
+    clause input <id: String> <placeholder: String>
+    clause segmented <id: String> <options: Call>
+    clause progress <value: Float>
+    clause widget <kind: String> <id: String> <props: Call>?
+    clause embed <kind: chart | graph | space | board | doc | scene3d | cutscene | game | surface> <target: String>
+    clause filter <effect: Call>
+    clause backdrop <effect: Call>
+    clause wipe <kind: linear | blinds | barn | iris | clock | checkerboard> <progress: Float>
+}
+
+block UiContainer {
+    prop padding: Float?
+    prop gap: Float?
+    prop width: Float?
+    prop height: Float?
+    prop glass: Bool?
+    prop fill: String?
+    prop radius: Float?
+
+    clause row <id: String> block UiContainer
+    clause column <id: String> block UiContainer
+    clause stack <id: String> block UiContainer
+    clause scroll <id: String> block UiContainer
+    clause card <id: String> block UiContainer
+    clause sidebar <id: String> block SidebarBlock
+    clause heading <text: String>
+    clause text <content: String>
+    clause button <id: String> <label: String> block ButtonProps?
+    clause badge <label: String>
+    clause input <id: String> <placeholder: String>
+    clause segmented <id: String> <options: Call>
+    clause progress <value: Float>
+    clause widget <kind: String> <id: String> <props: Call>?
+    clause embed <kind: chart | graph | space | board | doc | scene3d | cutscene | game | surface> <target: String>
+    clause filter <effect: Call>
+    clause backdrop <effect: Call>
+    clause wipe <kind: linear | blinds | barn | iris | clock | checkerboard> <progress: Float>
+}
+
+block SidebarBlock {
+    prop title: String?
+    prop selected: String?
+    clause item <id: String> <label: String>
+    unique (id)
+}
+
+block ButtonProps {
+    prop variant: primary | secondary | ghost | danger?
+    prop action: String?
+    prop disabled: Bool?
+}
+
+// ── 2. Charts (`rndr_chart`) ────────────────────────────────────────────────
+
+syntax chart {
+    header as <kind: bar | line | area | pie | donut | radar | radial | scatter | combo | heatmap>
+
+    prop title: String?
+    prop subtitle: String?
+    prop palette: light | dark?
+    prop width: Float?
+    prop height: Float?
+    prop orientation: vertical | horizontal?
+    prop curve: linear | smooth | step?
+    prop stacked: Bool?
+    prop legend: auto | top | bottom | hidden?
+
+    clause categories <items: Call>
+    at_most_one categories
+    clause series <id: String> <label: String> <data: Call>
+    clause heatmap_row <label: String> <data: Call>
+    unique (id)
+}
+
+// ── 3. Force-Directed Node-Link Graphs (`rndr_graph`) ───────────────────────
+
+syntax graph {
+    prop repulsion: Float?
+    prop spring: Float?
+    prop damping: Float?
+    prop iterations: Int(1..=2000)?
+    prop palette: light | dark?
+
+    clause vertex <id: String> <label: String> block Vertex?
+    clause edge <from: String> -> <to: String> block Edge?
+    unique (id)
+}
+
+block Vertex {
+    prop shape: circle | rounded | diamond | hexagon?
+    prop radius: Float?
+    prop mass: Float?
+    prop color: String?
+    prop stroke: String?
+    prop x: Float?
+    prop y: Float?
+}
+
+block Edge {
+    prop distance: Float?
+    prop strength: Float?
+    prop width: Float?
+    prop color: String?
+    prop dashed: Bool?
+}
+
+// ── 4. 3D Glowing Fibers & Camera Travel (`rndr_space`) ─────────────────────
+
+syntax space {
+    prop title: String?
+    prop fibers: Int(1..=1024)?
+
+    clause strand <id: String> block Strand
+    clause marker <id: String> on <strand: String> at <t: Float> block Marker?
+    unique (id)
+}
+
+block Strand {
+    prop color: String?
+    clause point <x: Float> <y: Float> <z: Float>
+    required point
+}
+
+block Marker {
+    prop label: String?
+    prop size: Float?
+}
+
+// ── 5. Infinite Canvas / Whiteboard (`rndr_canvas`) ─────────────────────────
+
+syntax board {
+    prop title: String?
+    prop width: Float?
+    prop height: Float?
+
+    clause shape <id: String> <kind: rectangle | ellipse | diamond | triangle> block CanvasItem
+    clause text <id: String> <body: String> block CanvasItem
+    clause frame <id: String> <label: String> block CanvasItem
+    clause connector <id: String> <from: String> -> <to: String> block Connector?
+    unique (id)
+}
+
+block CanvasItem {
+    prop x: Float?
+    prop y: Float?
+    prop width: Float?
+    prop height: Float?
+    prop rotation: Float?
+    prop fill: String?
+    prop stroke: String?
+    prop stroke_width: Float?
+    prop font_size: Float?
+}
+
+block Connector {
+    prop stroke: String?
+    prop stroke_width: Float?
+}
+
+// ── 6. Live Markdown & Liquid Markdown (`rndr_liquid` + `rndr_markdown`) ────
+
+syntax doc {
+    prop title: String?
+    prop mode: live | preview | split?
+
+    clause heading <level: Int(1..=6)> <text: String>
+    clause paragraph <text: String>
+    clause callout <tone: info | tip | warning | danger> <title: String> <body: String>
+    clause card <title: String> block LiquidCard
+    clause plan <title: String> block LiquidPlan
+    clause fence <lang: String> <body: String>
+}
+
+block LiquidCard {
+    prop subtitle: String?
+    prop body: String?
+    prop badge: String?
+}
+
+block LiquidPlan {
+    clause step <status: todo | doing | done> <label: String>
+    required step
+}
+
+// ── 7. Animated 3D Motion Scenes (`rndr_motion`) ────────────────────────────
+
+syntax scene3d {
+    prop fps: Int(1..=120)?
+    prop frames: Int(1..=100000)?
+    prop sky: day | sunset | night | space?
+
+    clause camera block Camera3d
+    at_most_one camera
+    clause object <name: String> <kind: cube | sphere | cylinder | plane> block Object3d
+    unique (name)
+}
+
+block Camera3d {
+    prop yaw: Float?
+    prop pitch: Float?
+    prop distance: Float?
+    prop fov: Float?
+}
+
+block Object3d {
+    prop x: Float?
+    prop y: Float?
+    prop z: Float?
+    prop scale: Float?
+    prop color: String?
+    prop metallic: Float?
+    prop roughness: Float?
+    prop glow: Float?
+    prop role: solid | scenery | loose | coin | danger | goal | checkpoint | door | enemy | hero?
+
+    clause keyframe <frame: Int(0..=100000)> <x: Float> <y: Float> <z: Float>
+}
+
+// ── 8. 2D/2.5D/3D Anime & Cutscene Animation (`rndr_animation`) ─────────────
+
+syntax cutscene {
+    prop fps: Int(1..=120)?
+    prop width: Float?
+    prop height: Float?
+
+    clause shot <name: String> frames <count: Int(1..=10000)> block Shot
+    required shot
+    unique (name)
+}
+
+block Shot {
+    clause layer <name: String> block CelLayer
+    clause subtitle <start: Int(0..=10000)> <end: Int(0..=10000)> <text: String>
+    clause shake <frame: Int(0..=10000)> <trauma: Float>
+    unique (name)
+}
+
+block CelLayer {
+    prop depth: sky | far | mid | stage | near | foreground?
+    prop cadence: ones | twos | threes?
+
+    clause cel <index: Int(0..=1000)> hold <frames: Int(1..=1000)> block CelContent
+    required cel
+}
+
+block CelContent {
+    clause oval <cx: Float> <cy: Float> <rx: Float> <ry: Float> <fill: String>
+    clause rect <x: Float> <y: Float> <w: Float> <h: Float> <fill: String>
+    clause outline <color: String> <width: Float>
+    at_most_one outline
+}
+
+// ── 9. 3D Games (`rndr_game`) ───────────────────────────────────────────────
+
+syntax game {
+    prop title: String?
+    prop sky: day | sunset | night | space?
+    prop lives: Int(1..=99)?
+
+    clause hero <character: String>
+    at_most_one hero
+    clause place <piece: wall | floor | ramp | stairs | platform | mover | crates | coin_row | coin_arc | hammer | lava | door | checkpoint | goal> at <x: Float> <y: Float> <z: Float>
+    clause block_obj <name: String> <role: solid | scenery | loose | coin | danger | goal | checkpoint | door | enemy | hero> block GameObj
+    clause rule on <event: coin | hurt | win | lose | start | checkpoint> <action: Call>
+}
+
+block GameObj {
+    prop x: Float?
+    prop y: Float?
+    prop z: Float?
+    prop color: String?
+}
+
+// ── 10. Procedural 3D Characters (`rndr_character`) ─────────────────────────
+
+syntax character {
+    prop preset: simple | real?
+    prop man: Float?
+    prop tall: Float?
+    prop muscle: Float?
+    prop weight: Float?
+    prop age: Float?
+    prop hair: buzz | short | swept | spiky | bob | long | ponytail | bun?
+    prop beard: moustache | goatee | short | full?
+    prop fringe: Float?
+    prop locks: Float?
+    prop freckles: Float?
+    prop liner: Float?
+
+    clause slider <name: String> <value: Float>
+    clause wear <cut: tank | tee | shirt | jacket | hoodie | blazer | turtleneck | trousers | leggings | skirt | shoes | boots | gloves | belt | tie | glasses | headphones | headband> <material: cloth | leather | metal> <color: String>
+}
+
+// ── 11. Embedded Native Surfaces (`rndr_term`, `rndr_browser`, `rndr_media`) ─
+
+syntax surface {
+    header as <kind: terminal | browser | media>
+
+    prop title: String?
+    prop shell: String?
+    prop cwd: String?
+    prop cols: Int(10..=500)?
+    prop rows: Int(5..=200)?
+    prop scrollback: Int(100..=100000)?
+    prop url: String?
+    prop allow_downloads: Bool?
+    prop src: String?
+    prop media_kind: video | audio?
+    prop autoplay: Bool?
+    prop looping: Bool?
+    prop fit: contain | cover | fill?
+}

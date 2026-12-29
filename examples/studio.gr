@@ -1,0 +1,189 @@
+// Unified showcase exercising all 11 rndr capabilities in one Grapheme DSL file.
+
+character Nix {
+    preset: simple
+    man: 0.0
+    tall: 1.68
+    muscle: 0.6
+    hair: ponytail
+    slider "Jaw width" -0.3
+    wear tank cloth "#e64d80"
+    wear leggings cloth "#1a1a1f"
+    wear boots leather "#1a1a1a"
+}
+
+chart QuarterlyRevenue as bar {
+    title: "Quarterly Revenue"
+    subtitle: "FY26 performance"
+    palette: dark
+    width: 480
+    legend: bottom
+    categories values("Q1", "Q2", "Q3", "Q4")
+    series "rev" "Revenue" values(12, 18, 9, 24)
+    series "cost" "Costs" values(8, 11, 7, 14)
+}
+
+graph SystemMap {
+    repulsion: 640.0
+    iterations: 80
+    palette: dark
+    vertex "core" "rndr_core" { shape: circle color: "#58a6ff" }
+    vertex "paint" "rndr_paint" { shape: rounded color: "#3fb950" }
+    vertex "ui" "rndr_ui" { shape: diamond color: "#d2a8ff" }
+    edge "ui" -> "core" { distance: 120 strength: 0.3 }
+    edge "paint" -> "core" { distance: 100 dashed: true }
+}
+
+space Starfield {
+    title: "Field Notes"
+    strand "tide" {
+        color: "#ff5e33"
+        point -0.8 0.2 0.0
+        point 0.0 0.0 0.1
+        point 0.8 -0.2 0.0
+    }
+    marker "survey" on "tide" at 1.0 { label: "Morning survey" }
+    marker "notes" on "tide" at 1.6 { label: "Field notes" }
+}
+
+board Architecture {
+    title: "System Board"
+    frame "stage" "Runtime" { x: 0 y: 0 width: 420 height: 240 fill: "#181a20" }
+    shape "note" rectangle { x: 24 y: 48 width: 160 height: 96 fill: "#ffd166" }
+    text "caption" "Drag me" { x: 220 y: 80 width: 140 height: 32 fill: "#e6edf3" }
+    connector "link" "note" -> "caption" { stroke: "#58a6ff" stroke_width: 2.0 }
+}
+
+doc LaunchNotes {
+    title: "Launch Notes"
+    mode: split
+    heading 1 "rndr Studio"
+    paragraph "Declarative multi-capability composition powered by Grapheme RFC-0021."
+    callout tip "Headless by default" "Every capability validates and lowers without a GPU."
+    card "Release 0.9.1" {
+        subtitle: "20 published crates"
+        body: "UI, charts, graphs, 3D spaces, canvas, motion, animation, and characters."
+        badge: "ready"
+    }
+    plan "Ship Checklist" {
+        step done "Author syntax.gr"
+        step done "Lower all 11 capabilities"
+        step doing "Export artifacts"
+    }
+}
+
+scene3d HeroStage {
+    fps: 24
+    frames: 120
+    sky: sunset
+    camera { yaw: 0.5 pitch: 0.25 distance: 5.5 }
+    object "pedestal" cylinder {
+        x: 0.0 y: -0.5 z: 0.0
+        scale: 1.5
+        color: "#2c313c"
+        roughness: 0.7
+    }
+    object "orb" sphere {
+        color: "#58a6ff"
+        metallic: 0.8
+        roughness: 0.2
+        glow: 0.6
+        keyframe 0 0.0 0.6 0.0
+        keyframe 60 0.0 1.4 0.0
+        keyframe 120 0.0 0.6 0.0
+    }
+}
+
+cutscene Intro {
+    fps: 24
+    width: 1280
+    height: 720
+    shot "opening" frames 48 {
+        layer "hero" {
+            depth: stage
+            cadence: twos
+            cel 0 hold 24 {
+                oval 640 360 80 80 "#f24059"
+                outline "#000000" 3.0
+            }
+            cel 1 hold 24 {
+                rect 560 280 160 160 "#58a6ff"
+                outline "#000000" 3.0
+            }
+        }
+        subtitle 0 48 "Welcome to rndr"
+        shake 24 0.65
+    }
+}
+
+game CoinRush {
+    title: "Coin Rush"
+    sky: day
+    lives: 3
+    hero "Nix"
+    place coin_row at 0 0 5
+    place hammer at 0 0 9
+    place goal at 0 0 14
+    block_obj "LavaPit" danger { x: 2.0 y: 0.2 z: 11.0 color: "#ff4422" }
+    rule on coin say("Nice!")
+    rule on win celebrate("Victory!")
+}
+
+surface DevShell as terminal {
+    title: "Build Terminal"
+    shell: "/bin/bash"
+    cols: 120
+    rows: 36
+}
+
+surface DocsBrowser as browser {
+    title: "rndr Docs"
+    url: "https://github.com/EntasisLabs/rndr"
+    allow_downloads: false
+}
+
+surface Trailer as media {
+    title: "Release Trailer"
+    src: "trailer.mp4"
+    media_kind: video
+    looping: true
+    fit: contain
+}
+
+screen Studio {
+    title: "rndr Unified Studio"
+    width: 1280
+    height: 800
+    appearance: dark
+    glass: true
+
+    row "main" {
+        padding: 16
+        gap: 12
+        sidebar "nav" {
+            title: "Workspace"
+            selected: "overview"
+            item "overview" "Overview"
+            item "charts" "Charts"
+            item "world" "3D World"
+        }
+        column "content" {
+            gap: 12
+            heading "rndr Unified Studio"
+            text "All 11 rndr capabilities declared in one Grapheme file."
+            segmented "mode" options("Design", "Animate", "Play")
+            button "export" "Export All" { variant: primary action: "export_all" }
+            embed chart "QuarterlyRevenue"
+            embed graph "SystemMap"
+            embed space "Starfield"
+            embed board "Architecture"
+            embed doc "LaunchNotes"
+            embed scene3d "HeroStage"
+            embed cutscene "Intro"
+            embed game "CoinRush"
+            embed surface "DevShell"
+        }
+    }
+    backdrop glass_blur(radius: 18)
+    wipe iris 0.0
+}

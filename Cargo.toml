@@ -1,0 +1,43 @@
+[package]
+name = "rndr-dsl"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+license = "MIT"
+repository = "https://github.com/EntasisLabs/rndr-dsl"
+description = "Unified declarative DSL for all rndr capabilities, built on Grapheme syntax expansion (RFC-0021)"
+
+[dependencies]
+anyhow = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+# Grapheme compiler & Extension IR (RFC-0021 / grapheme-ext/1)
+grapheme-compiler = { git = "https://github.com/EntasisLabs/grapheme.git", rev = "1d9d9381b448f1186c69a34856bbd5370803b735", default-features = false }
+grapheme-artifact = { git = "https://github.com/EntasisLabs/grapheme.git", rev = "1d9d9381b448f1186c69a34856bbd5370803b735" }
+
+# Real rndr capability crates (100% headless by default)
+rndr_core = { git = "https://github.com/EntasisLabs/rndr.git", rev = "7ac9053d70f26b0be92d78132347b4884f6807e5", default-features = false }
+rndr_paint = { git = "https://github.com/EntasisLabs/rndr.git", rev = "7ac9053d70f26b0be92d78132347b4884f6807e5" }
+rndr_ui = { git = "https://github.com/EntasisLabs/rndr.git", rev = "7ac9053d70f26b0be92d78132347b4884f6807e5" }
+rndr_view = { git = "https://github.com/EntasisLabs/rndr.git", rev = "7ac9053d70f26b0be92d78132347b4884f6807e5" }
+rndr_chart = { git = "https://github.com/EntasisLabs/rndr.git", rev = "7ac9053d70f26b0be92d78132347b4884f6807e5" }
+rndr_graph = { git = "https://github.com/EntasisLabs/rndr.git", rev = "7ac9053d70f26b0be92d78132347b4884f6807e5" }
+rndr_space = { git = "https://github.com/EntasisLabs/rndr.git", rev = "7ac9053d70f26b0be92d78132347b4884f6807e5", default-features = false }
+rndr_canvas = { git = "https://github.com/EntasisLabs/rndr.git", rev = "7ac9053d70f26b0be92d78132347b4884f6807e5" }
+rndr_liquid = { git = "https://github.com/EntasisLabs/rndr.git", rev = "7ac9053d70f26b0be92d78132347b4884f6807e5" }
+rndr_motion = { git = "https://github.com/EntasisLabs/rndr.git", rev = "7ac9053d70f26b0be92d78132347b4884f6807e5", default-features = false }
+rndr_animation = { git = "https://github.com/EntasisLabs/rndr.git", rev = "7ac9053d70f26b0be92d78132347b4884f6807e5", default-features = false }
+rndr_character = { git = "https://github.com/EntasisLabs/rndr.git", rev = "7ac9053d70f26b0be92d78132347b4884f6807e5" }
+rndr_game = { git = "https://github.com/EntasisLabs/rndr.git", rev = "7ac9053d70f26b0be92d78132347b4884f6807e5", optional = true }
+
+[features]
+default = []
+# Enable direct `rndr_game::Level` runtime integration (requires ALSA/udev headers on Linux).
+game-runtime = ["dep:rndr_game"]
+
+[profile.dev]
+debug = 0
+
+[profile.dev.package.rndr_character]
+opt-level = 2

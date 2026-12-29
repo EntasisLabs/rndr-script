@@ -1,0 +1,10 @@
+{
+  "$schema": "grapheme.capability/v1",
+  "id": "rndr",
+  "version": "0.1.0",
+  "grapheme_version": ">=0.16.0",
+  "runtime": { "kind": "gr", "entry_gr": "entry.gr" },
+  "cli": { "command": "rndr", "summary": "Declarative DSL for all rndr capabilities", "entry": "rndr" },
+  "compiler": { "syntax_source": "syntax.gr", "modules": [] },
+  "grants": { "requires": [] }
+}

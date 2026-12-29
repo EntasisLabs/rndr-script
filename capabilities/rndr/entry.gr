@@ -1,0 +1,1 @@
+query rndr on Any { core.echo(message: "rndr") }
