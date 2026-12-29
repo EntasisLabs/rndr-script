@@ -2,6 +2,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail};
+use rndr_pipeline::PipelineCache;
 
 fn main() -> Result<()> {
     let mut args = std::env::args().skip(1);
@@ -15,18 +16,18 @@ fn main() -> Result<()> {
             let path = required_arg(&mut args, "file.gr")?;
             let src = fs::read_to_string(&path)
                 .with_context(|| format!("failed to read {}", path.display()))?;
-            let bundle = rndr_dsl::compile_source(&src)?;
+            let bundle = rndr_script::compile_source(&src)?;
             println!("{}", serde_json::to_string_pretty(&bundle.summary())?);
         }
         "ir" => {
             let path = required_arg(&mut args, "file.gr")?;
             let src = fs::read_to_string(&path)
                 .with_context(|| format!("failed to read {}", path.display()))?;
-            let ir = rndr_dsl::emit_ext_ir(&src)?;
+            let ir = rndr_script::emit_ext_ir(&src)?;
             println!("{}", serde_json::to_string_pretty(&ir)?);
         }
         "catalog" => {
-            let (catalog, warnings) = rndr_dsl::syntax_catalog()?;
+            let (catalog, warnings) = rndr_script::syntax_catalog()?;
             for w in &warnings {
                 eprintln!("warning[{}]: {}", w.code, w.message);
             }
@@ -37,7 +38,7 @@ fn main() -> Result<()> {
             let out_dir = match (args.next().as_deref(), args.next()) {
                 (Some("--out"), Some(dir)) => PathBuf::from(dir),
                 (None, None) => PathBuf::from("rndr-out"),
-                _ => bail!("usage: rndr-dsl build <file.gr> [--out <dir>]"),
+                _ => bail!("usage: rndr-script build <file.gr> [--out <dir>]"),
             };
             build_artifacts(&path, &out_dir)?;
         }
@@ -56,8 +57,8 @@ fn required_arg(args: &mut impl Iterator<Item = String>, name: &str) -> Result<P
 fn build_artifacts(path: &Path, out_dir: &Path) -> Result<()> {
     let src =
         fs::read_to_string(path).with_context(|| format!("failed to read {}", path.display()))?;
-    let ir = rndr_dsl::emit_ext_ir(&src)?;
-    let bundle = rndr_dsl::compile_source(&src)?;
+    let ir = rndr_script::emit_ext_ir(&src)?;
+    let bundle = rndr_script::compile_source(&src)?;
 
     fs::create_dir_all(out_dir)?;
     fs::write(
@@ -92,6 +93,33 @@ fn build_artifacts(path: &Path, out_dir: &Path) -> Result<()> {
         fs::write(out_dir.join(format!("{name}.glb")), glb)?;
     }
 
+    for (name, mat) in &bundle.materials {
+        fs::write(
+            out_dir.join(format!("{name}.material.json")),
+            serde_json::to_string_pretty(&mat.stack)?,
+        )?;
+    }
+
+    let mut cache = PipelineCache::new();
+    for (name, asset) in &bundle.assets {
+        let mat_override = asset
+            .material_ref
+            .as_deref()
+            .and_then(|m| bundle.materials.get(m))
+            .map(|m| &m.stack);
+        let compiled = asset.compile(mat_override, &mut cache)?;
+        if let Some(glb_bytes) = &compiled.glb_bytes {
+            fs::write(out_dir.join(format!("{name}.glb")), glb_bytes)?;
+        }
+    }
+
+    for (name, app) in &bundle.apps {
+        fs::write(
+            out_dir.join(format!("{name}.app.json")),
+            serde_json::to_string_pretty(app)?,
+        )?;
+    }
+
     println!(
         "Built {} rndr declarations into {}",
         bundle.total_declarations(),
@@ -102,11 +130,11 @@ fn build_artifacts(path: &Path, out_dir: &Path) -> Result<()> {
 
 fn print_usage() {
     println!(
-        "rndr-dsl — Declarative DSL for all rndr capabilities (Grapheme RFC-0021)\n\n\
+        "rndr-script — End-to-end declarative DSL for all rndr capabilities (Grapheme RFC-0021)\n\n\
          USAGE:\n  \
-           rndr-dsl check <file.gr>                Validate syntax + lower all rndr capabilities\n  \
-           rndr-dsl ir <file.gr>                   Emit portable grapheme-ext/1 JSON IR\n  \
-           rndr-dsl build <file.gr> [--out <dir>]  Export real rndr artifacts (.glb, .canvas.json, .scene.json, .md)\n  \
-           rndr-dsl catalog                        Emit compiled grapheme-syntax/1 SyntaxCatalog JSON"
+           rndr-script check <file.gr>                Validate syntax + lower all 15 rndr capabilities\n  \
+           rndr-script ir <file.gr>                   Emit portable grapheme-ext/1 JSON IR\n  \
+           rndr-script build <file.gr> [--out <dir>]  Export real rndr artifacts (.glb, .material.json, .canvas.json, .scene.json, .md, .app.json)\n  \
+           rndr-script catalog                        Emit compiled grapheme-syntax/1 SyntaxCatalog JSON"
     );
 }

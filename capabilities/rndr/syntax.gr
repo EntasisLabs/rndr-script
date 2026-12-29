@@ -39,7 +39,7 @@ syntax screen {
     clause segmented <id: String> <options: Call>
     clause progress <value: Float>
     clause widget <kind: String> <id: String> <props: Call>?
-    clause embed <kind: chart | graph | space | board | doc | scene3d | cutscene | game | surface> <target: String>
+    clause embed <kind: chart | graph | space | board | doc | scene3d | cutscene | game | surface | material | asset> <target: String>
     clause filter <effect: Call>
     clause backdrop <effect: Call>
     clause wipe <kind: linear | blinds | barn | iris | clock | checkerboard> <progress: Float>
@@ -68,7 +68,7 @@ block UiContainer {
     clause segmented <id: String> <options: Call>
     clause progress <value: Float>
     clause widget <kind: String> <id: String> <props: Call>?
-    clause embed <kind: chart | graph | space | board | doc | scene3d | cutscene | game | surface> <target: String>
+    clause embed <kind: chart | graph | space | board | doc | scene3d | cutscene | game | surface | material | asset> <target: String>
     clause filter <effect: Call>
     clause backdrop <effect: Call>
     clause wipe <kind: linear | blinds | barn | iris | clock | checkerboard> <progress: Float>
@@ -260,14 +260,27 @@ syntax cutscene {
     prop width: Float?
     prop height: Float?
 
+    clause actor <name: String> <rig: String> block Actor3d?
     clause shot <name: String> frames <count: Int(1..=10000)> block Shot
     required shot
     unique (name)
 }
 
+block Actor3d {
+    prop standard: auto | rndr_character | arkit | vrm?
+    prop blink_rate: Float?
+    prop expression: neutral | happy | determined | surprised | angry | concerned | smirk?
+}
+
 block Shot {
     clause layer <name: String> block CelLayer
     clause subtitle <start: Int(0..=10000)> <end: Int(0..=10000)> <text: String>
+    clause speak <speaker: String> <start: Int(0..=10000)> <end: Int(0..=10000)> <text: String>
+    clause express <frame: Int(0..=10000)> <actor: String> <preset: neutral | happy | determined | surprised | angry | concerned | smirk> <strength: Float>
+    clause gaze <frame: Int(0..=10000)> <actor: String> <target: camera | none>
+    clause gaze_at <frame: Int(0..=10000)> <actor: String> <x: Float> <y: Float> <z: Float>
+    clause gesture <frame: Int(0..=10000)> <actor: String> <clip: String> <region: String> <weight: Float> <duration: Int(1..=1000)>
+    clause hand_ik <frame: Int(0..=10000)> <actor: String> <hand: left | right> <x: Float> <y: Float> <z: Float> <weight: Float>
     clause shake <frame: Int(0..=10000)> <trauma: Float>
     unique (name)
 }
@@ -293,9 +306,11 @@ syntax game {
     prop title: String?
     prop sky: day | sunset | night | space?
     prop lives: Int(1..=99)?
+    prop controls: String?
 
     clause hero <character: String>
     at_most_one hero
+    clause spawn_asset <name: String> <asset: String> at <x: Float> <y: Float> <z: Float>
     clause place <piece: wall | floor | ramp | stairs | platform | mover | crates | coin_row | coin_arc | hammer | lava | door | checkpoint | goal> at <x: Float> <y: Float> <z: Float>
     clause block_obj <name: String> <role: solid | scenery | loose | coin | danger | goal | checkpoint | door | enemy | hero> block GameObj
     clause rule on <event: coin | hurt | win | lose | start | checkpoint> <action: Call>
@@ -346,4 +361,118 @@ syntax surface {
     prop autoplay: Bool?
     prop looping: Bool?
     prop fit: contain | cover | fill?
+}
+
+// ── 12. Geometry-Aware PBR Smart Materials (`rndr_pipeline::material_stack`) ─
+
+syntax material {
+    prop preset: custom | worn_robot_armor | organic_creature_hide | tactical_woven_cloth?
+    prop bump_strength: Float?
+    prop patina: Float?
+    prop primary_color: String?
+    prop secondary_color: String?
+    prop accent_color: String?
+
+    clause layer <name: String> block MatLayer
+}
+
+block MatLayer {
+    prop color: String?
+    prop roughness: Float?
+    prop metallic: Float?
+    prop height: Float?
+    prop opacity: Float?
+    prop enabled: Bool?
+    prop blend: normal | multiply | screen | overlay | add?
+    prop mask: full | chamfer_wear | chipped_paint | recess_grime | top_dust | subsurface_thin | triplanar_noise | fabric_weave | height_band | decal?
+    prop threshold: Float?
+    prop sharpness: Float?
+    prop scale: Float?
+    prop contrast: Float?
+    prop seed: Int(0..=1000000)?
+}
+
+// ── 13. 7-Stage 3D Asset Production Pipeline (`rndr_pipeline::recipe`) ───────
+
+syntax asset {
+    prop voxel_size: Float?
+    prop smooth_iterations: Int(0..=32)?
+    prop retopo_triangles: Int(0..=100000)?
+    prop uv_atlas: Int(64..=4096)?
+    prop bake_size: Int(32..=2048)?
+    prop ao_samples: Int(1..=128)?
+    prop material: String?
+    prop rig: none | biped | quadruped | winged_dragon | serpentine | asymmetric_mech?
+    prop lod_ratios: Call?
+
+    clause sdf <op: union | smooth_union | subtract | smooth_subtract> <shape: sphere | ellipsoid | capsule | rounded_box | tapered_limb | curved_horn | torus> block SdfShape
+    clause attach <name: String> <kind: curved_horn | fang_tooth | claw | tail_spike | armor_plate | wing_membrane> on <bone: String> block AttachSpec?
+    clause cloth <name: String> on <bone: String> block ClothSpec?
+    required sdf
+}
+
+block SdfShape {
+    prop blend: Float?
+    prop x: Float?
+    prop y: Float?
+    prop z: Float?
+    prop radius: Float?
+    prop sx: Float?
+    prop sy: Float?
+    prop sz: Float?
+    prop ex: Float?
+    prop ey: Float?
+    prop ez: Float?
+    prop rounding: Float?
+    prop thickness: Float?
+    prop tip_thickness: Float?
+}
+
+block AttachSpec {
+    prop x: Float?
+    prop y: Float?
+    prop z: Float?
+    prop length: Float?
+    prop scale: Float?
+}
+
+block ClothSpec {
+    prop cols: Int(2..=64)?
+    prop rows: Int(2..=64)?
+    prop width: Float?
+    prop height: Float?
+    prop steps: Int(1..=200)?
+}
+
+// ── 14. FP/TP Presentation & Rebindable Input (`presentation` + `input_map`) ─
+
+syntax controls {
+    prop perspective: first_person | third_person | over_shoulder | free_orbit | cutscene?
+    prop distance: Float?
+    prop fov: Float?
+    prop shoulder_x: Float?
+    prop shoulder_y: Float?
+    prop bob_amplitude: Float?
+    prop sensitivity: Float?
+
+    clause bind <action: String> <sources: Call>
+    clause prompt <action: String> <label: String> block PromptSpec?
+}
+
+block PromptSpec {
+    prop hold_seconds: Float?
+    prop range: Float?
+}
+
+// ── 15. End-to-End Application Manifest (`app`) ──────────────────────────────
+
+syntax app {
+    prop title: String?
+    prop entry_screen: String?
+    prop controls: String?
+    prop game: String?
+    prop cutscene: String?
+    prop out_dir: String?
+
+    clause include <kind: screen | chart | graph | space | board | doc | scene3d | cutscene | game | character | surface | material | asset | controls> <target: String>
 }

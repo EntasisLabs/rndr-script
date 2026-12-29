@@ -1,10 +1,14 @@
+pub mod app;
+pub mod asset;
 pub mod board;
 pub mod character;
 pub mod chart;
+pub mod controls;
 pub mod cutscene;
 pub mod doc;
 pub mod game;
 pub mod graph;
+pub mod material;
 pub mod scene3d;
 pub mod screen;
 pub mod space;
@@ -16,19 +20,23 @@ use anyhow::{Result, bail};
 use grapheme_artifact::MirExtension;
 use serde::Serialize;
 
+use app::AppManifest;
+use asset::AssetBundle;
 use board::BoardBundle;
 use character::CharacterBundle;
 use chart::ChartBundle;
+use controls::ControlsBundle;
 use cutscene::CutsceneBundle;
 use doc::DocBundle;
 use game::GameBundle;
 use graph::GraphBundle;
+use material::MaterialBundle;
 use scene3d::Scene3dBundle;
 use screen::ScreenBundle;
 use space::SpaceBundle;
 use surface::SurfaceSpec;
 
-/// Complete lowered output of an `rndr-dsl` `.gr` file across all 11 capabilities.
+/// Complete lowered output of an `rndr-script` `.gr` file across all 15 capabilities.
 #[derive(Debug, Default)]
 pub struct Bundle {
     pub screens: BTreeMap<String, ScreenBundle>,
@@ -42,6 +50,10 @@ pub struct Bundle {
     pub games: BTreeMap<String, GameBundle>,
     pub characters: BTreeMap<String, CharacterBundle>,
     pub surfaces: BTreeMap<String, SurfaceSpec>,
+    pub materials: BTreeMap<String, MaterialBundle>,
+    pub assets: BTreeMap<String, AssetBundle>,
+    pub controls: BTreeMap<String, ControlsBundle>,
+    pub apps: BTreeMap<String, AppManifest>,
 }
 
 /// Serializable summary of every compiled declaration in a [`Bundle`].
@@ -58,6 +70,10 @@ pub struct BundleSummary {
     pub games: Vec<String>,
     pub characters: Vec<String>,
     pub surfaces: Vec<String>,
+    pub materials: Vec<String>,
+    pub assets: Vec<String>,
+    pub controls: Vec<String>,
+    pub apps: Vec<String>,
 }
 
 impl Bundle {
@@ -74,6 +90,10 @@ impl Bundle {
             games: self.games.keys().cloned().collect(),
             characters: self.characters.keys().cloned().collect(),
             surfaces: self.surfaces.keys().cloned().collect(),
+            materials: self.materials.keys().cloned().collect(),
+            assets: self.assets.keys().cloned().collect(),
+            controls: self.controls.keys().cloned().collect(),
+            apps: self.apps.keys().cloned().collect(),
         }
     }
 
@@ -89,6 +109,31 @@ impl Bundle {
             + self.games.len()
             + self.characters.len()
             + self.surfaces.len()
+            + self.materials.len()
+            + self.assets.len()
+            + self.controls.len()
+            + self.apps.len()
+    }
+
+    pub fn has_declaration(&self, kind: &str, target: &str) -> bool {
+        match kind {
+            "screen" => self.screens.contains_key(target),
+            "chart" => self.charts.contains_key(target),
+            "graph" => self.graphs.contains_key(target),
+            "space" => self.spaces.contains_key(target),
+            "board" => self.boards.contains_key(target),
+            "doc" => self.docs.contains_key(target),
+            "scene3d" => self.scenes3d.contains_key(target),
+            "cutscene" => self.cutscenes.contains_key(target),
+            "game" => self.games.contains_key(target),
+            "character" => self.characters.contains_key(target),
+            "surface" => self.surfaces.contains_key(target),
+            "material" => self.materials.contains_key(target),
+            "asset" => self.assets.contains_key(target),
+            "controls" => self.controls.contains_key(target),
+            "app" => self.apps.contains_key(target),
+            _ => false,
+        }
     }
 }
 
@@ -151,6 +196,24 @@ pub fn lower_extensions(extensions: &[MirExtension]) -> Result<Bundle> {
                     .surfaces
                     .insert(ext.name.clone(), surface::lower_surface(ext)?);
             }
+            "material" => {
+                bundle
+                    .materials
+                    .insert(ext.name.clone(), material::lower_material(ext)?);
+            }
+            "asset" => {
+                bundle
+                    .assets
+                    .insert(ext.name.clone(), asset::lower_asset(ext)?);
+            }
+            "controls" => {
+                bundle
+                    .controls
+                    .insert(ext.name.clone(), controls::lower_controls(ext)?);
+            }
+            "app" => {
+                bundle.apps.insert(ext.name.clone(), app::lower_app(ext)?);
+            }
             other => bail!("unknown rndr extension keyword '{other}'"),
         }
     }
@@ -158,19 +221,7 @@ pub fn lower_extensions(extensions: &[MirExtension]) -> Result<Bundle> {
     // Cross-declaration semantic validation (fail closed on broken references).
     for scr in bundle.screens.values() {
         for emb in &scr.embeds {
-            let exists = match emb.kind.as_str() {
-                "chart" => bundle.charts.contains_key(&emb.target),
-                "graph" => bundle.graphs.contains_key(&emb.target),
-                "space" => bundle.spaces.contains_key(&emb.target),
-                "board" => bundle.boards.contains_key(&emb.target),
-                "doc" => bundle.docs.contains_key(&emb.target),
-                "scene3d" => bundle.scenes3d.contains_key(&emb.target),
-                "cutscene" => bundle.cutscenes.contains_key(&emb.target),
-                "game" => bundle.games.contains_key(&emb.target),
-                "surface" => bundle.surfaces.contains_key(&emb.target),
-                _ => false,
-            };
-            if !exists {
+            if !bundle.has_declaration(&emb.kind, &emb.target) {
                 bail!(
                     "screen '{}' embeds unknown {} '{}'",
                     scr.name,
@@ -181,11 +232,87 @@ pub fn lower_extensions(extensions: &[MirExtension]) -> Result<Bundle> {
         }
     }
 
+    for ast in bundle.assets.values() {
+        if let Some(mat) = &ast.material_ref
+            && !bundle.materials.contains_key(mat)
+        {
+            bail!("asset '{}' references unknown material '{}'", ast.name, mat);
+        }
+    }
+
+    for cs in bundle.cutscenes.values() {
+        for actor in &cs.actors {
+            let exists = bundle.characters.contains_key(&actor.rig)
+                || bundle.assets.contains_key(&actor.rig);
+            if !exists {
+                bail!(
+                    "cutscene '{}' actor '{}' references unknown character/asset '{}'",
+                    cs.name,
+                    actor.name,
+                    actor.rig
+                );
+            }
+        }
+    }
+
     for g in bundle.games.values() {
         if let Some(hero) = &g.hero_character
             && !bundle.characters.contains_key(hero)
+            && !bundle.assets.contains_key(hero)
         {
             bail!("game '{}' references unknown character '{}'", g.name, hero);
+        }
+        if let Some(ctrl) = &g.controls
+            && !bundle.controls.contains_key(ctrl)
+        {
+            bail!("game '{}' references unknown controls '{}'", g.name, ctrl);
+        }
+        for sa in &g.spawned_assets {
+            if !bundle.assets.contains_key(&sa.asset) {
+                bail!(
+                    "game '{}' spawns unknown asset '{}' as '{}'",
+                    g.name,
+                    sa.asset,
+                    sa.name
+                );
+            }
+        }
+    }
+
+    for app in bundle.apps.values() {
+        if let Some(scr) = &app.entry_screen
+            && !bundle.screens.contains_key(scr)
+        {
+            bail!(
+                "app '{}' references unknown entry_screen '{}'",
+                app.name,
+                scr
+            );
+        }
+        if let Some(ctrl) = &app.controls
+            && !bundle.controls.contains_key(ctrl)
+        {
+            bail!("app '{}' references unknown controls '{}'", app.name, ctrl);
+        }
+        if let Some(game) = &app.game
+            && !bundle.games.contains_key(game)
+        {
+            bail!("app '{}' references unknown game '{}'", app.name, game);
+        }
+        if let Some(cs) = &app.cutscene
+            && !bundle.cutscenes.contains_key(cs)
+        {
+            bail!("app '{}' references unknown cutscene '{}'", app.name, cs);
+        }
+        for inc in &app.includes {
+            if !bundle.has_declaration(&inc.kind, &inc.target) {
+                bail!(
+                    "app '{}' includes unknown {} '{}'",
+                    app.name,
+                    inc.kind,
+                    inc.target
+                );
+            }
         }
     }
 

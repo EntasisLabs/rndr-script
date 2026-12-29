@@ -1,11 +1,11 @@
 [package]
-name = "rndr-dsl"
-version = "0.1.0"
+name = "rndr-script"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.95"
 license = "MIT"
 repository = "https://github.com/EntasisLabs/rndr-script"
-description = "Unified declarative DSL for all rndr capabilities, built on Grapheme syntax expansion (RFC-0021)"
+description = "Unified end-to-end declarative DSL for all rndr capabilities, built on Grapheme syntax expansion (RFC-0021)"
 
 [dependencies]
 anyhow = "1"
@@ -17,19 +17,20 @@ grapheme-compiler = { git = "https://github.com/EntasisLabs/grapheme.git", rev =
 grapheme-artifact = { git = "https://github.com/EntasisLabs/grapheme.git", rev = "1d9d9381b448f1186c69a34856bbd5370803b735" }
 
 # Real rndr capability crates (100% headless by default)
-rndr_core = { git = "https://github.com/EntasisLabs/rndr.git", rev = "7ac9053d70f26b0be92d78132347b4884f6807e5", default-features = false }
-rndr_paint = { git = "https://github.com/EntasisLabs/rndr.git", rev = "7ac9053d70f26b0be92d78132347b4884f6807e5" }
-rndr_ui = { git = "https://github.com/EntasisLabs/rndr.git", rev = "7ac9053d70f26b0be92d78132347b4884f6807e5" }
-rndr_view = { git = "https://github.com/EntasisLabs/rndr.git", rev = "7ac9053d70f26b0be92d78132347b4884f6807e5" }
-rndr_chart = { git = "https://github.com/EntasisLabs/rndr.git", rev = "7ac9053d70f26b0be92d78132347b4884f6807e5" }
-rndr_graph = { git = "https://github.com/EntasisLabs/rndr.git", rev = "7ac9053d70f26b0be92d78132347b4884f6807e5" }
-rndr_space = { git = "https://github.com/EntasisLabs/rndr.git", rev = "7ac9053d70f26b0be92d78132347b4884f6807e5", default-features = false }
-rndr_canvas = { git = "https://github.com/EntasisLabs/rndr.git", rev = "7ac9053d70f26b0be92d78132347b4884f6807e5" }
-rndr_liquid = { git = "https://github.com/EntasisLabs/rndr.git", rev = "7ac9053d70f26b0be92d78132347b4884f6807e5" }
-rndr_motion = { git = "https://github.com/EntasisLabs/rndr.git", rev = "7ac9053d70f26b0be92d78132347b4884f6807e5", default-features = false }
-rndr_animation = { git = "https://github.com/EntasisLabs/rndr.git", rev = "7ac9053d70f26b0be92d78132347b4884f6807e5", default-features = false }
-rndr_character = { git = "https://github.com/EntasisLabs/rndr.git", rev = "7ac9053d70f26b0be92d78132347b4884f6807e5" }
-rndr_game = { git = "https://github.com/EntasisLabs/rndr.git", rev = "7ac9053d70f26b0be92d78132347b4884f6807e5", optional = true }
+rndr_core = { git = "https://github.com/EntasisLabs/rndr.git", rev = "b118c2c13b7c329f939c6cbe6a5d6f65a367bead", default-features = false }
+rndr_paint = { git = "https://github.com/EntasisLabs/rndr.git", rev = "b118c2c13b7c329f939c6cbe6a5d6f65a367bead" }
+rndr_ui = { git = "https://github.com/EntasisLabs/rndr.git", rev = "b118c2c13b7c329f939c6cbe6a5d6f65a367bead" }
+rndr_view = { git = "https://github.com/EntasisLabs/rndr.git", rev = "b118c2c13b7c329f939c6cbe6a5d6f65a367bead" }
+rndr_chart = { git = "https://github.com/EntasisLabs/rndr.git", rev = "b118c2c13b7c329f939c6cbe6a5d6f65a367bead" }
+rndr_graph = { git = "https://github.com/EntasisLabs/rndr.git", rev = "b118c2c13b7c329f939c6cbe6a5d6f65a367bead" }
+rndr_space = { git = "https://github.com/EntasisLabs/rndr.git", rev = "b118c2c13b7c329f939c6cbe6a5d6f65a367bead", default-features = false }
+rndr_canvas = { git = "https://github.com/EntasisLabs/rndr.git", rev = "b118c2c13b7c329f939c6cbe6a5d6f65a367bead" }
+rndr_liquid = { git = "https://github.com/EntasisLabs/rndr.git", rev = "b118c2c13b7c329f939c6cbe6a5d6f65a367bead" }
+rndr_motion = { git = "https://github.com/EntasisLabs/rndr.git", rev = "b118c2c13b7c329f939c6cbe6a5d6f65a367bead", default-features = false }
+rndr_animation = { git = "https://github.com/EntasisLabs/rndr.git", rev = "b118c2c13b7c329f939c6cbe6a5d6f65a367bead", default-features = false, features = ["scene3d"] }
+rndr_character = { git = "https://github.com/EntasisLabs/rndr.git", rev = "b118c2c13b7c329f939c6cbe6a5d6f65a367bead" }
+rndr_pipeline = { git = "https://github.com/EntasisLabs/rndr.git", rev = "b118c2c13b7c329f939c6cbe6a5d6f65a367bead" }
+rndr_game = { git = "https://github.com/EntasisLabs/rndr.git", rev = "b118c2c13b7c329f939c6cbe6a5d6f65a367bead", optional = true }
 
 [features]
 default = []
@@ -40,4 +41,7 @@ game-runtime = ["dep:rndr_game"]
 debug = 0
 
 [profile.dev.package.rndr_character]
+opt-level = 2
+
+[profile.dev.package.rndr_pipeline]
 opt-level = 2

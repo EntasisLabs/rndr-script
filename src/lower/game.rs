@@ -25,6 +25,14 @@ pub struct PlacedPiece {
     pub position: [f32; 3],
 }
 
+/// A spawned 3D asset reference placed inside a game level.
+#[derive(Debug, Clone, Serialize)]
+pub struct SpawnedAsset {
+    pub name: String,
+    pub asset: String,
+    pub position: [f32; 3],
+}
+
 /// A compiled 3D game level backed by `rndr_motion::Document` (the same scene
 /// representation used by `rndr_game::Level` and playable via `rndr_motion::Play`).
 #[derive(Debug, Clone)]
@@ -32,7 +40,9 @@ pub struct GameBundle {
     pub name: String,
     pub title: String,
     pub lives: u32,
+    pub controls: Option<String>,
     pub hero_character: Option<String>,
+    pub spawned_assets: Vec<SpawnedAsset>,
     pub document: Document,
     pub pieces: Vec<PlacedPiece>,
     pub rules: Vec<GameRule>,
@@ -50,6 +60,7 @@ pub fn lower_game(ext: &MirExtension) -> Result<GameBundle> {
         .unwrap_or(&ext.name)
         .to_string();
     let lives = prop_u32(&ext.items, "lives").unwrap_or(3);
+    let controls = prop_str(&ext.items, "controls").map(str::to_string);
     let mut project = Project::new(Document::default());
 
     if let Some(sky) = prop_str(&ext.items, "sky") {
@@ -68,6 +79,7 @@ pub fn lower_game(ext: &MirExtension) -> Result<GameBundle> {
         .map_err(|e| anyhow::anyhow!("game '{}' add hero failed: {e:?}", ext.name))?;
 
     let mut hero_character = None;
+    let mut spawned_assets = Vec::new();
     let mut rules = Vec::new();
     let mut pieces = Vec::new();
 
@@ -81,6 +93,26 @@ pub fn lower_game(ext: &MirExtension) -> Result<GameBundle> {
         match clause.as_str() {
             "hero" => {
                 hero_character = Some(slot_str(item, "character")?.to_string());
+            }
+            "spawn_asset" => {
+                let name = slot_str(item, "name")?.to_string();
+                let asset = slot_str(item, "asset")?.to_string();
+                let pos = [
+                    slot_f32(item, "x")?,
+                    slot_f32(item, "y")?,
+                    slot_f32(item, "z")?,
+                ];
+                let mut obj = Object::new(Shape::Cube, &name, Color::rgb(0.45, 0.52, 0.68));
+                obj.role = Role::Scenery;
+                obj.position = Track::new(Vec3::from_array(pos));
+                project.edit(Edit::Add(Box::new(obj))).map_err(|e| {
+                    anyhow::anyhow!("game '{}' spawn_asset '{name}' failed: {e:?}", ext.name)
+                })?;
+                spawned_assets.push(SpawnedAsset {
+                    name,
+                    asset,
+                    position: pos,
+                });
             }
             "place" => {
                 let piece = slot_str(item, "piece")?;
@@ -217,7 +249,9 @@ pub fn lower_game(ext: &MirExtension) -> Result<GameBundle> {
         name: ext.name.clone(),
         title,
         lives,
+        controls,
         hero_character,
+        spawned_assets,
         document: project.document().clone(),
         pieces,
         rules,
