@@ -1,53 +1,267 @@
 # rndr-script
 
-Unified end-to-end declarative DSL for all 15 [`rndr`](https://github.com/EntasisLabs/rndr) capabilities, built purely on [Grapheme](https://github.com/EntasisLabs/grapheme) RFC-0021 syntax expansion (`syntax.gr` -> `SyntaxCatalog` -> `grapheme-ext/1` IR -> real `rndr_*` lowering).
+**rndr-script** is a declarative language for describing complete native applications—user interfaces, charts, whiteboards, documents, 3D scenes, procedural 3D assets, materials, cutscenes, and games—in clean, human-readable `.gr` files.
 
-Follows the same capability architecture as Samsara (`capabilities/rndr/capability.json` + `capabilities/rndr/syntax.gr`).
+Built on [Grapheme](https://github.com/EntasisLabs/grapheme)'s extensible syntax compiler and backed by the [`rndr`](https://github.com/EntasisLabs/rndr) native application toolkit, `rndr-script` validates your entire project at compile time and compiles it directly into real runtime structures and exportable assets (`.glb` 3D models, material graphs, scenes, canvases, and app manifests).
 
-## Architecture
+## Why rndr-script?
 
-1. **Grammar (`capabilities/rndr/syntax.gr`)**: Declarative Grapheme syntax blocks for all 15 `rndr` capability families. Validated at compile time with zero `SyntaxCatalog` warnings (enums, ranges, `required`, `at_most_one`, `unique`).
-2. **Compiler integration (`src/lib.rs`)**: Runs `SyntaxCatalog::compile_source` -> `grapheme_compiler::parse` -> `hir::lower_from_ast` -> `extensions::lower_and_verify` to emit verified `grapheme-ext/1` IR (`MirExtension`).
-3. **Lowering (`src/lower/`)**: Lowers every verified `MirExtension` into real `rndr_*` types with full cross-declaration validation (screen embeds, asset -> material, cutscene actor -> character/asset, game -> hero/controls/spawned assets, app -> entry screen/controls/game/cutscene/includes).
-4. **CLI (`rndr-script`)**: `check`, `ir`, `catalog`, and `build` (exports `.glb` characters & 7-stage pipeline assets, `.material.json`, `.canvas.json`, `.scene.json`, `.md`, `.app.json`, `ext-ir.json`).
+- **One language from UI to 3D**: Describe a dashboard, a custom procedural 3D mech, its weathered PBR armor material, a voiced cutscene, and a playable level in the same file.
+- **Compile-time safety**: Typos, out-of-range values, duplicate IDs, and broken references between declarations (such as a screen embedding a missing chart or an asset referencing an unknown material) are caught before anything runs.
+- **Real, standard outputs**: Exporting a `.gr` file produces standard binary `.glb` (glTF) 3D assets, JSON material graphs, 3D scenes, whiteboard documents, Markdown, and a top-level app manifest.
+- **Headless by default**: Full syntax checking, asset compilation (including 3D sculpting, UV unwrapping, ray baking, rigging, and LOD generation), and testing run without requiring a GPU or display server.
 
-## Covered Capabilities (15)
+## Quick Start
 
-| Syntax | `rndr` Crate(s) | Output / Runtime |
-| --- | --- | --- |
-| `screen` | `rndr_view`, `rndr_ui`, `rndr_core` | Headless `App` + `UiPlugin` + `ViewBindings` + `WindowSpec` |
-| `chart` | `rndr_chart` | `Chart` -> `ChartScene` with hit regions |
-| `graph` | `rndr_graph` | `Graph` -> headless `ForceLayout` |
-| `space` | `rndr_space`, `rndr_core` | `Scene` + `Route` -> `SpacePlugin` / `SpaceView` |
-| `board` | `rndr_canvas` | `Document` + `SceneIndex` -> `.canvas.json` |
-| `doc` | `rndr_liquid` | `LiquidDocument` (typed Markdown + callouts) -> `.md` |
-| `scene3d` | `rndr_motion` | Keyframed `Project` -> `Scene3d` -> `.scene.json` |
-| `cutscene` | `rndr_animation` (`scene3d`) | 2D cel `Cutscene` + 3D `CutsceneBridge3d` (lip-sync visemes, expressions, gaze, gestures, hand IK) |
-| `material` | `rndr_pipeline`, `rndr_motion` | Substance-style `MaterialStack` (`SmartMask`s, patina, presets) -> `MaterialGraph` -> `.material.json` |
-| `asset` | `rndr_pipeline` | 7-stage Merkle-cached DAG (SDF CSG -> retopo/UV -> BVH ray bake -> material cook -> creature/mech rig + anatomy + cloth -> skin-aware LODs -> `.glb`) |
-| `controls` | `rndr_motion` | `PerspectivePreset` -> `PresentationCamera` + rebindable action bindings + HUD prompts |
-| `game` | `rndr_motion` (+ optional `rndr_game`) | Headless `Play` session with hero, controls, spawned assets, pieces, and rules |
-| `character` | `rndr_character` | Stylized procedural rig -> binary `.glb` |
-| `surface` | `rndr_view` | Terminal, browser, and media surface specs |
-| `app` | All above | Top-level E2E manifest tying screen, controls, game, cutscene, and included assets -> `.app.json` |
-
-## Usage
+**Prerequisites:** Rust 1.95 or newer.
 
 ```bash
-# Validate syntax, cross-references, and lower all declarations
+git clone https://github.com/EntasisLabs/rndr-script.git
+cd rndr-script
+
+# 1. Validate the full showcase file and print a summary of all declarations
 cargo run -- check examples/studio.gr
 
-# Build all artifacts (.glb, .material.json, .canvas.json, .scene.json, .md, .app.json, ext-ir.json)
+# 2. Build all artifacts into ./dist
 cargo run -- build examples/studio.gr --out dist
+```
 
-# Emit verified grapheme-ext/1 IR
-cargo run -- ir examples/studio.gr
+Running `build` on `examples/studio.gr` compiles all 15 capabilities and writes ready-to-use files to `dist/`:
 
-# Print compiled SyntaxCatalog JSON
+```text
+dist/
+├── AxleScout.glb              # Sculpted, rigged, textured 3D mech (glTF binary)
+├── Nix.glb                    # Stylized procedural character rig (glTF binary)
+├── CobaltArmor.material.json  # Compiled PBR material graph
+├── HeroStage.scene.json       # Keyframed 3D scene
+├── Architecture.canvas.json   # Infinite-canvas whiteboard document
+├── LaunchNotes.md             # Structured Markdown document
+├── RndrStudioApp.app.json     # End-to-end application manifest
+├── ext-ir.json                # Verified intermediate representation
+└── summary.json               # Declaration inventory
+```
+
+---
+
+## Examples
+
+### 1. Desktop UI & Charts
+
+Declare a chart and embed it directly inside a native desktop window with sidebar navigation and translucent glass styling:
+
+```grapheme
+chart QuarterlyRevenue as bar {
+    title: "Quarterly Revenue ($M)"
+    legend: top
+    categories values("Q1", "Q2", "Q3", "Q4")
+    series "actual" "Actual" values(12.4, 18.2, 24.9, 31.5)
+    series "target" "Target" values(10.0, 16.0, 22.0, 28.0)
+}
+
+screen Dashboard {
+    title: "Revenue Studio"
+    width: 1280
+    height: 800
+    appearance: dark
+    glass: true
+
+    row "main" {
+        padding: 16
+        gap: 12
+        sidebar "nav" {
+            title: "Workspace"
+            selected: "overview"
+            item "overview" "Overview"
+            item "charts" "Charts"
+        }
+        column "content" {
+            gap: 12
+            heading "Quarterly Performance"
+            button "export" "Export Report" { variant: primary action: "export_all" }
+            embed chart "QuarterlyRevenue"
+        }
+    }
+}
+```
+
+### 2. Procedural 3D Assets & PBR Materials
+
+Define a layered, geometry-aware PBR material (with automatic edge wear and patina) and apply it to a procedural 3D asset built from signed-distance shapes. `rndr-script` runs the full asset pipeline—voxel sculpting, retopology, UV packing, ray baking, material cooking, skeleton rigging, and LOD generation—to export a single `.glb`:
+
+```grapheme
+material CobaltArmor {
+    preset: worn_robot_armor
+    patina: 0.65
+    bump_strength: 1.2
+    primary_color: "#2a5298"
+    secondary_color: "#8c929e"
+    accent_color: "#6b3819"
+
+    layer "EdgeChips" {
+        color: "#cfd6e0"
+        roughness: 0.25
+        metallic: 0.95
+        mask: chamfer_wear
+        threshold: 0.56
+        sharpness: 9.0
+        scale: 8.0
+        opacity: 0.85
+    }
+}
+
+asset AxleScout {
+    voxel_size: 0.14
+    retopo_triangles: 400
+    material: "CobaltArmor"
+    rig: asymmetric_mech
+    lod_ratios: ratios(1.0, 0.5)
+
+    sdf union rounded_box { x: 0.0 y: 0.9 z: 0.0 sx: 0.38 sy: 0.45 sz: 0.28 rounding: 0.06 }
+    sdf smooth_union sphere { x: 0.0 y: 1.55 z: 0.0 radius: 0.24 blend: 0.08 }
+    sdf smooth_union capsule { x: -0.22 y: 0.5 z: 0.0 ex: -0.22 ey: 0.0 ez: 0.0 thickness: 0.12 blend: 0.06 }
+    sdf smooth_union capsule { x: 0.22 y: 0.5 z: 0.0 ex: 0.22 ey: 0.0 ez: 0.0 thickness: 0.12 blend: 0.06 }
+    attach "ShoulderPlate" armor_plate on "Torso" { x: 0.4 y: 0.1 z: 0.0 scale: 0.9 }
+}
+```
+
+### 3. Characters & Directed Cutscenes
+
+Generate a stylized character rig and direct them in a cutscene with timed dialogue (automatic lip-sync visemes), facial expressions, camera gaze, gestures, hand IK targets, and screen shake:
+
+```grapheme
+character Nix {
+    preset: simple
+    tall: 1.68
+    muscle: 0.6
+    hair: ponytail
+    slider "Jaw width" -0.3
+    wear tank cloth "#e64d80"
+    wear leggings cloth "#1a1a1f"
+    wear boots leather "#1a1a1a"
+}
+
+cutscene Intro {
+    fps: 24
+    width: 1280
+    height: 720
+
+    actor "Nix" "Nix" {
+        standard: rndr_character
+        expression: determined
+    }
+
+    shot "opening" frames 48 {
+        subtitle 0 24 "Welcome to rndr"
+        speak "Nix" 12 44 "All systems online. Ready for launch!"
+        express 12 "Nix" happy 0.85
+        gaze 16 "Nix" camera
+        gesture 20 "Nix" "wave" "right_arm" 0.8 18
+        hand_ik 24 "Nix" right 0.4 1.3 0.5 0.9
+        shake 24 0.65
+    }
+}
+```
+
+### 4. Controls, Games & Complete App Manifests
+
+Wire up camera presets, rebindable controls, interactive HUD prompts, a playable level with spawned assets and event rules, and a top-level `app` declaration that ties the whole project together:
+
+```grapheme
+controls ThirdPersonRig {
+    perspective: third_person
+    distance: 3.0
+    fov: 64.0
+    sensitivity: 1.1
+
+    bind "move_forward" keys("W", "Up")
+    bind "jump" keys("Space", "GamepadSouth")
+    bind "interact" keys("E", "GamepadWest")
+    prompt "interact" "Inspect Mech" { hold_seconds: 0.25 range: 3.0 }
+}
+
+game CoinRush {
+    title: "Coin Rush"
+    sky: day
+    lives: 3
+    controls: "ThirdPersonRig"
+    hero "Nix"
+    spawn_asset "ScoutUnit" "AxleScout" at 3 0 6
+    place coin_row at 0 0 5
+    place goal at 0 0 14
+    rule on coin say("Nice!")
+    rule on win celebrate("Victory!")
+}
+
+app RndrStudioApp {
+    title: "rndr Unified Studio"
+    entry_screen: "Dashboard"
+    controls: "ThirdPersonRig"
+    game: "CoinRush"
+    cutscene: "Intro"
+    out_dir: "dist"
+    include material "CobaltArmor"
+    include asset "AxleScout"
+    include character "Nix"
+}
+```
+
+For a complete file exercising all 15 capabilities together, see [`examples/studio.gr`](examples/studio.gr).
+
+---
+
+## Building Blocks
+
+Every top-level declaration in `rndr-script` maps to a native `rndr` capability:
+
+| Declaration | What It Describes | Primary Output |
+| --- | --- | --- |
+| `screen` | Native window layout, navigation, controls, glass backdrop, and embedded views | Native UI tree |
+| `chart` | Bar, line, area, scatter, pie, donut, and heatmap charts | Interactive chart scene |
+| `graph` | Node-and-edge diagrams with automatic force-directed layout | Positioned graph |
+| `space` | Zoomable 2D/spatial worlds with named destinations and routes | Spatial viewport |
+| `board` | Infinite-canvas whiteboards with shapes, sticky notes, and connectors | `.canvas.json` |
+| `doc` | Rich Markdown documents with structured callouts and sections | `.md` |
+| `surface` | Embedded terminal, web browser, or video/audio media panels | Surface configuration |
+| `scene3d` | Keyframed 3D scenes with cameras, lights, and animated primitives | `.scene.json` |
+| `material` | Layered PBR materials with procedural wear, grime, fabric, and patina masks | `.material.json` |
+| `asset` | Procedural 3D assets (SDF sculpting, retopology, UVs, baking, rigging, LODs) | `.glb` |
+| `character` | Stylized procedural humanoid characters with hair, eyes, and accessories | `.glb` |
+| `cutscene` | 2D cel animation and 3D actor performances (lip-sync, expressions, gaze, IK) | Animation & performance rig |
+| `controls` | First/third-person camera presets, input bindings, and interaction prompts | Camera & input config |
+| `game` | Playable 3D levels with hero characters, spawned assets, obstacles, and rules | Playable game scene |
+| `app` | Top-level project manifest linking screens, controls, games, cutscenes, and assets | `.app.json` |
+
+---
+
+## CLI Reference
+
+```bash
+# Parse, validate all cross-references, and print a JSON summary of declarations
+cargo run -- check <file.gr>
+
+# Compile and export all artifacts to an output directory
+cargo run -- build <file.gr> --out <dir>
+
+# Print the verified intermediate representation as JSON
+cargo run -- ir <file.gr>
+
+# Print the full compiled grammar catalog as JSON
 cargo run -- catalog
 ```
 
-## Notes
+---
 
-- All 15 capabilities compile, lower, and pass tests headlessly with zero GPU or audio dependencies.
-- Direct `rndr_game` desktop runtime wiring is gated behind the `game-runtime` Cargo feature (`alsa`/`udev` headers required on Linux).
+## How It Works
+
+1. **Grammar (`capabilities/rndr/syntax.gr`)** defines every declaration, property type, allowed enum value, numeric range, and uniqueness rule.
+2. **Compiler (`src/lib.rs`)** uses Grapheme's syntax expansion engine to parse `.gr` files against that grammar and verify all structural constraints before lowering.
+3. **Lowering (`src/lower/`)** converts each verified declaration into real `rndr` data structures, validates cross-references across the whole file, and exports standard artifacts.
+
+## Platform Notes
+
+- All 15 capabilities compile, validate, and pass the test suite (`cargo test`) headlessly with no GPU or audio device required.
+- Enabling direct desktop game runtime execution via the optional `game-runtime` Cargo feature requires system audio/input headers (`alsa` and `udev` development packages on Linux).
+
+## License
+
+MIT

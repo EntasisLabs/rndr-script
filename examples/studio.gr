@@ -1,4 +1,4 @@
-// Unified showcase exercising all 11 rndr capabilities in one Grapheme DSL file.
+// Unified showcase exercising all 15 rndr capabilities in one Grapheme DSL file.
 
 character Nix {
     preset: simple
