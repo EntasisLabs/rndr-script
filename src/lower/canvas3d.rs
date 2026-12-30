@@ -163,10 +163,13 @@ pub struct Artwork {
     surface: Vec<[f32; 6]>,
 }
 
+/// A letter, in a family, at a weight.
+type Wanted = (char, Option<String>, u16);
+
 struct Fonts {
     known: fontdb::Database,
     /// Which face draws a letter.
-    found: Mutex<HashMap<(char, Option<String>, u16), Option<fontdb::ID>>>,
+    found: Mutex<HashMap<Wanted, Option<fontdb::ID>>>,
 }
 
 fn fonts() -> &'static Fonts {

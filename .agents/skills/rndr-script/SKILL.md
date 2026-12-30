@@ -68,7 +68,7 @@ PBR materials, or complete 3D scenes & modular environment kits for an `rndr` Ru
 1. **Discover exact grammar & character sculpt sliders**:
    - `rndr-script sliders` — lists all 63 validated anatomy & facial sculpt sliders (`Body`, `Head`, `Eyes`, `Nose`, `Mouth`, `Ears`)
    - `rndr-script catalog` — dumps the full compiled `grapheme-syntax/1` JSON grammar
-   - See [references/dsl-cheatsheet.md](./references/dsl-cheatsheet.md) for verified templates across all 17 declarations and all 4 `asset` modeling lanes.
+   - See [references/dsl-cheatsheet.md](./references/dsl-cheatsheet.md) for verified templates across all 18 declarations and all 4 `asset` modeling lanes.
 2. **Author `.gr`** using `character`, `material`, `asset`, and/or `scene3d` declarations.
 3. **Validate statically** (catches bad enums, misspelled slider names, out-of-range values, duplicate IDs, and broken cross-references in milliseconds):
    ```bash
@@ -118,5 +118,7 @@ camera, `Space` pause/resume, `H` toggle HUD, `Esc` quit.
   - Always set **`quality: hero`** (or `ultra` for close-up showcase props) — sets crisp `voxel_size`, `retopo_triangles`, `bake_size`, `ao_samples`, and `supersample: 2` (2×2 RGSS anti-aliased baking) in one line.
 - **Use physically calibrated `material` presets**: `forged_steel`, `brushed_brass`, `aged_wood`, `carved_marble`, `oiled_leather`, `glazed_ceramic`, `velvet_cloth`, `human_skin`, `obsidian_glass`, `worn_robot_armor`, `cobalt_axle_mech`, `organic_creature_hide`, `ossified_brute_flesh`, `tactical_woven_cloth` — each automatically applies geometry-aware wear masks AND glTF PBR extensions (`clearcoat`, `sheen`, `anisotropy`, `subsurface`).
 - **Photoreal defaults for `scene3d`**: Set `contact_shadow: 0.80`, `shadow_resolution: 2048`, `tonemap: agx`, `ao: 0.60`, `exposure: 0.02`, `soft_penumbra: 1.35`, `taa { enabled: true }`, and `terrain { materials { tile_resolution: 512 parallax_scale: 0.048 anti_tiling: 0.85 } }`.
+- **Streets, interiors and anything lit by signs**: draw signs, windows and shelves as `canvas3d` and put them on objects with `canvas`, never out of small cubes. Give wet ground `surface: asphalt wetness: 0.9` and the scene a `mirror`, let signs `cast_light`, and render with `--supersample 2`. Section 4 of the cheatsheet has a full example, and [`examples/tokyo`](../../../examples/tokyo) three finished scenes.
+- **Read the warnings of `check`**: it names settings that the engine will ignore, letters that no font can draw, and scenes with more than 32 lights.
 - **Keep clutter clear of hero spawns**: Leave ~1.5 m clearance around `place_hero` anchors when scattering `clutter { dock ... }` or `clutter { disc ... }`.
 - **Detailed DSL syntax & verified templates**: Read [references/dsl-cheatsheet.md](./references/dsl-cheatsheet.md).

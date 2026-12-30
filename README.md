@@ -239,16 +239,17 @@ asset TemplarSword {
 }
 ```
 
-For a single file exercising all **17 `rndr` capabilities** (including native glass desktop UI screens, charts, force-directed graphs, infinite whiteboards, and lip-synced cutscenes), see [`examples/studio.gr`](examples/studio.gr).
+For a single file exercising **17 of the 18 `rndr` capabilities** (including native glass desktop UI screens, charts, force-directed graphs, infinite whiteboards, and lip-synced cutscenes), see [`examples/studio.gr`](examples/studio.gr). For `canvas3d`, wet streets and crowds, see [`examples/tokyo`](examples/tokyo).
 
 ---
 
-## Building Blocks (17 Capabilities)
+## Building Blocks (18 Capabilities)
 
 | Declaration | What It Describes | Primary Output |
 | --- | --- | --- |
 | `scene3d` | Playable 3D worlds with PBR terrain, water, vegetation, splines, SDF rocks, cottages, decals, GI lightmaps & TAA | Live viewport / PNG / **`.glb`** / `.scene.json` |
 | `character` | Hyper-realistic rigged humans (`Style::Real` 1024px skin/pores/strand-hair, heritage, 63 sculpt sliders, tailored garments) | `.glb` |
+| `canvas3d` | 2D artwork baked onto 3D objects: neon signs, lit windows, stocked shelves, posters and Japanese text | Baked into the scene / `.glb` |
 | `material` | Layered geometry-aware PBR materials with 14 presets, wear masks, clearcoat, sheen, anisotropy & subsurface | `.material.json` |
 | `asset` | Multi-lane 3D assets (`sdf`, `poly` + `lathe`/`extrude` + `modifier`, `part` kitbash, `multires` `stamp`, rigging, LODs) | `.glb`, `.bundle.json` |
 | `screen` | Native window layouts, sidebars, controls, glass backdrops, and embedded views | Live native UI window |
@@ -275,6 +276,9 @@ rndr-script run <file.gr> [--scene <name>] [--width 1280] [--height 720]
 
 # Headlessly render every `scene3d` (or automatic studio QA shots for `character` / `asset`) to PNG
 rndr-script render <file.gr> --out ./renders --width 1280 --height 720 --sheet ./renders/sheet.png
+
+# Final quality: 16 blended frames (the default), drawn at twice the size and scaled down
+rndr-script render <file.gr> --width 1920 --height 1080 --passes 16 --supersample 2
 
 # Validate syntax, slider names & all cross-references and print a declaration summary
 rndr-script check <file.gr>

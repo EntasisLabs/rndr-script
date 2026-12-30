@@ -338,13 +338,17 @@ impl GlbSceneBuilder {
         ];
         let of = |face: Face| cube.surface_paint.get(&face).map(std::sync::Arc::as_ptr);
         let mut done = BTreeSet::new();
-        for first in 0..6 {
+        for (first, paint) in ORDER
+            .map(|face| cube.surface_paint.get(&face))
+            .into_iter()
+            .enumerate()
+        {
             if done.contains(&first) {
                 continue;
             }
             let mut part = RawMeshData::default();
             for (at, face) in ORDER.into_iter().enumerate().skip(first) {
-                if of(face) != of(ORDER[first]) {
+                if of(face) != paint.map(std::sync::Arc::as_ptr) {
                     continue;
                 }
                 done.insert(at);
@@ -356,7 +360,7 @@ impl GlbSceneBuilder {
                 part.indices
                     .extend([0, 1, 2, 0, 2, 3].map(|corner| base + corner));
             }
-            let mat = self.material_for_face(cube, cube.surface_paint.get(&ORDER[first]), false);
+            let mat = self.material_for_face(cube, paint, false);
             self.add_mesh_and_node(
                 &format!("{name}_{first}"),
                 &part,

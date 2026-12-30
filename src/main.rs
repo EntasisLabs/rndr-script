@@ -781,6 +781,7 @@ fn render_scenes(
     _scene_filter: Option<&str>,
     _sheet_path: Option<&Path>,
     _include_studio: bool,
+    _quality: Quality,
 ) -> Result<()> {
     bail!(
         "headless PNG rendering requires the `render` feature: run with `cargo run --features render -- render <file.gr> --out <dir>`"
@@ -810,10 +811,10 @@ fn print_usage() {
         "rndr-script {} — End-to-end declarative DSL for all rndr capabilities (Grapheme RFC-0021)\n\n\
          USAGE:\n  \
            rndr-script run <file.gr> [--scene <name>] [--width W] [--height H]   Launch interactive playable desktop window (alias: play)\n  \
-           rndr-script check <file.gr>                                           Validate syntax + lower all 17 rndr capabilities\n  \
+           rndr-script check <file.gr>                                           Validate syntax + lower all 18 rndr capabilities\n  \
            rndr-script ir <file.gr>                                              Emit portable grapheme-ext/1 JSON IR\n  \
            rndr-script build <file.gr> [--out <dir>]                             Export complete .glb scenes/characters/assets/env_kit + JSON manifests\n  \
-           rndr-script render <file.gr> [--out <dir>] [--scene S] [--studio]     Headlessly render scene3d (or studio turntable QA shots for character/asset) to PNG\n  \
+           rndr-script render <file.gr> [--out <dir>] [--scene S] [--studio] [--passes N] [--supersample N]  Headlessly render scene3d (or studio turntable QA shots for character/asset) to PNG\n  \
            rndr-script catalog                                                   Emit compiled grapheme-syntax/1 SyntaxCatalog JSON\n  \
            rndr-script sliders [--json]                                          List all valid character anatomy & facial sculpt sliders\n  \
            rndr-script version                                                   Print version\n\n\
