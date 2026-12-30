@@ -206,28 +206,36 @@ scene3d S05_CoastalOutpost {
 }
 ```
 
-### 5. Asset Pipeline for `rndr` SDK Apps (Agent-Friendly Production Workflow)
+### 5. Asset & Character Pipeline for `rndr` SDK Apps (Agent-Friendly Production Workflow)
 
-Want autonomous agents or technical artists to build 3D assets, characters, cottages, rocks, docks, and materials without touching your Rust `rndr` SDK codebase?
+Want autonomous agents or technical artists to build hyper-realistic characters, weapons, vessels, props, materials, or complete 3D scenes without touching your Rust `rndr` SDK codebase?
 
-1. **Author** props, characters, materials, or full environment kits in `.gr`.
-2. **Self-QA visually** with headless PNG renders (`rndr-script render <file.gr> --out ./previews --sheet ./previews/sheet.png`).
+1. **Author** characters (`preset: real` 1024px skin/pores/strand-hair + 63 validated sculpt `slider`s), multi-lane assets (`sdf`, `poly` with `lathe`/`extrude` + `modifier`, hierarchical `part` kitbash, `multires` `stamp`), photoreal `material`s (`forged_steel`, `brushed_brass`, `glazed_ceramic`, `aged_wood`, `carved_marble`, `oiled_leather`, `velvet_cloth`, `human_skin`, `obsidian_glass`), or complete `scene3d` worlds — see [`examples/photoreal_assets.gr`](examples/photoreal_assets.gr).
+2. **Self-QA visually** with headless PNG renders (`rndr-script render <file.gr> --out ./previews --sheet ./previews/sheet.png` — automatically renders 3-point PBR studio full-body + portrait / front + back shots for standalone `character` and `asset` files, or pass `--studio`).
 3. **Export SDK-ready glTF `.glb` binaries & manifests** (`rndr-script build <file.gr> --out ./dist`):
-   - `asset` & `character` -> standalone `<Name>.glb` + `<Name>.bundle.json` (LODs + collision proxy)
-   - `scene3d` environment kits -> `env/<SceneName>/<AssetName>.glb` (cottages, roofs, SDF rocks, ruins, timber kits, spline roads/stairs/fences/docks) + `env/<SceneName>/manifest.json` (world anchor, yaw, bounds & triangle counts) — all readable directly by `rndr_motion::Model::read(...)`.
+   - `scene3d` -> **complete unified `<SceneName>.glb`** (terrain, water, multi-species vegetation, primitives, micro-clutter, 32-part geared heroes, `env_kit` architecture/splines/rocks, and placed characters/assets) + `<SceneName>.scene.json` + modular `env/<SceneName>/{*.glb,manifest.json}`
+   - `character` -> rigged, textured `<Name>.glb`
+   - `asset` -> baked PBR `<Name>.glb` (preserving `KHR_materials_clearcoat`, `KHR_materials_sheen`, `KHR_materials_anisotropy`, `rndr_subsurface`) + `<Name>.bundle.json` (LODs + collision proxy) — all directly loadable via `rndr_motion::Model::read(...)`.
 
 ```grapheme
-material CobaltArmor {
-    preset: worn_robot_armor
-    patina: 0.65
-    primary_color: "#2a5298"
-    layer "EdgeChips" { color: "#cfd6e0" roughness: 0.25 metallic: 0.95 mask: chamfer_wear }
+material DamascusSteel {
+    preset: forged_steel
+    primary_color: "#7a828e"
+    secondary_color: "#d9e0ea"
+    anisotropy: 0.48
 }
 
-asset AxleScout {
-    voxel_size: 0.14 retopo_triangles: 400 material: "CobaltArmor" rig: asymmetric_mech
-    sdf union rounded_box { x: 0.0 y: 0.9 z: 0.0 sx: 0.38 sy: 0.45 sz: 0.28 rounding: 0.06 }
-    sdf smooth_union sphere { x: 0.0 y: 1.55 z: 0.0 radius: 0.24 blend: 0.08 }
+asset TemplarSword {
+    quality: hero
+    material: "DamascusSteel"
+    auto_smooth: 35.0
+
+    part "Grip" cylinder { radius: 0.026 height: 0.26 segments: 16 y: 0.15 }
+    part "Crossguard" box { parent: "Grip" y: 0.14 sx: 0.19 sy: 0.022 sz: 0.030 bevel: 0.007 }
+    part "Blade" extrude {
+        parent: "Grip" y: 0.64 thick: 0.018 soft: 0.65
+        pt -0.042 -0.48  pt 0.042 -0.48  pt 0.028 0.36 { round: 0.2 }  pt 0.0 0.52  pt -0.028 0.36 { round: 0.2 }
+    }
 }
 ```
 
@@ -239,10 +247,10 @@ For a single file exercising all **17 `rndr` capabilities** (including native gl
 
 | Declaration | What It Describes | Primary Output |
 | --- | --- | --- |
-| `scene3d` | Playable 3D worlds with PBR terrain, water, vegetation, splines, SDF rocks, cottages, decals, GI lightmaps & TAA | Live viewport / PNG / `.scene.json` |
-| `character` | Stylized procedural humanoid rigs with outfits, hair, and shape sliders | `.glb` |
-| `material` | Layered geometry-aware PBR materials with wear masks, patina, clearcoat & sheen | `.material.json` |
-| `asset` | Procedural 3D assets (SDF sculpting, retopo, UVs, baking, rigging, LODs, bundles) | `.glb`, `.bundle.json` |
+| `scene3d` | Playable 3D worlds with PBR terrain, water, vegetation, splines, SDF rocks, cottages, decals, GI lightmaps & TAA | Live viewport / PNG / **`.glb`** / `.scene.json` |
+| `character` | Hyper-realistic rigged humans (`Style::Real` 1024px skin/pores/strand-hair, heritage, 63 sculpt sliders, tailored garments) | `.glb` |
+| `material` | Layered geometry-aware PBR materials with 14 presets, wear masks, clearcoat, sheen, anisotropy & subsurface | `.material.json` |
+| `asset` | Multi-lane 3D assets (`sdf`, `poly` + `lathe`/`extrude` + `modifier`, `part` kitbash, `multires` `stamp`, rigging, LODs) | `.glb`, `.bundle.json` |
 | `screen` | Native window layouts, sidebars, controls, glass backdrops, and embedded views | Live native UI window |
 | `chart` | Bar, line, area, scatter, pie, donut, and heatmap charts | Interactive chart scene |
 | `graph` | Node-and-edge diagrams with force-directed layout | Positioned graph |
@@ -265,13 +273,16 @@ For a single file exercising all **17 `rndr` capabilities** (including native gl
 # Play any .gr file in a live interactive desktop window (alias: `play`)
 rndr-script run <file.gr> [--scene <name>] [--width 1280] [--height 720]
 
-# Headlessly render every `scene3d` to PNG (+ optional 2x3 contact sheet)
+# Headlessly render every `scene3d` (or automatic studio QA shots for `character` / `asset`) to PNG
 rndr-script render <file.gr> --out ./renders --width 1280 --height 720 --sheet ./renders/sheet.png
 
-# Validate syntax & all cross-references and print a declaration summary
+# Validate syntax, slider names & all cross-references and print a declaration summary
 rndr-script check <file.gr>
 
-# Export standard artifacts (.glb, .bundle.json, .material.json, .scene.json, .hud.json, .md, .app.json)
+# List all 63 valid character anatomy & facial sculpt sliders
+rndr-script sliders [--json]
+
+# Export complete unified scene/character/asset/env_kit .glb files + JSON manifests
 rndr-script build <file.gr> --out ./dist
 
 # Emit portable grapheme-ext/1 Extension IR or compiled SyntaxCatalog JSON

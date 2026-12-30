@@ -1,7 +1,7 @@
 {
   "$schema": "grapheme.capability/v1",
   "id": "rndr-script",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "grapheme_version": ">=0.16.0",
   "runtime": {
     "kind": "native",

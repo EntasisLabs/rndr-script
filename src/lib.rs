@@ -1,6 +1,7 @@
 //! Unified declarative DSL for all `rndr` capabilities, built on Grapheme syntax
 //! expansion (RFC-0021 / `grapheme-syntax/1` / `grapheme-ext/1`).
 
+pub mod glb_export;
 pub mod helpers;
 pub mod lower;
 pub mod play;

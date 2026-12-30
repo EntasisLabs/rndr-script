@@ -1,16 +1,16 @@
 # rndr-script DSL Cheatsheet
 
-Quick verified reference for authoring `.gr` files validated by `capabilities/rndr/syntax.gr`.
-Run `rndr-script catalog` for the complete machine-readable grammar.
+Verified reference for authoring `.gr` files validated by `capabilities/rndr/syntax.gr`.
+Run `rndr-script catalog` for the full grammar JSON, and `rndr-script sliders` for all 63 character sculpt sliders.
 
 ## All 17 Top-Level Declarations
 
 | Keyword | Purpose | Primary `build` Output |
 | --- | --- | --- |
-| `scene3d <Name>` | Full 3D world (terrain, water, foliage, env_kit, clutter, heroes, GI, TAA) | `<Name>.scene.json`, `env/<Name>/*.glb` + `manifest.json` |
-| `asset <Name>` | Procedural SDF sculpted, UV-unwrapped, rigged, LOD-baked 3D model | `<Name>.glb`, `<Name>.bundle.json` |
-| `character <Name>` | Parametric humanoid rig with outfits, hair, and shape sliders | `<Name>.glb` |
-| `material <Name>` | Layered geometry-aware PBR material stack with smart wear masks | `<Name>.material.json` |
+| `scene3d <Name>` | Full 3D world (terrain, water, foliage, env_kit, clutter, heroes, GI, TAA) | **`<Name>.glb`** (complete unified scene), `<Name>.scene.json`, `env/<Name>/*.glb` + `manifest.json` |
+| `asset <Name>` | Multi-lane 3D model (`sdf`, `poly` + `lathe`/`extrude` + `modifier`, `part` kitbash, `multires` `stamp`) | `<Name>.glb` (with PBR extensions), `<Name>.bundle.json` |
+| `character <Name>` | Hyper-realistic rigged humanoid (`Style::Real` 1024px skin/pores/strand-hair/cloth-weave) | `<Name>.glb` |
+| `material <Name>` | Layered geometry-aware PBR smart-material stack + clearcoat/sheen/anisotropy/subsurface | `<Name>.material.json` |
 | `screen <Name>` | Native desktop UI window layout & embedded views | Live UI (`run`) |
 | `chart <Name> as <kind>` | Bar, line, area, scatter, pie, donut, heatmap charts | Embedded / UI |
 | `graph <Name>` | Force-directed node-and-edge diagram | Embedded / UI |
@@ -27,7 +27,152 @@ Run `rndr-script catalog` for the complete machine-readable grammar.
 
 ---
 
-## Photoreal `scene3d` Template
+## 1. Hyper-Realistic `character` Template
+
+Defaults to `preset: real` (1024px subsurface-blood skin maps, pores, strand hair, woven cloth).
+Run `rndr-script sliders` to inspect all 63 valid `slider` names (`Body`, `Head`, `Eyes`, `Nose`, `Mouth`, `Ears`).
+Render studio full-body + portrait QA PNGs directly with `rndr-script render <file.gr> --out ./previews --sheet ./previews/sheet.png`.
+
+```grapheme
+character ElenaVance {
+    preset: real                // real (default) | simple
+    man: 0.08                   // 0.0 (female) .. 1.0 (male)
+    tall: 1.71                  // metres (1.4 .. 2.2)
+    muscle: 0.42
+    weight: 0.38
+    age: 29.0                   // years (18 .. 90)
+    ideal: 0.72                 // sculptural proportion harmony (0 .. 1)
+    african: 0.15 asian: 0.20 european: 0.65
+    skin_color: "#c89476" skin_roughness: 0.48
+    hair: swept                 // none | buzz | short | swept | spiky | bob | long | ponytail | bun
+    hair_color: "#2b1912" hair_roughness: 0.40
+    eye_color: "#3d6b52"
+    beard: none                 // none | moustache | goatee | short | full
+    fringe: 0.32 locks: 0.45
+    freckles: 0.24 blush: 0.34 liner: 0.28 lipstick: 0.22 lip_color: "#9a4648"
+
+    // Validated against `rndr-script sliders` (case-insensitive)
+    slider "Cheekbones" 0.35
+    slider "Jaw width" -0.18
+    slider "Brow angle" 0.20
+    slider "Upper lip" 0.15
+
+    // Garment materials: cloth | leather | metal | silk | wool | denim | velvet | gold | steel | rubber
+    wear turtleneck wool "#232832" { sleeves: 1.0 length: 0.55 loose: 0.05 }
+    wear jacket leather "#2b1d16" { sleeves: 0.96 length: 0.52 loose: 0.32 roughness: 0.40 }
+    wear trousers denim "#1e2736" { length: 1.0 loose: 0.22 }
+    wear boots leather "#1a1310" { length: 0.58 roughness: 0.36 }
+    wear belt leather "#362015"
+}
+```
+
+---
+
+## 2. Hyper-Realistic `asset` (All 4 Modeling Lanes) + Photoreal `material` Presets
+
+Material presets:
+`forged_steel`, `brushed_brass`, `aged_wood`, `carved_marble`, `oiled_leather`, `glazed_ceramic`, `velvet_cloth`, `human_skin`, `obsidian_glass`, `worn_robot_armor`, `cobalt_axle_mech`, `organic_creature_hide`, `ossified_brute_flesh`, `tactical_woven_cloth`, `custom`.
+
+Quality tiers on `asset`:
+`quality: draft | standard | hero | ultra` (sets crisp `voxel_size`, `retopo_triangles`, `uv_atlas`, `bake_size`, `ao_samples`, and `supersample: 2`).
+
+```grapheme
+material CobaltCeramic {
+    preset: glazed_ceramic
+    primary_color: "#1a4d5c"
+    secondary_color: "#c4ab87"
+    clearcoat: 0.92
+    clearcoat_roughness: 0.05
+}
+
+material DamascusSteel {
+    preset: forged_steel
+    primary_color: "#7a828e"
+    secondary_color: "#d9e0ea"
+    accent_color: "#1d1b19"
+    anisotropy: 0.48
+    clearcoat: 0.15
+    layer "EdgeHighlight" {
+        color: "#eef3fa" roughness: 0.14 metallic: 0.98
+        color_variation: 0.08 variation_scale: 14.0
+        mask: chamfer_wear threshold: 0.56 sharpness: 9.0 scale: 10.0 opacity: 0.85
+    }
+}
+
+material AncientBrass {
+    preset: brushed_brass
+    primary_color: "#b9863a"
+    secondary_color: "#e6c36c"
+    accent_color: "#2b3827"
+}
+
+// Lane 1: Organic SDF Sculpting + Rigging (`biped | quadruped | winged_dragon | serpentine | asymmetric_mech`)
+asset AxleScout {
+    quality: standard
+    material: "DamascusSteel"
+    rig: asymmetric_mech
+    lod_ratios: ratios(1.0, 0.5)
+    streaming_bundle: true
+
+    sdf union rounded_box { x: 0.0 y: 0.9 z: 0.0 sx: 0.38 sy: 0.45 sz: 0.28 rounding: 0.06 }
+    sdf smooth_union sphere { x: 0.0 y: 1.55 z: 0.0 radius: 0.24 blend: 0.08 }
+    attach "ShoulderPlate" armor_plate on "Torso" { x: 0.4 y: 0.1 z: 0.0 ry: 15.0 scale: 0.9 }
+}
+
+// Lane 2: Hard-Surface Lathe / Extrude + Non-Destructive Modifiers (`PolyStack`)
+asset RoyalAmphora {
+    quality: hero
+    material: "CobaltCeramic"
+    auto_smooth: 45.0
+
+    poly lathe {
+        pt 0.01 0.0
+        pt 0.22 0.02
+        pt 0.17 0.12 { round: 0.6 }
+        pt 0.36 0.42 { round: 0.9 }
+        pt 0.32 0.72 { round: 0.8 }
+        pt 0.13 0.92 { round: 0.6 }
+        pt 0.19 1.16 { round: 0.3 }
+        pt 0.13 1.16
+        pt 0.01 0.10
+    }
+    modifier subdivide { levels: 1 }
+}
+
+// Lane 3: Hierarchical Multi-Part Hard-Surface Assembly (`KitbashAssembly`)
+asset TemplarSword {
+    quality: hero
+    material: "DamascusSteel"
+    auto_smooth: 35.0
+
+    part "Grip" cylinder { radius: 0.026 height: 0.26 segments: 16 y: 0.15 }
+    part "Crossguard" box { parent: "Grip" y: 0.14 sx: 0.19 sy: 0.022 sz: 0.030 bevel: 0.007 }
+    part "Blade" extrude {
+        parent: "Grip" y: 0.64 thick: 0.018 soft: 0.65
+        pt -0.042 -0.48
+        pt 0.042 -0.48
+        pt 0.028 0.36 { round: 0.2 }
+        pt 0.0 0.52
+        pt -0.028 0.36 { round: 0.2 }
+    }
+}
+
+// Lane 4: Multiresolution Loop-Subdivision Sculpt with Displacement Stamps (`MultiresSculpt`)
+asset DragonBuckler {
+    quality: standard
+    material: "AncientBrass"
+    subdivision_levels: 2
+
+    poly cylinder { radius: 0.42 height: 0.08 segments: 24 rings: 1 }
+    stamp rivet_ring at 0.0 0.04 0.0 { extent: 0.36 strength: 0.018 level: 2 }
+    stamp scales at 0.0 0.04 0.0 { extent: 0.22 strength: 0.022 level: 2 }
+    stamp soft_dome at 0.0 0.04 0.0 { extent: 0.12 strength: 0.065 level: 1 }
+}
+```
+
+---
+
+## 3. Photoreal `scene3d` Template (Exports Complete `<SceneName>.glb` + `env/<SceneName>/*.glb`)
 
 ```grapheme
 scene3d HarborShrine {
@@ -86,7 +231,7 @@ scene3d HarborShrine {
 
     lightmap { resolution: 64 samples: 16 ao_radius: 4.5 probe_grid_x: 3 probe_grid_z: 3 }
 
-    // Modular Wave 3 environment kit (also exported as standalone .glbs by `rndr-script build`)
+    // Modular Wave 3 environment kit (included in `<SceneName>.glb` AND `env/<SceneName>/*.glb`)
     spline_road "MainRoad" { width: 2.8 point -8.0 6.0 point 0.0 2.0 point 8.0 -2.0 }
     spline_stairs "CliffSteps" { width: 2.8 step_rise: 0.22 step_run: 0.42 point -2.0 4.0 point 2.0 -4.0 }
     spline_fence "PastureFence" { post_spacing: 1.6 post_height: 1.2 point -6.0 5.0 point -5.0 -3.0 }
@@ -124,43 +269,11 @@ scene3d HarborShrine {
 }
 ```
 
----
-
-## Procedural `.glb` Asset + PBR Material Template
-
-```grapheme
-material CobaltArmor {
-    preset: worn_robot_armor
-    patina: 0.65
-    bump_strength: 1.2
-    primary_color: "#2a5298"
-    secondary_color: "#8c929e"
-    accent_color: "#6b3819"
-
-    layer "EdgeChips" {
-        color: "#cfd6e0" roughness: 0.25 metallic: 0.95
-        mask: chamfer_wear threshold: 0.56 sharpness: 9.0 scale: 8.0 opacity: 0.85
-    }
-}
-
-asset AxleScout {
-    voxel_size: 0.14
-    retopo_triangles: 400
-    material: "CobaltArmor"
-    rig: asymmetric_mech
-    lod_ratios: ratios(1.0, 0.5)
-    streaming_bundle: true
-
-    sdf union rounded_box { x: 0.0 y: 0.9 z: 0.0 sx: 0.38 sy: 0.45 sz: 0.28 rounding: 0.06 }
-    sdf smooth_union sphere { x: 0.0 y: 1.55 z: 0.0 radius: 0.24 blend: 0.08 }
-    attach "ShoulderPlate" armor_plate on "Torso" { x: 0.4 y: 0.1 z: 0.0 scale: 0.9 }
-}
-```
-
-## Loading Exported `.glb` Assets in an `rndr` Rust App
+## Loading Exported `.glb` Files in an `rndr` Rust App
 
 ```rust
-let bytes = std::fs::read("dist/AxleScout.glb")?; // or dist/env/S04_ThatchVillage/CottageNW_body.glb
+// Works for characters, procedural assets, modular env_kit props, AND complete scene3d exports:
+let bytes = std::fs::read("dist/HarborShrine.glb")?; // or dist/ElenaVance.glb / dist/TemplarSword.glb
 let model = std::sync::Arc::new(rndr_motion::Model::read(bytes)?);
-project.add_model(model, "AxleScout", glam::Vec3::new(0.0, 0.0, 0.0))?;
+project.add_model(model, "HarborShrine", glam::Vec3::new(0.0, 0.0, 0.0))?;
 ```

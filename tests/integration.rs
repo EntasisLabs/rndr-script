@@ -622,3 +622,155 @@ fn agent_skill_manifest_and_cheatsheet_examples_are_valid() {
         });
     }
 }
+
+#[test]
+fn scene3d_exports_complete_glb_readable_by_rndr_model() {
+    let src = include_str!("../examples/isle_of_embers.gr");
+    let bundle = rndr_script::compile_source(src).expect("isle_of_embers.gr should compile");
+
+    for scene_name in ["S02_SanctuaryCourtyard", "S06_HarborDocks"] {
+        let sc = &bundle.scenes3d[scene_name];
+        let glb = sc
+            .to_glb(0.0, &bundle.materials, &bundle.characters, &bundle.assets)
+            .unwrap_or_else(|e| panic!("scene '{scene_name}' to_glb failed: {e}"));
+
+        assert!(
+            glb.starts_with(b"glTF"),
+            "scene '{scene_name}' export must start with glTF binary header"
+        );
+        assert!(
+            glb.len() > 32_768,
+            "scene '{scene_name}' GLB should contain full terrain, props, clutter, and heroes ({} bytes)",
+            glb.len()
+        );
+
+        let json_len = u32::from_le_bytes(glb[12..16].try_into().unwrap()) as usize;
+        let root: serde_json::Value = serde_json::from_slice(&glb[20..20 + json_len])
+            .expect("scene GLB JSON chunk must be valid JSON");
+        assert!(
+            root["meshes"].as_array().is_some_and(|m| m.len() >= 10),
+            "scene '{scene_name}' GLB should export multiple meshes (terrain, heroes, clutter, env_kit)"
+        );
+        assert!(
+            root["materials"].as_array().is_some_and(|m| m.len() >= 5),
+            "scene '{scene_name}' GLB should export multiple PBR materials"
+        );
+
+        // Must decode cleanly back into `rndr_motion::Model::read`.
+        let _model = rndr_motion::Model::read(glb).unwrap_or_else(|e| {
+            panic!("rndr_motion::Model::read failed on exported scene '{scene_name}.glb': {e}")
+        });
+    }
+}
+
+#[test]
+fn hyper_realistic_character_exposes_skin_hair_eyes_heritage_and_tailoring() {
+    let src = include_str!("../examples/photoreal_assets.gr");
+    let bundle = rndr_script::compile_source(src).expect("photoreal_assets.gr should compile");
+
+    let elena = &bundle.characters["ElenaVance"];
+    assert_eq!(elena.person.style, rndr_character::Style::Real);
+    assert!((elena.person.build.ideal - 0.72).abs() < 1e-4);
+    assert!((elena.person.build.looks[0] - 0.15).abs() < 1e-4);
+    assert!((elena.person.build.looks[1] - 0.20).abs() < 1e-4);
+    assert!((elena.person.build.looks[2] - 0.65).abs() < 1e-4);
+    assert!((elena.person.complexion.blush - 0.34).abs() < 1e-4);
+    assert!((elena.person.complexion.lipstick - 0.22).abs() < 1e-4);
+    assert!((elena.person.build.detail("Cheekbones") - 0.35).abs() < 1e-4);
+    assert!(elena.person.clothes.len() >= 5);
+    assert!((elena.person.clothes[1].loose - 0.32).abs() < 1e-4);
+
+    let glb = elena
+        .to_glb()
+        .expect("hyper-realistic character must export .glb");
+    assert!(glb.starts_with(b"glTF"));
+    let roundtrip =
+        rndr_character::Person::from_glb(&glb).expect("Person::from_glb must round-trip");
+    assert_eq!(roundtrip.style, rndr_character::Style::Real);
+    let _model =
+        rndr_motion::Model::read(glb).expect("rndr_motion::Model::read must load character GLB");
+
+    // Misspelled slider names must fail fast with a helpful suggestion.
+    let bad = r#"
+        character BadSlider {
+            slider "jaw_widdth" 0.3
+        }
+    "#;
+    let err = rndr_script::compile_source(bad).unwrap_err();
+    assert!(
+        err.to_string().contains("rndr-script sliders"),
+        "expected slider discovery hint, got: {err}"
+    );
+}
+
+#[test]
+fn asset_supports_all_four_modeling_lanes_quality_presets_and_pbr_extensions() {
+    let src = include_str!("../examples/photoreal_assets.gr");
+    let bundle = rndr_script::compile_source(src).expect("photoreal_assets.gr should compile");
+
+    let mut cache = PipelineCache::new();
+    for (asset_name, expected_ext) in [
+        ("RoyalAmphora", Some("KHR_materials_clearcoat")),
+        ("TemplarSword", Some("KHR_materials_anisotropy")),
+        ("DragonBuckler", Some("KHR_materials_anisotropy")),
+    ] {
+        let asset = &bundle.assets[asset_name];
+        let mat = asset
+            .material_ref
+            .as_deref()
+            .and_then(|m| bundle.materials.get(m));
+        let compiled = asset
+            .compile_with_pbr(
+                mat.map(|m| &m.stack),
+                mat.map(|m| m.pbr_hints).unwrap_or_default(),
+                &mut cache,
+            )
+            .unwrap_or_else(|e| panic!("asset '{asset_name}' failed to compile: {e}"));
+        let glb = compiled
+            .glb_bytes
+            .as_ref()
+            .expect("asset must emit GLB bytes");
+        assert!(glb.starts_with(b"glTF"));
+
+        if let Some(ext_name) = expected_ext {
+            let json_len = u32::from_le_bytes(glb[12..16].try_into().unwrap()) as usize;
+            let json_str = std::str::from_utf8(&glb[20..20 + json_len]).unwrap();
+            assert!(
+                json_str.contains(ext_name),
+                "expected '{asset_name}.glb' to carry PBR extension '{ext_name}'"
+            );
+        }
+
+        let _model = rndr_motion::Model::read(glb.clone()).unwrap_or_else(|e| {
+            panic!("rndr_motion::Model::read failed on '{asset_name}.glb': {e}")
+        });
+    }
+
+    // Verify SDF lane with `rig: biped` and `intersect` op compiles and exports a valid rigged GLB.
+    let biped_src = r##"
+        material SkinMat {
+            preset: human_skin
+            primary_color: "#c89476"
+        }
+        asset BipedSculpt {
+            quality: draft
+            material: "SkinMat"
+            rig: biped
+            sdf union rounded_box { x: 0.0 y: 1.15 z: 0.0 sx: 0.20 sy: 0.28 sz: 0.14 rounding: 0.06 }
+            sdf smooth_union sphere { x: 0.0 y: 1.62 z: 0.0 radius: 0.14 blend: 0.05 }
+            sdf smooth_union capsule { x: 0.11 y: 0.90 z: 0.0 ex: 0.11 ey: 0.08 ez: 0.0 thickness: 0.08 blend: 0.04 }
+            sdf smooth_union capsule { x: -0.11 y: 0.90 z: 0.0 ex: -0.11 ey: 0.08 ez: 0.0 thickness: 0.08 blend: 0.04 }
+        }
+    "##;
+    let biped_bundle = rndr_script::compile_source(biped_src).expect("biped asset must compile");
+    let mat = &biped_bundle.materials["SkinMat"];
+    let compiled = biped_bundle.assets["BipedSculpt"]
+        .compile_with_pbr(Some(&mat.stack), mat.pbr_hints, &mut cache)
+        .expect("biped SDF asset pipeline must succeed");
+    let glb = compiled
+        .glb_bytes
+        .expect("biped asset must emit rigged GLB");
+    assert!(glb.starts_with(b"glTF"));
+    let _model =
+        rndr_motion::Model::read(glb).expect("rndr_motion::Model::read must load biped GLB");
+}

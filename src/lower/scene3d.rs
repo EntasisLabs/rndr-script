@@ -536,12 +536,11 @@ impl Scene3dBundle {
                             placed.target
                         )
                     })?;
-                    let mat_override = asset
-                        .material_ref
-                        .as_deref()
-                        .and_then(|m| materials.get(m))
-                        .map(|mb| &mb.stack);
-                    let compiled = asset.compile(mat_override, &mut pipeline_cache)?;
+                    let linked_mat = asset.material_ref.as_deref().and_then(|m| materials.get(m));
+                    let mat_override = linked_mat.map(|mb| &mb.stack);
+                    let pbr_hints = linked_mat.map(|mb| mb.pbr_hints).unwrap_or_default();
+                    let compiled =
+                        asset.compile_with_pbr(mat_override, pbr_hints, &mut pipeline_cache)?;
                     compiled.glb_bytes.ok_or_else(|| {
                         anyhow::anyhow!("asset '{}' did not produce GLB bytes", placed.target)
                     })?
@@ -857,6 +856,205 @@ impl Scene3dBundle {
             actors,
             base_decals,
         })
+    }
+
+    /// Export the complete `scene3d` — terrain, water, multi-species vegetation, primitives,
+    /// painted surfaces, declarative micro-clutter, 32-part geared `place_hero` characters,
+    /// modular `env_kit` architecture/splines/rocks, and placed `character`/`asset` GLBs —
+    /// into a single self-contained binary glTF 2.0 (`.glb`) readable by `rndr_motion::Model::read`.
+    pub fn to_glb(
+        &self,
+        frame: f32,
+        materials: &BTreeMap<String, MaterialBundle>,
+        characters: &BTreeMap<String, CharacterBundle>,
+        assets: &BTreeMap<String, AssetBundle>,
+    ) -> Result<Vec<u8>> {
+        use crate::glb_export::{EmbeddedGlbPlacement, GlbSceneBuilder};
+
+        let CookedEnvKit {
+            assets: env_assets,
+            terrain,
+            vegetation,
+            ..
+        } = self.cook_env_kit();
+
+        let mut scene = self.document.scene(frame, self.camera);
+        self.apply_scene_settings(&mut scene, terrain.clone(), vegetation.clone());
+
+        if let Some(ter) = terrain.as_ref() {
+            for &(obj_idx, y_off) in &self.on_terrain_objects {
+                if let Some(cube) = scene.cubes.get_mut(obj_idx) {
+                    cube.position.y = ter.height_at(cube.position.x, cube.position.z) + y_off;
+                }
+            }
+        }
+        for &(obj_idx, opacity) in &self.object_opacities {
+            if let Some(cube) = scene.cubes.get_mut(obj_idx) {
+                cube.look.opacity = opacity.clamp(0.0, 1.0);
+            }
+        }
+
+        // Bake surface textures onto tagged primitive cubes.
+        let mut paint_cache: BTreeMap<String, Arc<PaintCanvas3d>> = BTreeMap::new();
+        for (obj_idx, surf) in &self.object_surfaces {
+            let paint = match surf {
+                ObjectSurface::Preset(preset) => {
+                    let key = format!("preset:{preset}");
+                    if let Some(p) = paint_cache.get(&key) {
+                        Arc::clone(p)
+                    } else {
+                        let graph = preset_material_graph(preset)?;
+                        let baked = graph.bake(128, 128).map_err(|e| {
+                            anyhow::anyhow!("failed to bake preset surface '{preset}': {e:?}")
+                        })?;
+                        let p = Arc::new(PaintCanvas3d::from_baked(&baked));
+                        paint_cache.insert(key, Arc::clone(&p));
+                        p
+                    }
+                }
+                ObjectSurface::Material(mat_name) => {
+                    let key = format!("mat:{mat_name}");
+                    if let Some(p) = paint_cache.get(&key) {
+                        Arc::clone(p)
+                    } else {
+                        let mb = materials.get(mat_name).ok_or_else(|| {
+                            anyhow::anyhow!(
+                                "scene3d '{}' references unknown material '{mat_name}'",
+                                self.name
+                            )
+                        })?;
+                        let baked = mb.graph.bake(128, 128).map_err(|e| {
+                            anyhow::anyhow!("failed to bake material '{mat_name}': {e:?}")
+                        })?;
+                        let p = Arc::new(PaintCanvas3d::from_baked(&baked));
+                        paint_cache.insert(key, Arc::clone(&p));
+                        p
+                    }
+                }
+            };
+            if let Some(cube) = scene.cubes.get_mut(*obj_idx) {
+                for face in [
+                    Face::Front,
+                    Face::Back,
+                    Face::Left,
+                    Face::Right,
+                    Face::Top,
+                    Face::Bottom,
+                ] {
+                    cube.surface_paint.insert(face, Arc::clone(&paint));
+                }
+            }
+        }
+
+        // Mount declarative micro-clutter and 32-part geared heroes into `scene.cubes`.
+        if !self.clutter_specs.is_empty()
+            && let Some(ter) = terrain.as_ref()
+        {
+            let default_water_level = self.water.map_or(0.0, |w| w.level);
+            for cs in &self.clutter_specs {
+                let wl = cs.water_level.unwrap_or(default_water_level);
+                let out = scatter_clutter(&cs.spec, ter, wl);
+                out.mount_in_scene(&mut scene);
+            }
+        }
+        for hero in &self.placed_heroes {
+            let mut world_pos = hero.position;
+            if hero.on_terrain
+                && let Some(ter) = terrain.as_ref()
+            {
+                world_pos.y += ter.height_at(world_pos.x, world_pos.z);
+            }
+            let mut spec = GearedCharacterSpec::new(
+                hero.name.clone(),
+                hero.archetype,
+                hero.stance,
+                world_pos,
+                hero.ry_deg.to_radians(),
+            );
+            spec.scale = hero.scale;
+            let _ = mount_geared_character(&spec, &mut scene);
+        }
+
+        // Compile placed character and asset GLBs once per unique target.
+        let mut glb_cache: BTreeMap<String, Vec<u8>> = BTreeMap::new();
+        let mut pipeline_cache = PipelineCache::new();
+        let mut placed_records: Vec<(String, String, Vec3, Quat, Vec3)> = Vec::new();
+        for placed in &self.placed_models {
+            let cache_key = format!(
+                "{}:{}",
+                if placed.is_character { "char" } else { "asset" },
+                placed.target
+            );
+            if !glb_cache.contains_key(&cache_key) {
+                let bytes = if placed.is_character {
+                    let ch = characters.get(&placed.target).ok_or_else(|| {
+                        anyhow::anyhow!(
+                            "scene3d '{}' references unknown character '{}'",
+                            self.name,
+                            placed.target
+                        )
+                    })?;
+                    ch.to_glb()?
+                } else {
+                    let asset = assets.get(&placed.target).ok_or_else(|| {
+                        anyhow::anyhow!(
+                            "scene3d '{}' references unknown asset '{}'",
+                            self.name,
+                            placed.target
+                        )
+                    })?;
+                    let linked_mat = asset.material_ref.as_deref().and_then(|m| materials.get(m));
+                    let pbr_hints = linked_mat.map(|m| m.pbr_hints).unwrap_or_default();
+                    let compiled = asset.compile_with_pbr(
+                        linked_mat.map(|m| &m.stack),
+                        pbr_hints,
+                        &mut pipeline_cache,
+                    )?;
+                    compiled.glb_bytes.ok_or_else(|| {
+                        anyhow::anyhow!("asset '{}' did not produce GLB bytes", placed.target)
+                    })?
+                };
+                glb_cache.insert(cache_key.clone(), bytes);
+            }
+            let mut world_pos = placed.position;
+            if placed.on_terrain
+                && let Some(ter) = terrain.as_ref()
+            {
+                world_pos.y += ter.height_at(world_pos.x, world_pos.z);
+            }
+            placed_records.push((
+                placed.name.clone(),
+                cache_key,
+                world_pos,
+                Quat::from_rotation_y(placed.ry_deg.to_radians()),
+                Vec3::splat(placed.scale),
+            ));
+        }
+
+        let mut embedded: Vec<EmbeddedGlbPlacement<'_>> =
+            Vec::with_capacity(env_assets.len() + placed_records.len());
+        for item in &env_assets {
+            embedded.push(EmbeddedGlbPlacement {
+                name: &item.asset.name,
+                glb_bytes: &item.asset.glb_bytes,
+                translation: item.anchor,
+                rotation: Quat::from_rotation_y(item.yaw_rad),
+                scale: Vec3::ONE,
+            });
+        }
+        for (name, key, pos, rot, scale) in &placed_records {
+            if let Some(bytes) = glb_cache.get(key) {
+                embedded.push(EmbeddedGlbPlacement {
+                    name,
+                    glb_bytes: bytes,
+                    translation: *pos,
+                    rotation: *rot,
+                    scale: *scale,
+                });
+            }
+        }
+
+        GlbSceneBuilder::export_scene(&self.name, &scene, &embedded)
     }
 
     fn apply_scene_settings(

@@ -12,7 +12,7 @@ description: >-
 # rndr-script Agent Skill
 
 Use this skill to set up `rndr-script` (no Rust toolchain required) and author,
-validate, render, play, or export `.glb` / JSON assets from `.gr` files.
+validate, render, play, or export complete `.glb` / JSON assets from `.gr` files.
 
 ## 1. Zero-Toolchain Setup
 
@@ -37,9 +37,10 @@ Grapheme capability under `~/.grapheme/capabilities/rndr-script`):
   irm https://raw.githubusercontent.com/EntasisLabs/rndr-script/main/scripts/install.ps1 | iex
   rndr-script --version
   ```
-- **Headless Linux visual QA note**: `rndr-script check` and `rndr-script build`
-  require **no GPU or display**. If running `rndr-script render` on a headless
-  Linux VM without a physical GPU, install Mesa Lavapipe (`sudo apt-get install -y mesa-vulkan-drivers`).
+- **Headless Linux visual QA note**: `rndr-script check`, `rndr-script sliders`, and
+  `rndr-script build` require **no GPU or display**. If running `rndr-script render`
+  on a headless Linux VM without a physical GPU, install Mesa Lavapipe
+  (`sudo apt-get install -y mesa-vulkan-drivers`).
 
 ### Using Inside a Grapheme Project
 
@@ -59,37 +60,35 @@ grapheme new my-world --template rndr-script:starter
 
 ## 2. Core Workflows
 
-### A. Asset Production Pipeline (For `rndr` SDK Apps)
+### A. Asset & Character Production Pipeline (For `rndr` SDK Apps)
 
-Use this loop when generating standalone 3D assets, characters, materials, or
-modular environment kits that engineers will load directly into an `rndr` Rust app:
+Use this loop when generating hyper-realistic humans, sculpted/hard-surface objects,
+PBR materials, or complete 3D scenes & modular environment kits for an `rndr` Rust app:
 
-1. **Author `.gr`** using `material`, `asset`, `character`, and/or `scene3d`
-   declarations — see [references/dsl-cheatsheet.md](./references/dsl-cheatsheet.md)
-   for exact verified syntax across all 17 capabilities.
-2. **Validate statically** (catches bad enums, out-of-range values, duplicate IDs,
-   and broken cross-references in milliseconds):
+1. **Discover exact grammar & character sculpt sliders**:
+   - `rndr-script sliders` — lists all 63 validated anatomy & facial sculpt sliders (`Body`, `Head`, `Eyes`, `Nose`, `Mouth`, `Ears`)
+   - `rndr-script catalog` — dumps the full compiled `grapheme-syntax/1` JSON grammar
+   - See [references/dsl-cheatsheet.md](./references/dsl-cheatsheet.md) for verified templates across all 17 declarations and all 4 `asset` modeling lanes.
+2. **Author `.gr`** using `character`, `material`, `asset`, and/or `scene3d` declarations.
+3. **Validate statically** (catches bad enums, misspelled slider names, out-of-range values, duplicate IDs, and broken cross-references in milliseconds):
    ```bash
    rndr-script check <file.gr>
    ```
-3. **Self-QA visually** with headless PNG renders (optional multi-panel contact sheet):
+4. **Self-QA visually** with headless PNG renders (works directly on `scene3d` files AND automatically renders 3-point PBR studio full-body + portrait / front + back turntable shots for standalone `character` and `asset` files; pass `--studio` to include studio shots alongside `scene3d` renders):
    ```bash
    rndr-script render <file.gr> --out ./previews --width 1280 --height 720 --sheet ./previews/sheet.png
    ```
-   Inspect the generated PNGs and iterate until silhouettes, framing, materials,
-   and prop placement match the target art direction.
-4. **Export SDK-ready glTF 2.0 `.glb` files & manifests**:
+   Inspect the generated PNGs and iterate until silhouettes, facial proportions, materials, and placement match the target art direction.
+5. **Export complete SDK-ready glTF 2.0 `.glb` files & manifests**:
    ```bash
    rndr-script build <file.gr> --out ./dist
    ```
-   Exported artifacts ready for `rndr`:
-   - `asset` -> `<Name>.glb` + `<Name>.bundle.json` (LODs + collision proxy when `streaming_bundle: true`)
-   - `character` -> `<Name>.glb`
+   Exported artifacts ready for `rndr` (`rndr_motion::Model::read(bytes)`):
+   - `scene3d` -> **complete unified `<SceneName>.glb`** (terrain, water, multi-species vegetation, primitives, painted surfaces, micro-clutter, 32-part geared `place_hero` characters, `env_kit` architecture/splines/rocks, and placed characters/assets) + `<SceneName>.scene.json` + modular `env/<SceneName>/{*.glb,manifest.json}`
+   - `character` -> rigged, textured `<Name>.glb` (defaults to `preset: real` 1024px skin/pores/strand-hair/cloth-weave)
+   - `asset` -> baked PBR `<Name>.glb` (preserving `KHR_materials_clearcoat`, `KHR_materials_sheen`, `KHR_materials_anisotropy`, `rndr_subsurface`) + `<Name>.bundle.json` (LODs + collision proxy when `streaming_bundle: true`)
    - `material` -> `<Name>.material.json`
-   - `scene3d` Wave 3 environment kits -> `env/<SceneName>/<PropName>.glb` (cottages, cutaway roofs, Voronoi rocks, stone ruins, timber structures, spline roads/stairs/fences/docks) + `env/<SceneName>/manifest.json` (world `anchor`, `yaw_rad`, `bounds_min`/`bounds_max`, vertex & triangle counts)
-   - `hud`, `world`, `board`, `doc`, `scene3d`, `app` -> `.hud.json`, `.world.json`, `.canvas.json`, `.md`, `.scene.json`, `.app.json`
-
-Every exported `.glb` is directly readable in `rndr` via `rndr_motion::Model::read(bytes)`.
+   - `hud`, `world`, `board`, `doc`, `app` -> `.hud.json`, `.world.json`, `.canvas.json`, `.md`, `.app.json`
 
 ### B. Playable 3D Scenes & Live Desktop Preview
 
@@ -107,23 +106,17 @@ Interactive controls: `Left-click` click-to-move party formation, `WASD`/Arrows 
 formation (`Diamond`/`Line`/`Wedge`), `O` toggle Ortho vs. Perspective, `R` reset
 camera, `Space` pause/resume, `H` toggle HUD, `Esc` quit.
 
-## 3. Authoring Guidelines & Gotchas
+## 3. Authoring Guidelines For Hyper-Realistic Results
 
-- **Photoreal defaults for `scene3d`**: Set `contact_shadow: 0.80`,
-  `shadow_resolution: 2048`, `tonemap: agx`, `ao: 0.60`, `exposure: 0.02`,
-  `soft_penumbra: 1.35`, `taa { enabled: true }`, and under `terrain { materials { ... } }`
-  use `tile_resolution: 512`, `parallax_scale: 0.048`, `anti_tiling: 0.85`.
-- **Use `place_hero` for medieval CRPG characters**: Generates posed 32-part
-  geared rigs (`knight | ranger | mage | rogue | coastal_raider`) in stances
-  (`natural_idle | stair_climb | combat_ready | dock_guard`) that cast live
-  shadows and automatically wire into click-to-move party control.
-- **Avoid primitive sphere/cylinder trees**: Let `vegetation { preset: coastal_meadow ... }`
-  generate real alpha-cutout branching L-system trees and meadow flora.
-- **Keep clutter clear of hero spawns**: When placing `clutter { dock ... }` or
-  `clutter { disc ... }`, leave a ~1.5 m clearance around `place_hero` anchors so
-  barrels/crates never overlap character feet.
-- **Inspect exact grammar anytime**: Run `rndr-script catalog` to dump the full
-  compiled `grapheme-syntax/1` catalog JSON with every valid keyword, slot, enum,
-  and numeric range.
-- **Detailed DSL syntax & examples**: Read [references/dsl-cheatsheet.md](./references/dsl-cheatsheet.md)
-  whenever writing non-trivial `.gr` files.
+- **Hyper-realistic humans (`character`)**:
+  - Defaults to `preset: real` (1024px subsurface-blood skin maps, pores, oily T-zone, strand hair, woven cloth). Always set `skin_color`, `hair_color`, `eye_color`, `african`/`asian`/`european` heritage blend, `ideal`, `blush`/`freckles`/`liner`/`lipstick`, facial `slider`s (run `rndr-script sliders` for exact names), and tailored `wear ... { sleeves length loose roughness }`.
+- **Pick the right `asset` modeling lane** (avoid low-res voxel potatoes!):
+  - **Rotated/turned vessels, bottles, helmets, columns, pommels** -> `poly lathe { pt x y { round: ... } }` + `modifier subdivide`
+  - **Crisp blades, shields, architectural trims, mechanical brackets** -> `poly extrude { thick soft pt ... }` or multi-part `part "<Name>" box|cylinder|lathe|extrude { parent x y z rx ry rz bevel subdivide }` (`KitbashAssembly`)
+  - **Embossed scales, rivets, leather tooling, surface creases** -> `poly` + `subdivision_levels: 2..=3` + `stamp scales|rivet_ring|crease_line|soft_dome at x y z { extent strength level }` (`MultiresSculpt`)
+  - **Organic creatures, rocks, melted/blended forms** -> `sdf union|smooth_union|subtract|smooth_subtract|intersect|smooth_intersect ...`
+  - Always set **`quality: hero`** (or `ultra` for close-up showcase props) — sets crisp `voxel_size`, `retopo_triangles`, `bake_size`, `ao_samples`, and `supersample: 2` (2×2 RGSS anti-aliased baking) in one line.
+- **Use physically calibrated `material` presets**: `forged_steel`, `brushed_brass`, `aged_wood`, `carved_marble`, `oiled_leather`, `glazed_ceramic`, `velvet_cloth`, `human_skin`, `obsidian_glass`, `worn_robot_armor`, `cobalt_axle_mech`, `organic_creature_hide`, `ossified_brute_flesh`, `tactical_woven_cloth` — each automatically applies geometry-aware wear masks AND glTF PBR extensions (`clearcoat`, `sheen`, `anisotropy`, `subsurface`).
+- **Photoreal defaults for `scene3d`**: Set `contact_shadow: 0.80`, `shadow_resolution: 2048`, `tonemap: agx`, `ao: 0.60`, `exposure: 0.02`, `soft_penumbra: 1.35`, `taa { enabled: true }`, and `terrain { materials { tile_resolution: 512 parallax_scale: 0.048 anti_tiling: 0.85 } }`.
+- **Keep clutter clear of hero spawns**: Leave ~1.5 m clearance around `place_hero` anchors when scattering `clutter { dock ... }` or `clutter { disc ... }`.
+- **Detailed DSL syntax & verified templates**: Read [references/dsl-cheatsheet.md](./references/dsl-cheatsheet.md).

@@ -1,15 +1,22 @@
-use anyhow::{Result, bail};
+use std::collections::HashMap;
+
+use anyhow::{Result, bail, ensure};
 use grapheme_artifact::{MirExtension, MirExtensionItem as Item};
-use rndr_motion::glam::{Quat, Vec3};
+use rndr_character::PbrExtensions;
+use rndr_core::Color;
+use rndr_motion::glam::{EulerRot, Quat, Vec3};
+use rndr_motion::{Corner as FormCorner, Form, Make as FormMake, Sketch};
 use rndr_pipeline::{
-    AnatomyAttachment, AnatomyKind, AssetPipeline, AssetRecipe, BakeStageSpec, CompiledAsset,
-    FullPipelineExecutor, GeometrySource, LodStageSpec, MaterialStack, MaterialStageSpec,
-    PbrSurfaceHints, PipelineCache, ProxyBuildConfig, RetopoStageSpec, RigStageSpec, SdfBoolOp,
-    SdfField, SdfNode, SdfPrimitive, SkeletonTemplate, StreamingAssetBundle,
+    AnatomyAttachment, AnatomyKind, AssemblyNode, AssetPipeline, AssetRecipe, BakeStageSpec,
+    BoneSpec, CompiledAsset, CreatureMaterialSpec, FullPipelineExecutor, GeometrySource,
+    HalfEdgeMesh, KitbashAssembly, KitbashPart, LodStageSpec, MaterialStack, MaterialStageSpec,
+    Modifier, ModifierStack, MultiresAlphaKind, MultiresStampSpec, PbrSurfaceHints, PipelineCache,
+    ProxyBuildConfig, RetopoStageSpec, RigStageSpec, SdfBoolOp, SdfField, SdfNode, SdfPrimitive,
+    SkeletonTemplate, StreamingAssetBundle, SymmetryAxis,
 };
 use serde::Serialize;
 
-use crate::helpers::{call_f32s, prop_bool, prop_f32, prop_str, prop_u32, slot_str};
+use crate::helpers::{call_f32s, prop_bool, prop_f32, prop_str, prop_u32, slot_f32, slot_str};
 
 /// Optional PBD cloth simulation attachment spec for a rigged asset.
 #[derive(Debug, Clone, Serialize)]
@@ -23,8 +30,9 @@ pub struct ClothAttachmentSpec {
     pub steps: u32,
 }
 
-/// A compiled 7-stage `rndr_pipeline::AssetRecipe` with attachments, rig, cloth,
-/// and optional link to a declared `material` stack.
+/// A compiled 7-stage `rndr_pipeline::AssetRecipe` supporting all 4 modeling lanes
+/// (`Sdf`, `PolyStack` + `Form` lathe/extrude, `Kitbash`, `Multires`), attachments, rig,
+/// cloth, and optional link to a declared `material` stack with PBR extensions.
 #[derive(Debug, Clone)]
 pub struct AssetBundle {
     pub name: String,
@@ -37,6 +45,20 @@ pub struct AssetBundle {
     pub collision_proxy: String,
 }
 
+fn pbr_hints_to_extensions(h: PbrSurfaceHints) -> PbrExtensions {
+    PbrExtensions {
+        clearcoat_factor: h.clearcoat_factor,
+        clearcoat_roughness: h.clearcoat_roughness,
+        sheen_color: h.sheen_color,
+        sheen_roughness: h.sheen_roughness,
+        anisotropy_strength: h.anisotropy_strength,
+        anisotropy_rotation: h.anisotropy_rotation,
+        subsurface_strength: h.subsurface_strength,
+        subsurface_color: h.subsurface_color,
+        subsurface_extent: h.subsurface_extent,
+    }
+}
+
 impl AssetBundle {
     /// Execute all 7 Merkle-cached stages of `rndr_pipeline::AssetPipeline`,
     /// optionally injecting a linked `MaterialStack` from the DSL bundle.
@@ -45,9 +67,27 @@ impl AssetBundle {
         material_override: Option<&MaterialStack>,
         cache: &mut PipelineCache,
     ) -> Result<CompiledAsset> {
+        self.compile_with_pbr(material_override, PbrSurfaceHints::default(), cache)
+    }
+
+    /// Execute all 7 Merkle-cached stages with both a linked `MaterialStack` and
+    /// advanced glTF PBR surface extensions (clearcoat, sheen, anisotropy, subsurface).
+    pub fn compile_with_pbr(
+        &self,
+        material_override: Option<&MaterialStack>,
+        pbr_hints: PbrSurfaceHints,
+        cache: &mut PipelineCache,
+    ) -> Result<CompiledAsset> {
         let mut executor = FullPipelineExecutor::new();
         if let Some(stack) = material_override {
             executor = executor.with_material_stack(stack.clone());
+        }
+        let extensions = pbr_hints_to_extensions(pbr_hints);
+        if !extensions.is_default() {
+            executor = executor.with_material(
+                CreatureMaterialSpec::new(&self.name, Color::WHITE, 0.5, 0.0)
+                    .with_extensions(extensions),
+            );
         }
         if let Some(skel) = skeleton_for_kind(&self.rig_kind) {
             executor = executor.with_skeleton(skel);
@@ -67,13 +107,49 @@ impl AssetBundle {
         pbr_hints: PbrSurfaceHints,
         cache: &mut PipelineCache,
     ) -> Result<StreamingAssetBundle> {
-        let compiled = self.compile(material_override, cache)?;
+        let compiled = self.compile_with_pbr(material_override, pbr_hints, cache)?;
         Ok(compiled.to_streaming_bundle(&ProxyBuildConfig::default(), pbr_hints))
+    }
+}
+
+fn biped_skeleton(scale: f32) -> SkeletonTemplate {
+    let s = if scale.is_finite() && scale > 0.0 {
+        scale
+    } else {
+        1.0
+    };
+    let p = |x: f32, y: f32, z: f32| Vec3::new(x * s, y * s, z * s);
+    SkeletonTemplate {
+        name: "biped".to_string(),
+        bones: vec![
+            BoneSpec::new("Root", Option::<&str>::None, p(0.0, 0.0, 0.0)),
+            BoneSpec::new("Pelvis", Some("Root"), p(0.0, 0.94, 0.0)),
+            BoneSpec::new("Spine0", Some("Pelvis"), p(0.0, 1.08, 0.0)),
+            BoneSpec::new("Spine1", Some("Spine0"), p(0.0, 1.24, 0.0)),
+            BoneSpec::new("Chest", Some("Spine1"), p(0.0, 1.40, 0.0)),
+            BoneSpec::new("Neck", Some("Chest"), p(0.0, 1.50, 0.0)),
+            BoneSpec::new("Head", Some("Neck"), p(0.0, 1.64, 0.02)),
+            BoneSpec::new("ShoulderL", Some("Chest"), p(0.14, 1.43, 0.0)),
+            BoneSpec::new("UpperArmL", Some("ShoulderL"), p(0.22, 1.40, 0.0)),
+            BoneSpec::new("ForearmL", Some("UpperArmL"), p(0.46, 1.20, 0.0)),
+            BoneSpec::new("HandL", Some("ForearmL"), p(0.68, 1.02, 0.0)),
+            BoneSpec::new("ShoulderR", Some("Chest"), p(-0.14, 1.43, 0.0)),
+            BoneSpec::new("UpperArmR", Some("ShoulderR"), p(-0.22, 1.40, 0.0)),
+            BoneSpec::new("ForearmR", Some("UpperArmR"), p(-0.46, 1.20, 0.0)),
+            BoneSpec::new("HandR", Some("ForearmR"), p(-0.68, 1.02, 0.0)),
+            BoneSpec::new("ThighL", Some("Pelvis"), p(0.11, 0.90, 0.0)),
+            BoneSpec::new("ShinL", Some("ThighL"), p(0.11, 0.48, 0.0)),
+            BoneSpec::new("FootL", Some("ShinL"), p(0.11, 0.06, 0.04)),
+            BoneSpec::new("ThighR", Some("Pelvis"), p(-0.11, 0.90, 0.0)),
+            BoneSpec::new("ShinR", Some("ThighR"), p(-0.11, 0.48, 0.0)),
+            BoneSpec::new("FootR", Some("ShinR"), p(-0.11, 0.06, 0.04)),
+        ],
     }
 }
 
 fn skeleton_for_kind(kind: &str) -> Option<SkeletonTemplate> {
     match kind {
+        "biped" => Some(biped_skeleton(1.0)),
         "quadruped" => Some(SkeletonTemplate::quadruped(1.0)),
         "winged_dragon" => Some(SkeletonTemplate::winged_dragon(1.0)),
         "serpentine" => Some(SkeletonTemplate::serpentine(10, 2.0)),
@@ -82,13 +158,144 @@ fn skeleton_for_kind(kind: &str) -> Option<SkeletonTemplate> {
     }
 }
 
+struct QualityDefaults {
+    voxel_size: f32,
+    retopo_triangles: u32,
+    uv_atlas: u32,
+    bake_size: u32,
+    ao_samples: u32,
+    supersample: u32,
+}
+
+fn quality_defaults(tier: Option<&str>) -> Result<QualityDefaults> {
+    match tier.unwrap_or("standard") {
+        "draft" => Ok(QualityDefaults {
+            voxel_size: 0.12,
+            retopo_triangles: 600,
+            uv_atlas: 256,
+            bake_size: 64,
+            ao_samples: 8,
+            supersample: 1,
+        }),
+        "standard" => Ok(QualityDefaults {
+            voxel_size: 0.07,
+            retopo_triangles: 1800,
+            uv_atlas: 512,
+            bake_size: 256,
+            ao_samples: 12,
+            supersample: 1,
+        }),
+        "hero" => Ok(QualityDefaults {
+            voxel_size: 0.04,
+            retopo_triangles: 5000,
+            uv_atlas: 1024,
+            bake_size: 512,
+            ao_samples: 24,
+            supersample: 2,
+        }),
+        "ultra" => Ok(QualityDefaults {
+            voxel_size: 0.025,
+            retopo_triangles: 10000,
+            uv_atlas: 2048,
+            bake_size: 1024,
+            ao_samples: 32,
+            supersample: 2,
+        }),
+        other => bail!("unsupported asset quality tier '{other}'"),
+    }
+}
+
+fn build_poly_mesh(shape: &str, children: &[Item]) -> Result<HalfEdgeMesh> {
+    match shape {
+        "box" => Ok(HalfEdgeMesh::box_mesh(Vec3::new(
+            prop_f32(children, "sx").unwrap_or(0.5),
+            prop_f32(children, "sy").unwrap_or(0.5),
+            prop_f32(children, "sz").unwrap_or(0.5),
+        ))),
+        "cylinder" => {
+            let radius = prop_f32(children, "radius").unwrap_or(0.35);
+            let height = prop_f32(children, "height").unwrap_or(1.0);
+            let segments = prop_u32(children, "segments").unwrap_or(24);
+            let rings = prop_u32(children, "rings").unwrap_or(1);
+            Ok(HalfEdgeMesh::cylinder_with_rings(
+                radius, height, segments, rings,
+            ))
+        }
+        "grid" => {
+            let cols = prop_u32(children, "cols").unwrap_or(4);
+            let rows = prop_u32(children, "rows").unwrap_or(4);
+            let width = prop_f32(children, "sx").unwrap_or(1.0);
+            let depth = prop_f32(children, "sz").unwrap_or(1.0);
+            Ok(HalfEdgeMesh::grid_mesh(cols, rows, [width, depth]))
+        }
+        "lathe" | "extrude" => {
+            let mut outline = Vec::new();
+            for child in children {
+                if let Item::Clause {
+                    clause,
+                    children: pt_props,
+                    ..
+                } = child
+                    && clause == "pt"
+                {
+                    let x = slot_f32(child, "x")?;
+                    let y = slot_f32(child, "y")?;
+                    let round = prop_f32(pt_props, "round").unwrap_or(0.0).clamp(0.0, 1.0);
+                    outline.push(FormCorner { at: [x, y], round });
+                }
+            }
+            ensure!(
+                outline.len() >= 3,
+                "poly '{shape}' requires at least 3 `pt <x> <y>` profile points"
+            );
+            let make = if shape == "lathe" {
+                FormMake::Spun
+            } else if prop_bool(children, "lying").unwrap_or(false) {
+                FormMake::Lying
+            } else {
+                FormMake::Standing
+            };
+            let sketch = Sketch {
+                outline,
+                holes: Vec::new(),
+                make,
+                thick: prop_f32(children, "thick").unwrap_or(0.18).max(0.01),
+                soft: prop_f32(children, "soft").unwrap_or(0.25).clamp(0.0, 1.0),
+            };
+            let form = Form::new(sketch)
+                .map_err(|e| anyhow::anyhow!("invalid poly '{shape}' profile sketch: {e}"))?;
+            HalfEdgeMesh::from_form(&form)
+                .map_err(|e| anyhow::anyhow!("failed to convert '{shape}' form to mesh: {e}"))
+        }
+        other => bail!("unsupported poly shape '{other}'"),
+    }
+}
+
+fn parse_symmetry_axis(s: Option<&str>) -> Result<SymmetryAxis> {
+    match s.unwrap_or("x") {
+        "x" => Ok(SymmetryAxis::X),
+        "y" => Ok(SymmetryAxis::Y),
+        "z" => Ok(SymmetryAxis::Z),
+        other => bail!("unsupported symmetry axis '{other}'"),
+    }
+}
+
 pub fn lower_asset(ext: &MirExtension) -> Result<AssetBundle> {
-    let voxel_size = prop_f32(&ext.items, "voxel_size").unwrap_or(0.12);
+    let q = quality_defaults(prop_str(&ext.items, "quality"))?;
+    let voxel_size = prop_f32(&ext.items, "voxel_size").unwrap_or(q.voxel_size);
+    let narrow_band_voxels = prop_f32(&ext.items, "narrow_band").unwrap_or(2.5).max(2.0);
     let smooth_iterations = prop_u32(&ext.items, "smooth_iterations").unwrap_or(2);
-    let retopo_triangles = prop_u32(&ext.items, "retopo_triangles").unwrap_or(600) as usize;
-    let uv_atlas = prop_u32(&ext.items, "uv_atlas").unwrap_or(256);
-    let bake_size = prop_u32(&ext.items, "bake_size").unwrap_or(64);
-    let ao_samples = prop_u32(&ext.items, "ao_samples").unwrap_or(8);
+    let auto_smooth_deg = prop_f32(&ext.items, "auto_smooth").unwrap_or(42.0);
+    let subdivision_levels = prop_u32(&ext.items, "subdivision_levels").unwrap_or(2);
+    let retopo_triangles =
+        prop_u32(&ext.items, "retopo_triangles").unwrap_or(q.retopo_triangles) as usize;
+    let uv_atlas = prop_u32(&ext.items, "uv_atlas").unwrap_or(q.uv_atlas);
+    let bake_size = prop_u32(&ext.items, "bake_size").unwrap_or(q.bake_size);
+    let ao_samples = prop_u32(&ext.items, "ao_samples").unwrap_or(q.ao_samples);
+    let supersample = prop_u32(&ext.items, "supersample").unwrap_or(q.supersample);
+    let cage_offset = prop_f32(&ext.items, "cage_offset").unwrap_or(0.05);
+    let max_ray_distance = prop_f32(&ext.items, "max_ray_distance").unwrap_or(0.25);
+    let dilation_px = prop_u32(&ext.items, "dilation_px").unwrap_or(4);
     let material_ref = prop_str(&ext.items, "material").map(str::to_string);
     let rig_kind = prop_str(&ext.items, "rig").unwrap_or("none").to_string();
 
@@ -106,6 +313,11 @@ pub fn lower_asset(ext: &MirExtension) -> Result<AssetBundle> {
     }
 
     let mut field = SdfField::default();
+    let mut poly_base: Option<HalfEdgeMesh> = None;
+    let mut modifiers: Vec<Modifier> = Vec::new();
+    let mut stamps: Vec<MultiresStampSpec> = Vec::new();
+    let mut kitbash = KitbashAssembly::new();
+    let mut kitbash_node_indices: HashMap<String, usize> = HashMap::new();
     let mut attachments = Vec::new();
     let mut cloths = Vec::new();
 
@@ -126,6 +338,8 @@ pub fn lower_asset(ext: &MirExtension) -> Result<AssetBundle> {
                     "smooth_union" => SdfBoolOp::SmoothUnion { blend },
                     "subtract" => SdfBoolOp::Subtract,
                     "smooth_subtract" => SdfBoolOp::SmoothSubtract { blend },
+                    "intersect" => SdfBoolOp::Intersect,
+                    "smooth_intersect" => SdfBoolOp::SmoothIntersect { blend },
                     other => bail!("unsupported sdf op '{other}'"),
                 };
                 let cx = prop_f32(children, "x").unwrap_or(0.0);
@@ -179,9 +393,15 @@ pub fn lower_asset(ext: &MirExtension) -> Result<AssetBundle> {
                             prop_f32(children, "ey").unwrap_or(cy + 0.6),
                             prop_f32(children, "ez").unwrap_or(cz - 0.2),
                         );
+                        let default_mid = (center + end) * 0.5 + Vec3::new(0.0, 0.15, 0.0);
+                        let mid = Vec3::new(
+                            prop_f32(children, "mx").unwrap_or(default_mid.x),
+                            prop_f32(children, "my").unwrap_or(default_mid.y),
+                            prop_f32(children, "mz").unwrap_or(default_mid.z),
+                        );
                         SdfPrimitive::CurvedHorn {
                             base: center,
-                            mid: (center + end) * 0.5 + Vec3::new(0.0, 0.15, 0.0),
+                            mid,
                             tip: end,
                             base_thickness: prop_f32(children, "thickness").unwrap_or(0.1),
                             tip_thickness: prop_f32(children, "tip_thickness").unwrap_or(0.02),
@@ -189,7 +409,12 @@ pub fn lower_asset(ext: &MirExtension) -> Result<AssetBundle> {
                     }
                     "torus" => SdfPrimitive::Torus {
                         center,
-                        axis: Vec3::Y,
+                        axis: Vec3::new(
+                            prop_f32(children, "ax").unwrap_or(0.0),
+                            prop_f32(children, "ay").unwrap_or(1.0),
+                            prop_f32(children, "az").unwrap_or(0.0),
+                        )
+                        .normalize_or(Vec3::Y),
                         major_extent: prop_f32(children, "radius").unwrap_or(0.45),
                         minor_thickness: prop_f32(children, "thickness").unwrap_or(0.12),
                     },
@@ -198,7 +423,141 @@ pub fn lower_asset(ext: &MirExtension) -> Result<AssetBundle> {
                 field.nodes.push(SdfNode {
                     op,
                     primitive,
-                    material_id: 0,
+                    material_id: prop_u32(children, "material_slot").unwrap_or(0),
+                });
+            }
+            "poly" => {
+                let shape_str = slot_str(item, "shape")?;
+                poly_base = Some(build_poly_mesh(shape_str, children)?);
+            }
+            "modifier" => {
+                let kind_str = slot_str(item, "kind")?;
+                let m = match kind_str {
+                    "bevel" => Modifier::Bevel {
+                        width: prop_f32(children, "width").unwrap_or(0.03),
+                        only_weighted: prop_bool(children, "only_weighted").unwrap_or(false),
+                    },
+                    "subdivide" => Modifier::Subdivide {
+                        levels: prop_u32(children, "levels").unwrap_or(1),
+                    },
+                    "mirror" => Modifier::Mirror {
+                        axis: parse_symmetry_axis(prop_str(children, "axis"))?,
+                        weld_threshold: prop_f32(children, "weld").unwrap_or(0.005),
+                    },
+                    "solidify" => Modifier::Solidify {
+                        thickness: prop_f32(children, "thickness").unwrap_or(0.04),
+                    },
+                    "linear_array" => Modifier::LinearArray {
+                        count: prop_u32(children, "count").unwrap_or(3),
+                        offset: Vec3::new(
+                            prop_f32(children, "dx").unwrap_or(0.5),
+                            prop_f32(children, "dy").unwrap_or(0.0),
+                            prop_f32(children, "dz").unwrap_or(0.0),
+                        ),
+                    },
+                    "radial_array" => Modifier::RadialArray {
+                        count: prop_u32(children, "count").unwrap_or(6),
+                        axis: parse_symmetry_axis(prop_str(children, "axis").or(Some("y")))?,
+                    },
+                    other => bail!("unsupported poly modifier '{other}'"),
+                };
+                modifiers.push(m);
+            }
+            "part" => {
+                let part_name = slot_str(item, "name")?.to_string();
+                let shape_str = slot_str(item, "shape")?;
+                let mut mesh = build_poly_mesh(shape_str, children)?;
+                if let Some(mat_slot) = prop_u32(children, "material_slot") {
+                    for f in mesh.faces_mut() {
+                        f.material_slot = mat_slot;
+                    }
+                }
+                let bevel_w = prop_f32(children, "bevel").unwrap_or(0.0);
+                let sub_lvl = prop_u32(children, "subdivide").unwrap_or(0);
+                if bevel_w > 0.0 || sub_lvl > 0 {
+                    let mut pstack = ModifierStack::new(mesh);
+                    if bevel_w > 0.0 {
+                        pstack.push(Modifier::Bevel {
+                            width: bevel_w,
+                            only_weighted: false,
+                        });
+                    }
+                    if sub_lvl > 0 {
+                        pstack.push(Modifier::Subdivide { levels: sub_lvl });
+                    }
+                    mesh = pstack.evaluate().map_err(|e| {
+                        anyhow::anyhow!("part '{part_name}' modifier evaluation failed: {e}")
+                    })?;
+                }
+                let pivot = Vec3::new(
+                    prop_f32(children, "px").unwrap_or(0.0),
+                    prop_f32(children, "py").unwrap_or(0.0),
+                    prop_f32(children, "pz").unwrap_or(0.0),
+                );
+                let parent = match prop_str(children, "parent") {
+                    Some(pname) => Some(*kitbash_node_indices.get(pname).ok_or_else(|| {
+                        anyhow::anyhow!(
+                            "asset '{}' part '{}' references unknown parent part '{}'",
+                            ext.name,
+                            part_name,
+                            pname
+                        )
+                    })?),
+                    None => None,
+                };
+                let translation = Vec3::new(
+                    prop_f32(children, "x").unwrap_or(0.0),
+                    prop_f32(children, "y").unwrap_or(0.0),
+                    prop_f32(children, "z").unwrap_or(0.0),
+                );
+                let rotation = Quat::from_euler(
+                    EulerRot::YXZ,
+                    prop_f32(children, "ry").unwrap_or(0.0).to_radians(),
+                    prop_f32(children, "rx").unwrap_or(0.0).to_radians(),
+                    prop_f32(children, "rz").unwrap_or(0.0).to_radians(),
+                );
+                let uniform_scale = prop_f32(children, "scale").unwrap_or(1.0);
+                let scale = Vec3::new(
+                    prop_f32(children, "scale_x").unwrap_or(uniform_scale),
+                    prop_f32(children, "scale_y").unwrap_or(uniform_scale),
+                    prop_f32(children, "scale_z").unwrap_or(uniform_scale),
+                );
+                kitbash.add_part(KitbashPart {
+                    name: part_name.clone(),
+                    pivot,
+                    mesh,
+                });
+                let idx = kitbash
+                    .add_node(AssemblyNode {
+                        name: part_name.clone(),
+                        part_name: part_name.clone(),
+                        parent,
+                        translation,
+                        rotation,
+                        scale,
+                    })
+                    .map_err(|e| anyhow::anyhow!("asset '{}' kitbash node error: {e}", ext.name))?;
+                kitbash_node_indices.insert(part_name, idx);
+            }
+            "stamp" => {
+                let alpha = match slot_str(item, "alpha")? {
+                    "soft_dome" => MultiresAlphaKind::SoftDome,
+                    "scales" => MultiresAlphaKind::Scales,
+                    "rivet_ring" => MultiresAlphaKind::RivetRing,
+                    "crease_line" => MultiresAlphaKind::CreaseLine,
+                    other => bail!("unsupported multires stamp alpha '{other}'"),
+                };
+                let center = Vec3::new(
+                    slot_f32(item, "x")?,
+                    slot_f32(item, "y")?,
+                    slot_f32(item, "z")?,
+                );
+                stamps.push(MultiresStampSpec {
+                    center,
+                    extent: prop_f32(children, "extent").unwrap_or(0.25),
+                    strength: prop_f32(children, "strength").unwrap_or(0.04),
+                    alpha,
+                    level: prop_u32(children, "level").unwrap_or(subdivision_levels) as usize,
                 });
             }
             "attach" => {
@@ -210,34 +569,43 @@ pub fn lower_asset(ext: &MirExtension) -> Result<AssetBundle> {
                     prop_f32(children, "y").unwrap_or(0.0),
                     prop_f32(children, "z").unwrap_or(0.0),
                 );
+                let local_rotation = Quat::from_euler(
+                    EulerRot::YXZ,
+                    prop_f32(children, "ry").unwrap_or(0.0).to_radians(),
+                    prop_f32(children, "rx").unwrap_or(0.0).to_radians(),
+                    prop_f32(children, "rz").unwrap_or(0.0).to_radians(),
+                );
                 let len = prop_f32(children, "length").unwrap_or(0.35);
                 let sc = prop_f32(children, "scale").unwrap_or(1.0);
+                let curl = prop_f32(children, "curl").unwrap_or(1.1);
+                let segs = prop_u32(children, "segments").unwrap_or(8);
+                let sides = prop_u32(children, "sides").unwrap_or(8);
                 let kind = match kind_str {
                     "curved_horn" => AnatomyKind::CurvedHorn {
                         length: len,
                         base_thickness: 0.06 * sc,
                         tip_thickness: 0.01 * sc,
-                        curl_angle_rad: 1.1,
-                        segments: 8,
-                        sides: 8,
+                        curl_angle_rad: curl,
+                        segments: segs,
+                        sides,
                     },
                     "fang_tooth" => AnatomyKind::FangTooth {
                         length: len * 0.4,
                         base_width: 0.04 * sc,
                         curve: 0.25,
-                        sides: 6,
+                        sides: sides.max(4),
                     },
                     "claw" => AnatomyKind::Claw {
                         length: len * 0.5,
                         base_thickness: 0.03 * sc,
-                        hook_angle_rad: 1.0,
-                        segments: 6,
-                        sides: 6,
+                        hook_angle_rad: curl,
+                        segments: segs.max(4),
+                        sides: sides.max(4),
                     },
                     "tail_spike" => AnatomyKind::TailSpike {
                         length: len,
                         base_width: 0.08 * sc,
-                        sides: 6,
+                        sides: sides.max(4),
                     },
                     "armor_plate" => AnatomyKind::ArmorPlate {
                         size: Vec3::splat(0.3 * sc),
@@ -246,7 +614,7 @@ pub fn lower_asset(ext: &MirExtension) -> Result<AssetBundle> {
                     "wing_membrane" => AnatomyKind::WingMembrane {
                         span: len * 2.5,
                         chord: len,
-                        subdivisions: 6,
+                        subdivisions: segs.max(4),
                     },
                     other => bail!("unsupported attachment kind '{other}'"),
                 };
@@ -254,8 +622,8 @@ pub fn lower_asset(ext: &MirExtension) -> Result<AssetBundle> {
                     name: att_name,
                     attach_bone: bone,
                     local_offset: offset,
-                    local_rotation: Quat::IDENTITY,
-                    material_slot: 0,
+                    local_rotation,
+                    material_slot: prop_u32(children, "material_slot").unwrap_or(0) as usize,
                     kind,
                 });
             }
@@ -274,11 +642,56 @@ pub fn lower_asset(ext: &MirExtension) -> Result<AssetBundle> {
         }
     }
 
-    let source = GeometrySource::Sdf {
-        field,
-        voxel_size,
-        narrow_band_voxels: 2.5,
-        smooth_iterations,
+    // Select the active `rndr_pipeline::GeometrySource` lane cleanly.
+    let has_sdf = !field.nodes.is_empty();
+    let has_kitbash = !kitbash.nodes.is_empty();
+    let has_poly = poly_base.is_some();
+    let has_stamps = !stamps.is_empty();
+
+    let source = if has_kitbash {
+        ensure!(
+            !has_sdf && !has_poly,
+            "asset '{}' cannot mix `part` kitbash clauses with `sdf` or `poly` clauses",
+            ext.name
+        );
+        GeometrySource::Kitbash {
+            assembly: kitbash,
+            auto_smooth_deg,
+        }
+    } else if let Some(base) = poly_base {
+        ensure!(
+            !has_sdf,
+            "asset '{}' cannot mix `poly` clauses with `sdf` clauses",
+            ext.name
+        );
+        if has_stamps {
+            GeometrySource::Multires {
+                base_mesh: base,
+                subdivision_levels,
+                stamps,
+            }
+        } else {
+            let mut stack = ModifierStack::new(base);
+            for m in modifiers {
+                stack.push(m);
+            }
+            GeometrySource::PolyStack {
+                stack,
+                auto_smooth_deg,
+            }
+        }
+    } else if has_sdf {
+        GeometrySource::Sdf {
+            field,
+            voxel_size,
+            narrow_band_voxels,
+            smooth_iterations,
+        }
+    } else {
+        bail!(
+            "asset '{}' requires at least one geometry clause (`sdf`, `poly`, or `part`)",
+            ext.name
+        );
     };
 
     let mut recipe = AssetRecipe::new(&ext.name, source);
@@ -292,9 +705,12 @@ pub fn lower_asset(ext: &MirExtension) -> Result<AssetBundle> {
         enabled: true,
         texture_width: bake_size,
         texture_height: bake_size,
+        cage_offset,
+        max_ray_distance,
         ao_samples,
         thickness_samples: (ao_samples / 2).max(2),
-        ..BakeStageSpec::default()
+        dilation_px,
+        supersample,
     };
     recipe.material = MaterialStageSpec {
         preset_name: material_ref

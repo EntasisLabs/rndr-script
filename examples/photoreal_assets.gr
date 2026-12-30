@@ -1,0 +1,145 @@
+// Photoreal Character & Multi-Lane Asset Showcase
+// Demonstrates:
+// - Hyper-realistic `character` (Style::Real 1024px skin/pores/strand-hair, heritage, sliders, tailored wear)
+// - Photoreal `material` presets (glazed_ceramic, forged_steel, brushed_brass) with glTF PBR extensions
+// - Hard-surface `poly lathe` + `modifier`, hierarchical `part` KitbashAssembly, and `multires` displacement stamps
+//
+// Visually QA directly with zero scene3d boilerplate:
+//   rndr-script render examples/photoreal_assets.gr --out ./previews --sheet ./previews/sheet.png
+// Export standalone SDK-ready .glb files:
+//   rndr-script build examples/photoreal_assets.gr --out ./dist
+
+character ElenaVance {
+    preset: real
+    man: 0.08
+    tall: 1.71
+    muscle: 0.42
+    weight: 0.38
+    age: 29.0
+    ideal: 0.72
+    african: 0.15
+    asian: 0.20
+    european: 0.65
+    skin_color: "#c89476"
+    skin_roughness: 0.48
+    hair: swept
+    hair_color: "#2b1912"
+    hair_roughness: 0.40
+    eye_color: "#3d6b52"
+    fringe: 0.32
+    locks: 0.45
+    freckles: 0.24
+    blush: 0.34
+    liner: 0.28
+    lipstick: 0.22
+    lip_color: "#9a4648"
+
+    slider "Cheekbones" 0.35
+    slider "Jaw width" -0.18
+    slider "Brow angle" 0.20
+    slider "Upper lip" 0.15
+    slider "Nose length" -0.08
+
+    wear turtleneck wool "#232832" { sleeves: 1.0 length: 0.55 loose: 0.05 }
+    wear jacket leather "#2b1d16" { sleeves: 0.96 length: 0.52 loose: 0.32 roughness: 0.40 }
+    wear trousers denim "#1e2736" { length: 1.0 loose: 0.22 }
+    wear boots leather "#1a1310" { length: 0.58 roughness: 0.36 }
+    wear belt leather "#362015"
+}
+
+material CobaltCeramic {
+    preset: glazed_ceramic
+    primary_color: "#1a4d5c"
+    secondary_color: "#c4ab87"
+    clearcoat: 0.92
+    clearcoat_roughness: 0.05
+}
+
+material DamascusSteel {
+    preset: forged_steel
+    primary_color: "#7a828e"
+    secondary_color: "#d9e0ea"
+    accent_color: "#1d1b19"
+    anisotropy: 0.48
+    clearcoat: 0.15
+}
+
+material AncientBrass {
+    preset: brushed_brass
+    primary_color: "#b9863a"
+    secondary_color: "#e6c36c"
+    accent_color: "#2b3827"
+    anisotropy: 0.55
+}
+
+// Lane 2: Spun Lathe Vessel (`HalfEdgeMesh` from `Form::Spun` + Catmull-Clark `subdivide`)
+asset RoyalAmphora {
+    quality: hero
+    material: "CobaltCeramic"
+    auto_smooth: 45.0
+
+    poly lathe {
+        pt 0.01 0.0
+        pt 0.22 0.02
+        pt 0.17 0.12 { round: 0.6 }
+        pt 0.36 0.42 { round: 0.9 }
+        pt 0.32 0.72 { round: 0.8 }
+        pt 0.13 0.92 { round: 0.6 }
+        pt 0.17 1.12 { round: 0.4 }
+        pt 0.21 1.18 { round: 0.3 }
+        pt 0.14 1.18
+        pt 0.09 0.92
+        pt 0.01 0.10
+    }
+    modifier subdivide { levels: 1 }
+}
+
+// Lane 3: Multi-Part Hard-Surface Kitbash Assembly (`KitbashAssembly`)
+asset TemplarSword {
+    quality: hero
+    material: "DamascusSteel"
+    auto_smooth: 35.0
+    lod_ratios: ratios(1.0, 0.5)
+
+    part "Grip" cylinder {
+        radius: 0.026 height: 0.26 segments: 16 rings: 2
+        y: 0.15
+    }
+    part "Pommel" lathe {
+        parent: "Grip"
+        y: -0.15
+        pt 0.005 0.0
+        pt 0.048 0.02 { round: 0.7 }
+        pt 0.056 0.06 { round: 0.9 }
+        pt 0.032 0.10 { round: 0.5 }
+        pt 0.005 0.11
+    }
+    part "Crossguard" box {
+        parent: "Grip"
+        y: 0.14
+        sx: 0.19 sy: 0.022 sz: 0.030
+        bevel: 0.007
+    }
+    part "Blade" extrude {
+        parent: "Grip"
+        y: 0.64
+        thick: 0.018 soft: 0.65
+        pt -0.042 -0.48
+        pt 0.042 -0.48
+        pt 0.028 0.36 { round: 0.2 }
+        pt 0.0 0.52
+        pt -0.028 0.36 { round: 0.2 }
+    }
+}
+
+// Lane 4: Multiresolution Subdivision Sculpt with Procedural Detail Stamps (`MultiresSculpt`)
+asset DragonBuckler {
+    quality: standard
+    material: "AncientBrass"
+    subdivision_levels: 2
+
+    poly cylinder { radius: 0.42 height: 0.08 segments: 24 rings: 1 }
+    stamp rivet_ring at 0.0 0.04 0.0 { extent: 0.36 strength: 0.018 level: 2 }
+    stamp scales at 0.0 0.04 0.0 { extent: 0.22 strength: 0.022 level: 2 }
+    stamp soft_dome at 0.0 0.04 0.0 { extent: 0.12 strength: 0.065 level: 1 }
+}
