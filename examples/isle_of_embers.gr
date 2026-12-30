@@ -146,7 +146,10 @@ scene3d S01_StairwayApproach {
     ao: 0.46
     ssr: 0.12
     exposure: 0.05
-    soft_penumbra: 1.30
+    soft_penumbra: 1.35
+    contact_shadow: 0.80
+    shadow_resolution: 2048
+    tonemap: agx
     post: neutral
 
     camera { yaw: -0.52 pitch: 0.70 distance: 23.0 fov: 32.0 tx: 1.0 ty: 4.1 tz: -2.6 }
@@ -179,8 +182,10 @@ scene3d S01_StairwayApproach {
 
         materials {
             preset: coastal_village
-            tile_resolution: 256
+            tile_resolution: 512
             splat_resolution: 256
+            parallax_scale: 0.048
+            anti_tiling: 0.85
             blend_sharpness: 0.11
             cliff_slope_start: 0.24
             cliff_slope_end: 0.46
@@ -296,10 +301,19 @@ scene3d S01_StairwayApproach {
     decal moss at -2.2 0.0 0.8 { sx: 1.4 sy: 0.6 sz: 1.3 on_terrain: true }
     decal wear at 2.8 0.0 -5.6 { sx: 1.8 sy: 0.6 sz: 1.6 on_terrain: true }
 
-    // 3-hero party ascending the stone stairs with crisp cyan deferred selection rings
-    place_character "HeroKael" "Kael" at 0.2 0.26 -0.6 { ry: 152.0 scale: 0.90 ring_color: "#38bdf8" ring_radius: 0.62 on_terrain: true }
-    place_character "HeroLyra" "Lyra" at -0.8 0.26 0.4 { ry: 158.0 scale: 0.90 ring_color: "#38bdf8" ring_radius: 0.62 on_terrain: true }
-    place_character "HeroOrin" "Orin" at 0.1 0.26 1.2 { ry: 146.0 scale: 0.90 ring_color: "#38bdf8" ring_radius: 0.62 on_terrain: true }
+    // Declarative micro-clutter dressing staircase kerbs, fence base, and cottage seam
+    clutter {
+        seed: 410177
+        seam from -2.2 4.1 to 2.0 -3.8 { offset: 1.75 density: 1.25 kinds: props("seam_weeds", "scattered_pebbles", "masonry_rubble") }
+        seam from -2.2 4.1 to 2.0 -3.8 { offset: -1.75 density: 1.25 kinds: props("seam_weeds", "scattered_pebbles", "fallen_twigs") }
+        seam from -7.4 6.6 to -5.4 -3.2 { offset: 0.45 density: 1.0 kinds: props("seam_weeds", "fallen_twigs", "scattered_pebbles") }
+        disc at -7.8 4.4 { radius: 2.2 density: 0.55 kinds: props("hay_bale", "hooped_barrel", "wicker_basket") }
+    }
+
+    // 3-hero party ascending the stone stairs in posed StairClimb stance with crisp cyan rings
+    place_hero "HeroKael" knight at 0.2 0.26 -0.6 { stance: stair_climb ry: 152.0 scale: 0.94 ring_color: "#38bdf8" ring_radius: 0.62 on_terrain: true }
+    place_hero "HeroLyra" ranger at -0.8 0.26 0.4 { stance: stair_climb ry: 158.0 scale: 0.92 ring_color: "#38bdf8" ring_radius: 0.62 on_terrain: true }
+    place_hero "HeroOrin" mage at 0.1 0.26 1.2 { stance: stair_climb ry: 146.0 scale: 0.94 ring_color: "#38bdf8" ring_radius: 0.62 on_terrain: true }
 }
 
 // ── 2. Sanctuary Courtyard (Top-Right) ───────────────────────────────────────
@@ -310,7 +324,10 @@ scene3d S02_SanctuaryCourtyard {
     ao: 0.46
     ssr: 0.10
     exposure: 0.05
-    soft_penumbra: 1.30
+    soft_penumbra: 1.35
+    contact_shadow: 0.80
+    shadow_resolution: 2048
+    tonemap: agx
     post: neutral
 
     camera { yaw: -0.18 pitch: 0.78 distance: 21.8 fov: 31.0 tx: 0.5 ty: 5.75 tz: -1.4 }
@@ -339,8 +356,10 @@ scene3d S02_SanctuaryCourtyard {
 
         materials {
             preset: coastal_village
-            tile_resolution: 256
+            tile_resolution: 512
             splat_resolution: 256
+            parallax_scale: 0.048
+            anti_tiling: 0.85
             blend_sharpness: 0.11
             cliff_slope_start: 0.24
             cliff_slope_end: 0.46
@@ -479,11 +498,20 @@ scene3d S02_SanctuaryCourtyard {
     decal moss at -4.2 0.0 -2.4 { sx: 1.5 sy: 0.5 sz: 1.4 on_terrain: true }
     decal move_marker at 0.2 0.0 3.2 { radius: 0.65 color: "#facc15" on_terrain: true }
 
-    // 3-hero party in tactical diamond formation + Gate Guard
-    place_character "PartyKael" "Kael" at 1.6 0.02 0.0 { ry: 245.0 scale: 0.90 ring_color: "#38bdf8" ring_radius: 0.62 on_terrain: true }
-    place_character "PartyLyra" "Lyra" at 2.7 0.02 0.7 { ry: 235.0 scale: 0.90 ring_color: "#38bdf8" ring_radius: 0.62 on_terrain: true }
-    place_character "PartyOrin" "Orin" at 2.0 0.02 1.8 { ry: 255.0 scale: 0.90 ring_color: "#38bdf8" ring_radius: 0.62 on_terrain: true }
-    place_character "GateGuard" "Guard" at 5.5 0.02 1.4 { ry: -75.0 scale: 0.90 on_terrain: true }
+    // Declarative courtyard seam dressing (palisade base, ruined archway rubble, camp supplies)
+    clutter {
+        seed: 420277
+        seam from 6.6 -4.6 to 6.2 5.2 { offset: -0.55 density: 1.15 kinds: props("seam_weeds", "scattered_pebbles", "fallen_twigs") }
+        seam from -3.8 -8.2 to 0.8 -8.2 { offset: 0.65 density: 1.35 kinds: props("masonry_rubble", "seam_weeds", "scattered_pebbles") }
+        disc at 4.0 3.6 { radius: 1.8 density: 0.70 kinds: props("hooped_barrel", "supply_crate", "wicker_basket") }
+        disc at -5.2 2.4 { radius: 2.2 density: 0.55 kinds: props("masonry_rubble", "scattered_pebbles", "seam_weeds") }
+    }
+
+    // 3-hero party in tactical diamond formation + armed Gate Guard (32-part geared rigs)
+    place_hero "PartyKael" knight at 1.6 0.02 0.0 { stance: natural_idle ry: 245.0 scale: 0.94 ring_color: "#38bdf8" ring_radius: 0.62 on_terrain: true }
+    place_hero "PartyLyra" ranger at 2.7 0.02 0.7 { stance: natural_idle ry: 235.0 scale: 0.92 ring_color: "#38bdf8" ring_radius: 0.62 on_terrain: true }
+    place_hero "PartyOrin" mage at 2.0 0.02 1.8 { stance: natural_idle ry: 255.0 scale: 0.94 ring_color: "#38bdf8" ring_radius: 0.62 on_terrain: true }
+    place_hero "GateGuard" rogue at 5.5 0.02 1.4 { stance: combat_ready ry: -75.0 scale: 0.93 on_terrain: true }
 }
 
 // ── 3. Cliffside Overlook with Tilt-Shift DoF (Middle-Left) ──────────────────
@@ -494,7 +522,10 @@ scene3d S03_CliffsideOverlook {
     ao: 0.46
     ssr: 0.14
     exposure: 0.06
-    soft_penumbra: 1.30
+    soft_penumbra: 1.35
+    contact_shadow: 0.80
+    shadow_resolution: 2048
+    tonemap: agx
     post: neutral
 
     camera { yaw: 0.14 pitch: 0.65 distance: 15.8 fov: 28.0 tx: 0.0 ty: 7.7 tz: -0.9 }
@@ -526,8 +557,10 @@ scene3d S03_CliffsideOverlook {
 
         materials {
             preset: coastal_village
-            tile_resolution: 256
+            tile_resolution: 512
             splat_resolution: 256
+            parallax_scale: 0.048
+            anti_tiling: 0.85
             blend_sharpness: 0.11
             cliff_slope_start: 0.24
             cliff_slope_end: 0.46
@@ -606,22 +639,18 @@ scene3d S03_CliffsideOverlook {
     object "OvEye1" sphere { x: -2.6 y: 2.52 z: -1.52 sx: 0.44 sy: 0.25 sz: 0.08 ry: -12.0 color: "#dbbd66" roughness: 0.60 on_terrain: true }
     object "OvPupil1" sphere { x: -2.6 y: 2.52 z: -1.49 sx: 0.15 sy: 0.15 sz: 0.09 ry: -12.0 color: "#141c3d" roughness: 0.50 on_terrain: true }
 
-    // Slender cliffside birch/pines & clustered autumn shrub on the right rim
-    object "OvTree1Trunk" cylinder { x: 4.1 y: 2.4 z: -3.4 sx: 0.20 sy: 5.0 sz: 0.20 rz: -7.0 color: "#695542" roughness: 0.90 on_terrain: true }
-    object "OvTree1CrownA" sphere { x: 4.3 y: 4.5 z: -3.4 sx: 2.0 sy: 0.85 sz: 1.8 color: "#284d20" roughness: 0.86 on_terrain: true }
-    object "OvTree1CrownB" sphere { x: 4.7 y: 5.1 z: -3.2 sx: 1.6 sy: 0.75 sz: 1.5 color: "#386327" roughness: 0.84 on_terrain: true }
-    object "OvTree2Trunk" cylinder { x: 5.6 y: 2.2 z: -1.8 sx: 0.18 sy: 4.6 sz: 0.18 rz: 6.0 color: "#735f4a" roughness: 0.90 on_terrain: true }
-    object "OvTree2CrownA" sphere { x: 5.4 y: 4.2 z: -1.8 sx: 1.8 sy: 0.80 sz: 1.6 color: "#305724" roughness: 0.86 on_terrain: true }
-    object "OvAutumnStem" cylinder { x: 3.8 y: 0.28 z: 0.1 sx: 0.14 sy: 0.60 sz: 0.14 rz: 14.0 color: "#4a3320" roughness: 0.90 on_terrain: true }
-    object "OvAutumnA" cube { x: 3.6 y: 0.50 z: -0.1 sx: 0.88 sy: 0.42 sz: 0.82 rx: 14.0 ry: 22.0 color: "#6e3222" roughness: 0.90 on_terrain: true }
-    object "OvAutumnB" cube { x: 4.1 y: 0.62 z: 0.2 sx: 0.76 sy: 0.36 sz: 0.74 rx: -12.0 ry: 58.0 color: "#873e28" roughness: 0.90 on_terrain: true }
-    object "OvAutumnC" cube { x: 3.6 y: 0.44 z: 0.4 sx: 0.68 sy: 0.32 sz: 0.64 rx: 18.0 ry: 112.0 color: "#4a5c28" roughness: 0.90 on_terrain: true }
-    object "OvAutumnD" cube { x: 3.9 y: 0.76 z: 0.0 sx: 0.54 sy: 0.28 sz: 0.52 ry: 36.0 color: "#9c4a2e" roughness: 0.88 on_terrain: true }
+    // Declarative overlook parapet rubble, seam weeds & cliffside twigs
+    clutter {
+        seed: 430377
+        seam from -3.4 -3.2 to 3.4 -3.2 { offset: 0.45 density: 1.4 kinds: props("masonry_rubble", "seam_weeds", "scattered_pebbles") }
+        disc at 3.2 -0.6 { radius: 2.4 density: 0.70 kinds: props("fallen_twigs", "scattered_pebbles", "seam_weeds") }
+        disc at -2.4 1.6 { radius: 2.0 density: 0.65 kinds: props("masonry_rubble", "scattered_pebbles", "seam_weeds") }
+    }
 
-    // 3-hero party arranged cleanly around the stone waypoint circle
-    place_character "OverlookKael" "Kael" at -1.2 0.02 -0.4 { ry: 170.0 scale: 0.90 ring_color: "#38bdf8" ring_radius: 0.62 on_terrain: true }
-    place_character "OverlookLyra" "Lyra" at 0.3 0.02 -1.6 { ry: 190.0 scale: 0.90 ring_color: "#38bdf8" ring_radius: 0.62 on_terrain: true }
-    place_character "OverlookOrin" "Orin" at 1.1 0.02 -0.1 { ry: 180.0 scale: 0.90 ring_color: "#38bdf8" ring_radius: 0.62 on_terrain: true }
+    // 3-hero party arranged cleanly around the stone waypoint circle (32-part geared rigs)
+    place_hero "OverlookKael" knight at -1.2 0.02 -0.4 { stance: natural_idle ry: 170.0 scale: 0.94 ring_color: "#38bdf8" ring_radius: 0.62 on_terrain: true }
+    place_hero "OverlookLyra" ranger at 0.3 0.02 -1.6 { stance: natural_idle ry: 190.0 scale: 0.92 ring_color: "#38bdf8" ring_radius: 0.62 on_terrain: true }
+    place_hero "OverlookOrin" mage at 1.1 0.02 -0.1 { stance: natural_idle ry: 180.0 scale: 0.94 ring_color: "#38bdf8" ring_radius: 0.62 on_terrain: true }
 }
 
 // ── 4. Thatch Village (Middle-Right) ─────────────────────────────────────────
@@ -632,7 +661,10 @@ scene3d S04_ThatchVillage {
     ao: 0.46
     ssr: 0.08
     exposure: 0.05
-    soft_penumbra: 1.30
+    soft_penumbra: 1.35
+    contact_shadow: 0.80
+    shadow_resolution: 2048
+    tonemap: agx
     post: neutral
 
     camera { yaw: 0.24 pitch: 0.78 distance: 22.8 fov: 32.0 tx: 0.2 ty: 2.25 tz: 0.6 }
@@ -660,8 +692,10 @@ scene3d S04_ThatchVillage {
 
         materials {
             preset: coastal_village
-            tile_resolution: 256
+            tile_resolution: 512
             splat_resolution: 256
+            parallax_scale: 0.048
+            anti_tiling: 0.85
             blend_sharpness: 0.11
             cliff_slope_start: 0.24
             cliff_slope_end: 0.46
@@ -776,10 +810,20 @@ scene3d S04_ThatchVillage {
     decal wear at 3.2 0.0 1.6 { sx: 2.0 sy: 0.5 sz: 1.6 on_terrain: true }
     decal moss at -3.4 0.0 -1.4 { sx: 1.3 sy: 0.5 sz: 1.2 on_terrain: true }
 
-    // 3-hero party exploring the sunlit thatched village (wide open clearing, unobstructed!)
-    place_character "VillKael" "Kael" at 0.2 0.02 0.4 { ry: 205.0 scale: 0.90 ring_color: "#38bdf8" ring_radius: 0.62 on_terrain: true }
-    place_character "VillLyra" "Lyra" at 1.4 0.02 0.9 { ry: 225.0 scale: 0.90 ring_color: "#38bdf8" ring_radius: 0.62 on_terrain: true }
-    place_character "VillOrin" "Orin" at 1.9 0.02 2.0 { ry: 245.0 scale: 0.90 ring_color: "#38bdf8" ring_radius: 0.62 on_terrain: true }
+    // Declarative village seam dressing (cottage eaves, hay bales, baskets, fence weeds & cargo)
+    clutter {
+        seed: 440477
+        seam from -5.6 -1.6 to -1.4 -1.6 { offset: 0.45 density: 1.15 kinds: props("seam_weeds", "wicker_basket", "hay_bale", "scattered_pebbles") }
+        seam from 2.6 -1.2 to 6.8 -1.2 { offset: 0.45 density: 1.10 kinds: props("hooped_barrel", "supply_crate", "seam_weeds", "wicker_basket") }
+        disc at 4.4 2.4 { radius: 2.2 density: 0.65 kinds: props("wicker_basket", "hooped_barrel", "supply_crate", "hay_bale") }
+        disc at -5.2 3.2 { radius: 2.4 density: 0.60 kinds: props("hay_bale", "fallen_twigs", "seam_weeds", "wicker_basket") }
+    }
+
+    // 4-hero party exploring the sunlit thatched village (32-part geared rigs)
+    place_hero "VillKael" knight at 0.2 0.02 0.4 { stance: natural_idle ry: 205.0 scale: 0.94 ring_color: "#38bdf8" ring_radius: 0.62 on_terrain: true }
+    place_hero "VillLyra" ranger at 1.4 0.02 0.9 { stance: natural_idle ry: 225.0 scale: 0.92 ring_color: "#38bdf8" ring_radius: 0.62 on_terrain: true }
+    place_hero "VillOrin" mage at 1.9 0.02 2.0 { stance: natural_idle ry: 245.0 scale: 0.94 ring_color: "#38bdf8" ring_radius: 0.62 on_terrain: true }
+    place_hero "VillScout" rogue at -1.5 0.02 1.8 { stance: natural_idle ry: 120.0 scale: 0.92 ring_color: "#38bdf8" ring_radius: 0.60 on_terrain: true }
 }
 
 // ── 5. Coastal Outpost — True Orthographic Camera (Bottom-Left) ──────────────
@@ -790,7 +834,10 @@ scene3d S05_CoastalOutpost {
     ao: 0.46
     ssr: 0.25
     exposure: 0.05
-    soft_penumbra: 1.30
+    soft_penumbra: 1.35
+    contact_shadow: 0.80
+    shadow_resolution: 2048
+    tonemap: agx
     post: neutral
 
     camera { yaw: 0.22 pitch: 0.74 distance: 18.0 ortho_height: 13.4 tx: 0.6 ty: 6.4 tz: -0.2 }
@@ -820,8 +867,10 @@ scene3d S05_CoastalOutpost {
 
         materials {
             preset: coastal_village
-            tile_resolution: 256
+            tile_resolution: 512
             splat_resolution: 256
+            parallax_scale: 0.048
+            anti_tiling: 0.85
             blend_sharpness: 0.11
             cliff_slope_start: 0.24
             cliff_slope_end: 0.46
@@ -920,24 +969,20 @@ scene3d S05_CoastalOutpost {
     object "SmallCrys1" cube { x: -0.2 y: 0.55 z: -1.8 sx: 0.24 sy: 0.85 sz: 0.22 rx: 12.0 rz: -16.0 color: "#ff941a" glow: 0.95 roughness: 0.18 on_terrain: true }
     object "SmallCrys2" cube { x: 0.02 y: 0.45 z: -1.7 sx: 0.18 sy: 0.65 sz: 0.18 rx: -16.0 rz: -28.0 color: "#ffc73d" glow: 0.95 roughness: 0.18 on_terrain: true }
 
-    // Organic windswept Mediterranean coastal pines with layered rounded umbrella needle clusters
-    object "Pine1TrunkA" cylinder { x: 2.3 y: 1.55 z: -3.2 sx: 0.32 sy: 3.4 sz: 0.32 rz: -7.0 color: "#5c3d29" roughness: 0.90 on_terrain: true }
-    object "Pine1TrunkB" cylinder { x: 2.60 y: 4.35 z: -3.1 sx: 0.22 sy: 3.0 sz: 0.22 rz: -9.0 color: "#5c3d29" roughness: 0.90 on_terrain: true }
-    object "Pine1CanopyA" sphere { x: 2.9 y: 4.8 z: -2.9 sx: 2.2 sy: 0.82 sz: 1.9 color: "#1e421a" roughness: 0.88 on_terrain: true }
-    object "Pine1CanopyB" sphere { x: 2.1 y: 5.2 z: -3.5 sx: 1.9 sy: 0.78 sz: 1.7 color: "#295220" roughness: 0.86 on_terrain: true }
-    object "Pine1CanopyC" sphere { x: 2.7 y: 5.6 z: -3.1 sx: 1.7 sy: 0.70 sz: 1.5 color: "#366327" roughness: 0.84 on_terrain: true }
-
-    object "Pine2TrunkA" cylinder { x: 1.3 y: 1.40 z: -4.5 sx: 0.28 sy: 3.0 sz: 0.28 rz: -8.0 color: "#5c3d29" roughness: 0.90 on_terrain: true }
-    object "Pine2TrunkB" cylinder { x: 1.60 y: 3.90 z: -4.4 sx: 0.20 sy: 2.7 sz: 0.20 rz: -10.0 color: "#5c3d29" roughness: 0.90 on_terrain: true }
-    object "Pine2CanopyA" sphere { x: 1.9 y: 4.4 z: -4.3 sx: 1.9 sy: 0.75 sz: 1.7 color: "#224a1d" roughness: 0.88 on_terrain: true }
-    object "Pine2CanopyB" sphere { x: 1.5 y: 4.9 z: -4.6 sx: 1.6 sy: 0.68 sz: 1.5 color: "#335e25" roughness: 0.85 on_terrain: true }
-
     decal moss at -0.2 0.0 1.8 { sx: 1.3 sy: 0.5 sz: 1.2 on_terrain: true }
 
-    // 3-hero party on the coastal cliff ridge
-    place_character "CliffKael" "Kael" at -0.4 0.02 -0.2 { ry: 72.0 scale: 0.90 ring_color: "#38bdf8" ring_radius: 0.62 on_terrain: true }
-    place_character "CliffLyra" "Lyra" at 0.6 0.02 0.3 { ry: 80.0 scale: 0.90 ring_color: "#38bdf8" ring_radius: 0.62 on_terrain: true }
-    place_character "CliffOrin" "Orin" at 0.1 0.02 1.3 { ry: 66.0 scale: 0.90 ring_color: "#38bdf8" ring_radius: 0.62 on_terrain: true }
+    // Declarative cliffside camp & cairn clutter (barrels, crates, iron cauldron, masonry rubble)
+    clutter {
+        seed: 450577
+        seam from -4.8 -3.6 to -1.2 -4.6 { offset: 0.55 density: 1.15 kinds: props("seam_weeds", "hooped_barrel", "supply_crate", "scattered_pebbles") }
+        disc at -2.4 -1.6 { radius: 2.0 density: 0.60 kinds: props("iron_cauldron", "hooped_barrel", "fallen_twigs", "scattered_pebbles") }
+        disc at 2.6 -1.8 { radius: 2.2 density: 0.65 kinds: props("masonry_rubble", "scattered_pebbles", "seam_weeds") }
+    }
+
+    // 3-hero party in CombatReady stance on the coastal cliff ridge (32-part geared rigs)
+    place_hero "CliffKael" knight at -0.4 0.02 -0.2 { stance: combat_ready ry: 72.0 scale: 0.94 ring_color: "#38bdf8" ring_radius: 0.62 on_terrain: true }
+    place_hero "CliffLyra" ranger at 0.6 0.02 0.3 { stance: combat_ready ry: 80.0 scale: 0.92 ring_color: "#38bdf8" ring_radius: 0.62 on_terrain: true }
+    place_hero "CliffOrin" mage at 0.1 0.02 1.3 { stance: combat_ready ry: 66.0 scale: 0.94 ring_color: "#38bdf8" ring_radius: 0.62 on_terrain: true }
 }
 
 // ── 6. Harbor Docks & Tropical Cove (Bottom-Right) ───────────────────────────
@@ -948,7 +993,10 @@ scene3d S06_HarborDocks {
     ao: 0.44
     ssr: 0.30
     exposure: 0.06
-    soft_penumbra: 1.30
+    soft_penumbra: 1.35
+    contact_shadow: 0.80
+    shadow_resolution: 2048
+    tonemap: agx
     post: neutral
 
     camera { yaw: -0.34 pitch: 0.74 distance: 22.0 fov: 32.0 tx: 0.6 ty: 0.60 tz: -0.6 }
@@ -977,8 +1025,10 @@ scene3d S06_HarborDocks {
 
         materials {
             preset: coastal_village
-            tile_resolution: 256
+            tile_resolution: 512
             splat_resolution: 256
+            parallax_scale: 0.048
+            anti_tiling: 0.85
             blend_sharpness: 0.12
             cliff_slope_start: 0.28
             cliff_slope_end: 0.52
@@ -1133,14 +1183,26 @@ scene3d S06_HarborDocks {
     // Damp seawater puddle on the wooden dock planks
     decal puddle at -2.6 0.90 3.8 { sx: 1.1 sy: 0.4 sz: 1.0 }
 
-    // 3-hero party on the wooden pier (crisp cyan selection rings at deck height!)
-    place_character "DockKael" "Kael" at -0.8 0.90 3.0 { ry: 42.0 scale: 0.90 ring_color: "#38bdf8" ring_radius: 0.62 }
-    place_character "DockLyra" "Lyra" at -1.9 0.90 3.8 { ry: 38.0 scale: 0.90 ring_color: "#38bdf8" ring_radius: 0.62 }
-    place_character "DockOrin" "Orin" at 0.2 0.90 3.6 { ry: 32.0 scale: 0.90 ring_color: "#38bdf8" ring_radius: 0.62 }
+    // Declarative dockside cargo, coiled mooring ropes, beach supplies & submerged shallow seabed clutter!
+    clutter {
+        seed: 460677
+        water_level: 0.0
+        dock from -7.6 0.89 5.9 to -3.4 0.89 4.7 { half_width: 1.05 count: 4 kinds: props("coiled_rope", "hooped_barrel", "supply_crate", "wicker_basket") }
+        dock from 2.2 0.89 3.2 to 6.8 0.89 2.0 { half_width: 1.05 count: 4 kinds: props("coiled_rope", "hooped_barrel", "supply_crate", "wicker_basket") }
+        dock from -2.6 0.91 3.0 to -4.6 0.91 -3.0 { half_width: 1.10 count: 5 kinds: props("coiled_rope", "hooped_barrel", "supply_crate") }
+        disc at 7.4 -3.2 { radius: 2.6 density: 0.55 kinds: props("coiled_rope", "hooped_barrel", "wicker_basket", "scattered_pebbles") }
+        seabed at -1.2 0.8 { radius: 8.5 min_depth: 0.18 max_depth: 1.85 count: 24 kinds: props("submerged_pebbles", "submerged_seaweed") }
+        seabed at 3.2 4.2 { radius: 6.5 min_depth: 0.22 max_depth: 2.10 count: 16 kinds: props("submerged_pebbles", "submerged_seaweed") }
+    }
 
-    // 2 enemy raiders patrolling the golden sandy beach (crisp CRIMSON deferred selection rings!)
-    place_character "BeachRaider1" "Raider" at 5.8 0.02 -4.8 { ry: -135.0 scale: 0.90 ring_color: "#ef4444" ring_radius: 0.66 on_terrain: true }
-    place_character "BeachRaider2" "Raider" at 7.6 0.02 -4.0 { ry: -145.0 scale: 0.90 ring_color: "#ef4444" ring_radius: 0.66 on_terrain: true }
+    // 3-hero party in DockGuard stance on the driftwood pier (crisp cyan selection rings at deck height!)
+    place_hero "DockKael" knight at -0.8 0.90 3.0 { stance: dock_guard ry: 42.0 scale: 0.94 ring_color: "#38bdf8" ring_radius: 0.62 }
+    place_hero "DockLyra" ranger at -1.9 0.90 3.8 { stance: dock_guard ry: 38.0 scale: 0.92 ring_color: "#38bdf8" ring_radius: 0.62 }
+    place_hero "DockOrin" mage at 0.2 0.90 3.6 { stance: dock_guard ry: 32.0 scale: 0.94 ring_color: "#38bdf8" ring_radius: 0.62 }
+
+    // 2 armed coastal raiders patrolling the golden sandy beach (crisp CRIMSON deferred selection rings!)
+    place_hero "BeachRaider1" coastal_raider at 5.8 0.02 -4.8 { stance: combat_ready ry: -135.0 scale: 0.94 ring_color: "#ef4444" ring_radius: 0.66 on_terrain: true }
+    place_hero "BeachRaider2" coastal_raider at 7.6 0.02 -4.0 { stance: combat_ready ry: -145.0 scale: 0.94 ring_color: "#ef4444" ring_radius: 0.66 on_terrain: true }
 }
 
 // ── CRPG Controls, Tactical HUD, Open-World Streamer & App Manifest ─────────

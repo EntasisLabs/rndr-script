@@ -229,6 +229,9 @@ syntax scene3d {
     prop ao: Float?
     prop exposure: Float?
     prop soft_penumbra: Float?
+    prop contact_shadow: Float?
+    prop shadow_resolution: Int(256..=2048)?
+    prop tonemap: preserve_sdr | agx | aces?
     prop post: neutral | cinematic | vintage?
     prop floor: none | plain | grid?
 
@@ -256,6 +259,7 @@ syntax scene3d {
     at_most_one clouds
     clause mist block MistSpec?
     at_most_one mist
+    clause clutter block ClutterBlock
     clause probe <name: String> <kind: sky_ground | interior_box> block ProbeSpec
     clause light <name: String> <kind: point | spot> at <x: Float> <y: Float> <z: Float> block LightSpec
     clause emitter <name: String> <kind: fire | sparks> at <x: Float> <y: Float> <z: Float> block EmitterSpec?
@@ -268,6 +272,7 @@ syntax scene3d {
     clause thatch_cottage <name: String> at <x: Float> <z: Float> block ThatchCottageBlock?
     clause timber_structure <name: String> <kind: pergola | market_stall | watchtower> at <x: Float> <z: Float> block TimberStructureBlock?
     clause stone_ruins <name: String> <kind: archway | colonnade | ruined_wall> at <x: Float> <z: Float> block StoneRuinsBlock?
+    clause place_hero <name: String> <archetype: knight | ranger | mage | rogue | coastal_raider> at <x: Float> <y: Float> <z: Float> block PlaceHeroSpec?
     clause place_character <name: String> <character: String> at <x: Float> <y: Float> <z: Float> block PlaceModelSpec?
     clause place_asset <name: String> <asset: String> at <x: Float> <y: Float> <z: Float> block PlaceModelSpec?
     clause object <name: String> <kind: cube | sphere | cylinder | plane> block Object3d
@@ -322,12 +327,14 @@ block SceneTerrainSpec {
 
 block TerrainMaterialsSpec {
     prop preset: coastal_village | custom?
-    prop tile_resolution: Int(16..=256)?
+    prop tile_resolution: Int(16..=1024)?
     prop splat_resolution: Int(16..=512)?
     prop blend_sharpness: Float?
     prop cliff_slope_start: Float?
     prop cliff_slope_end: Float?
     prop triplanar_sharpness: Float?
+    prop parallax_scale: Float?
+    prop anti_tiling: Float?
 
     clause layer <index: Int(0..=3)> <preset: mossy_grass | sandy_dirt | cobblestone | stratified_cliff_rock | beach_sand> block TerrainLayerSpec?
     clause tint <layer: Int(0..=3)> <r: Float> <g: Float> <b: Float>
@@ -570,6 +577,51 @@ block StoneRuinsBlock {
     prop weathering: Float?
     prop texture_size: Int(32..=512)?
     prop seed: Int(0..=9999999)?
+}
+
+block PlaceHeroSpec {
+    prop stance: natural_idle | stair_climb | combat_ready | dock_guard?
+    prop ry: Float?
+    prop scale: Float?
+    prop ring_color: String?
+    prop ring_radius: Float?
+    prop on_terrain: Bool?
+}
+
+block ClutterBlock {
+    prop seed: Int(0..=9999999)?
+    prop water_level: Float?
+
+    clause seam from <x0: Float> <z0: Float> to <x1: Float> <z1: Float> block ClutterSeamSpec
+    clause disc at <x: Float> <z: Float> block ClutterDiscSpec
+    clause dock from <x0: Float> <y0: Float> <z0: Float> to <x1: Float> <y1: Float> <z1: Float> block ClutterDockSpec
+    clause seabed at <x: Float> <z: Float> block ClutterSeabedSpec
+}
+
+block ClutterSeamSpec {
+    prop offset: Float?
+    prop density: Float?
+    prop kinds: Call?
+}
+
+block ClutterDiscSpec {
+    prop radius: Float?
+    prop density: Float?
+    prop kinds: Call?
+}
+
+block ClutterDockSpec {
+    prop half_width: Float?
+    prop count: Int(1..=128)?
+    prop kinds: Call?
+}
+
+block ClutterSeabedSpec {
+    prop radius: Float?
+    prop min_depth: Float?
+    prop max_depth: Float?
+    prop count: Int(1..=256)?
+    prop kinds: Call?
 }
 
 block FoliageSpec {

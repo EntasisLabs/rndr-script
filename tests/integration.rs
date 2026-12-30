@@ -313,15 +313,18 @@ fn compiles_isle_of_embers_six_scene_demo() {
 
     let courtyard = &bundle.scenes3d["S02_SanctuaryCourtyard"];
     assert!(courtyard.terrain.is_some());
-    assert!(
-        courtyard
-            .terrain
-            .as_ref()
-            .is_some_and(|t| t.materials.is_some())
-    );
+    assert!(courtyard.terrain.as_ref().is_some_and(|t| {
+        t.materials.as_ref().is_some_and(|m| {
+            m.tile_resolution == 512 && m.parallax_scale > 0.01 && m.anti_tiling > 0.5
+        })
+    }));
+    assert!(courtyard.contact_shadow_strength.unwrap_or(0.0) > 0.5);
+    assert_eq!(courtyard.shadow_map_resolution, Some(2048));
+    assert_eq!(courtyard.tonemap, Some(rndr_motion::TonemapMode::AgxFilmic));
     assert!(courtyard.lights.len() >= 3);
     assert!(courtyard.emitters.len() >= 2);
-    assert_eq!(courtyard.placed_models.len(), 4);
+    assert_eq!(courtyard.placed_heroes.len(), 4);
+    assert!(!courtyard.clutter_specs.is_empty());
     assert!(!courtyard.spline_fences.is_empty());
     assert!(!courtyard.stone_ruins.is_empty());
 
@@ -347,8 +350,10 @@ fn compiles_isle_of_embers_six_scene_demo() {
     let scene = courtyard
         .build_render_scene(0.0, &bundle.materials, &bundle.characters, &bundle.assets)
         .expect("render scene should build");
-    assert!(!scene.skins.is_empty());
     assert!(!scene.cubes.is_empty());
+    assert!(scene.contact_shadow_strength > 0.5);
+    assert_eq!(scene.shadow_map_resolution, 2048);
+    assert_eq!(scene.tonemap, rndr_motion::TonemapMode::AgxFilmic);
     assert!(
         scene
             .terrain

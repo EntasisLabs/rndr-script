@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <em>All six zones of <a href="examples/isle_of_embers.gr"><code>examples/isle_of_embers.gr</code></a> — PBR multi-layer terrain, Beer-Lambert tropical water with caustics &amp; surf foam, multi-species wind-swaying meadows, spline roads/stairs/docks, SDF mossy cliffs, HalfEdge thatched cottages, baked GI lightmaps, and a clickable tactical party — authored 100% declaratively in <code>rndr-script</code>.</em>
+  <em>All six zones of <a href="examples/isle_of_embers.gr"><code>examples/isle_of_embers.gr</code></a> — 512px POM terrain with stochastic anti-tiling, Beer-Lambert tropical water with lacy surf foam &amp; refracted seabed clutter, alpha-cutout L-system trees, Voronoi cliffs, ragged-eave HalfEdge cottages, declarative micro-clutter, baked GI + 2048px CSM + screen-space contact shadows, AgX filmic grading, and a clickable 32-part geared hero party — authored 100% declaratively in <code>rndr-script</code>.</em>
 </p>
 
 ---
@@ -73,14 +73,14 @@ Running `rndr-script run <file.gr>` (or `rndr-script play <file.gr>`) opens a na
 
 Every render below was produced directly from [`examples/isle_of_embers.gr`](examples/isle_of_embers.gr) via `rndr-script render`.
 
-### 1. Tropical Cove, Caustics & Spline Harbor Docks
+### 1. Tropical Cove, Lacy Surf Foam, Seabed Clutter & Driftwood Harbor Docks
 
-<img src="docs/images/harbor_docks.jpg" alt="S06 Harbor Docks — tropical Beer-Lambert water, caustics, foam, and wooden spline piers" width="100%" />
+<img src="docs/images/harbor_docks.jpg" alt="S06 Harbor Docks — tropical Beer-Lambert water, lacy surf foam, refracted seabed pebbles, driftwood piers, and geared party" width="100%" />
 
 ```grapheme
 scene3d S06_HarborDocks {
-    sky: day
-    floor: none
+    sky: day floor: none
+    contact_shadow: 0.80 shadow_resolution: 2048 tonemap: agx
     camera { yaw: -0.34 pitch: 0.74 distance: 22.0 fov: 32.0 tx: 0.6 ty: 0.60 tz: -0.6 }
 
     terrain {
@@ -90,7 +90,7 @@ scene3d S06_HarborDocks {
             beach_slope: 0.26 shallow_slope: 0.22 deep_depth: -4.15 height: 2.45
         }
         materials {
-            preset: coastal_village tile_resolution: 256 splat_resolution: 256
+            preset: coastal_village tile_resolution: 512 parallax_scale: 0.048 anti_tiling: 0.85
             layer 1 beach_sand { tile_scale: 0.24 }
             paint_circle 1 at -2.0 1.5 { radius: 12.5 falloff: 0.35 strength: 1.0 }
         }
@@ -103,54 +103,45 @@ scene3d S06_HarborDocks {
         shallow_color: "#0da8a3" deep_color: "#031f4d"
     }
 
-    spline_dock "MainPier" {
-        deck_width: 2.4 deck_height: 1.05 piling_spacing: 2.2
-        point 5.8 -3.4
-        point 0.6 0.4
-        point -5.2 4.6
+    clutter {
+        seed: 460677 water_level: 0.0
+        dock from -7.6 0.89 5.9 to -3.4 0.89 4.7 { half_width: 1.05 count: 4 kinds: props("coiled_rope", "hooped_barrel", "supply_crate") }
+        seabed at -1.2 0.8 { radius: 8.5 min_depth: 0.18 max_depth: 1.85 count: 24 kinds: props("submerged_pebbles", "submerged_seaweed") }
     }
 
-    place_character "PartyKael" "Kael" at 0.6 1.08 0.4 {
-        ry: 215.0 scale: 0.90 ring_color: "#38bdf8" ring_radius: 0.62
-    }
+    place_hero "DockKael" knight at -0.8 0.90 3.0 { stance: dock_guard ry: 42.0 ring_color: "#38bdf8" }
+    place_hero "BeachRaider1" coastal_raider at 5.8 0.02 -4.8 { stance: combat_ready ry: -135.0 ring_color: "#ef4444" on_terrain: true }
 }
 ```
 
-### 2. Sanctuary Courtyard — Cobblestones, Braziers, Ruins & Click-to-Move Party
+### 2. Sanctuary Courtyard — 512px POM Cobblestones, Braziers, Ruins & Geared Party
 
-<img src="docs/images/sanctuary_courtyard.jpg" alt="S02 Sanctuary Courtyard — cobblestone plaza, weathered stone archway, fire emitters, and tactical hero party" width="100%" />
+<img src="docs/images/sanctuary_courtyard.jpg" alt="S02 Sanctuary Courtyard — 512px POM cobblestone plaza, weathered stone archway, fire emitters, and posed geared hero party" width="100%" />
 
 ```grapheme
 scene3d S02_SanctuaryCourtyard {
-    sky: day floor: none ao: 0.46 soft_penumbra: 1.30
+    sky: day floor: none ao: 0.46 contact_shadow: 0.80 shadow_resolution: 2048 tonemap: agx
     camera { yaw: -0.18 pitch: 0.78 distance: 21.8 fov: 31.0 tx: 0.5 ty: 5.75 tz: -1.4 }
 
     terrain {
         size: 64.0 resolution: 96 base_height: 5.65
         sculpt flatten at 0.0 0.0 { radius: 10.5 height: 5.65 strength: 0.98 }
         materials {
-            preset: coastal_village tile_resolution: 256 splat_resolution: 256
+            preset: coastal_village tile_resolution: 512 parallax_scale: 0.048 anti_tiling: 0.85
             paint_circle 2 at 0.4 -0.4 { radius: 7.0 falloff: 0.26 strength: 0.94 }
         }
     }
 
     stone_ruins "CourtyardArchway" archway at -1.5 -8.6 { width: 4.8 height: 3.9 depth: 1.15 seed: 4801 }
-    spline_fence "CourtyardPalisade" {
-        post_spacing: 1.55 post_height: 1.52 gate_start: 0.38 gate_end: 0.62
-        point 6.6 -4.6
-        point 6.9 0.2
-        point 6.2 5.2
+    clutter {
+        seed: 420277
+        seam from 6.6 -4.6 to 6.2 5.2 { offset: -0.55 density: 1.15 kinds: props("seam_weeds", "scattered_pebbles", "fallen_twigs") }
+        disc at 4.0 3.6 { radius: 1.8 density: 0.70 kinds: props("hooped_barrel", "supply_crate", "wicker_basket") }
     }
 
-    emitter "AltarFireA" fire at -3.45 1.15 -4.05 { rate: 68.0 steps: 55 on_terrain: true }
-    light "AltarLightA" point at -3.45 1.65 -4.05 { color: "#ff992e" intensity: 5.2 range: 9.0 on_terrain: true }
-
-    decal cracked_stone at 1.4 0.0 0.4 { sx: 1.6 sy: 0.5 sz: 1.5 on_terrain: true }
-    decal move_marker at 0.2 0.0 3.2 { radius: 0.65 color: "#facc15" on_terrain: true }
-
-    place_character "PartyKael" "Kael" at 1.6 0.02 0.0 { ry: 245.0 ring_color: "#38bdf8" on_terrain: true }
-    place_character "PartyLyra" "Lyra" at 2.7 0.02 0.7 { ry: 235.0 ring_color: "#38bdf8" on_terrain: true }
-    place_character "PartyOrin" "Orin" at 2.0 0.02 1.8 { ry: 255.0 ring_color: "#38bdf8" on_terrain: true }
+    place_hero "PartyKael" knight at 1.6 0.02 0.0 { stance: natural_idle ry: 245.0 ring_color: "#38bdf8" on_terrain: true }
+    place_hero "PartyLyra" ranger at 2.7 0.02 0.7 { stance: natural_idle ry: 235.0 ring_color: "#38bdf8" on_terrain: true }
+    place_hero "PartyOrin" mage at 2.0 0.02 1.8 { stance: natural_idle ry: 255.0 ring_color: "#38bdf8" on_terrain: true }
 
     lightmap { resolution: 64 samples: 16 ao_radius: 4.5 probe_grid_x: 3 probe_grid_z: 3 }
 }
