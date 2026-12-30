@@ -1,6 +1,6 @@
 // Tokyo Bay from the water, at 1 unit = 10 m.
 // Written by generate.py. Render it with:
-//   rndr-script render tokyo_bay.gr --width 1920 --height 1080 --supersample 2
+//   rndr-script render tokyo_bay.gr --width 3840 --height 2160
 
 canvas3d Block0 {
     width: 240.0 height: 816.0 resolution: 1.6 font: "Noto Sans CJK JP" background: "#1a1c24" roughness: 0.35

@@ -203,7 +203,7 @@ class Scene:
             self.fascia(top, side, wall + .02, 2.98, z, min(d - .5, 5.2), glow=.8, light=light * .5)
         self.cube((X(.02), ground - .16, z), (.30, .22, d), surface="concrete", grime=.6, wetness=.4)
         for e in (z0, z1):
-            self.cube((X(.03), high / 2, e + (.16 if e == min(z0, z1) else -.16)), (.50, high, .36), texture_size=1024, **look)
+            self.cube((X(.03), high / 2, e + (.16 if e == min(z0, z1) else -.16)), (.50, high, .36), **look)
         for f in range(floors):
             y = ground + f * rise
             self.cube((X(.03), y + 1.62, z), (.10, 1.95, d - .6), canvas=wins, canvas_face=face, color="#17181b", glow=1.15, roughness=.1)
@@ -381,7 +381,7 @@ GRADE = '''    sky: night
 '''
 
 
-def street(name="ShinjukuRain", lens="yaw: 0.06 pitch: -0.085 distance: 6.0 fov: 42.0 tx: 0.25 ty: 2.05 tz: 1.6", post=""):
+def street(name="ShinjukuRain", lens="yaw: 0.06 pitch: -0.085 distance: 6.0 fov: 42.0 tx: 0.25 ty: 2.05 tz: 1.6", post="", hers=("#e6f0f6", .26), other="#b01226"):
     rnd = random.Random(8)
     s = Scene(name, GRADE + '''    exposure: 0.55
     sun { dx: 0.2 dy: -1.0 dz: -0.35 color: "#8f9cff" intensity: 0.12 ambient: 0.60 }
@@ -445,15 +445,18 @@ def street(name="ShinjukuRain", lens="yaw: 0.06 pitch: -0.085 distance: 6.0 fov:
         s.wire((-W, y0, z0), (W, y1, z1), .4, .014)
     s.taxi(-1.25, -13.0, 3)
     # and who is out tonight
-    s.person("Haruka", -.75, .55, 176, "walk", .10, "#e6f0f6", .26)
+    s.person("Haruka", -.75, .55, 176, "walk", .10, *hers)
     s.person("Kenji", 1.55, -2.2, -8, "walk", .55, "#0c0d10")
-    s.person("Mei", -2.75, -2.6, 12, "walk", .30, "#b01226")
+    s.person("Mei", -2.75, -2.6, 12, "walk", .30, other)
     s.person("Yuta", 3.1, -4.0, -120, "idle", .4)
     s.person("Sato", 2.35, -8.6, 175, "walk", .8, "#15233f")
     s.person("Kenji", -2.3, -8.4, 178, "walk", .2, "#101216")
     s.person("Haruka", .9, -11.5, 5, "walk", .7, "#e6eef4", .28)
     s.person("Mei", 2.9, -13.0, 10, "walk", .05, "#7a1a4a")
     s.person("Sato", 1.3, -19.0, 176, "walk", .35, "#0d0e12")
+    # light from the arcade on her shoulder, and a soft one from behind the lens
+    s.raw('light "Rim" area at -2.6 2.1 -0.7 { color: "#ff7ad0" intensity: 9.0 range: 6.0 width: 1.6 height: 1.6 dx: 0.85 dy: -0.15 dz: 0.5 }')
+    s.raw('light "Fill" area at 1.6 2.7 3.6 { color: "#cfe0ff" intensity: 3.5 range: 8.0 width: 1.4 height: 1.0 dx: -0.55 dy: -0.3 dz: -0.8 }')
     s.raw('emitter "Vent" steam at -2.7 0.02 -3.9 { extent: 0.25 opacity: 0.9 rate: 40.0 }')
     s.raw('emitter "Kitchen" steam at -3.7 2.7 -8.0 { extent: 0.3 dx: 0.5 dy: 0.8 opacity: 0.8 }')
     s.raw('emitter "Grate" steam at 2.4 0.02 -10.5 { extent: 0.4 size: 1.4 opacity: 0.9 rate: 40.0 }')
@@ -552,17 +555,17 @@ def bay():
     return s
 
 
-def write(path, scene, note):
+def write(path, scene, note, size="--width 3840 --height 2160"):
     body = scene.text()
     art = "".join(t for n, (_, _, t) in ART.items() if f'canvas: "{n}"' in body)
     folk = "\n".join(c for c in PEOPLE.strip().split("\ncharacter ") for c in ["character " + c.removeprefix("character ")] if f'"{c.split()[1]}"' in body)
-    path.write_text(f"// {note}\n// Written by generate.py. Render it with:\n//   rndr-script render {path.name} --width 1920 --height 1080 --supersample 2\n\n{art}\n{folk}\n\n{body}")
+    path.write_text(f"// {note}\n// Written by generate.py. Render it with:\n//   rndr-script render {path.name} {size}\n\n{art}\n{folk}\n\n{body}")
     print(path, scene.n, "objects")
 
 
 if __name__ == "__main__":
     out = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).parent
     write(out / "shinjuku_rain.gr", street(), "A Shinjuku side street in the rain.")
-    close = street("ShinjukuCloseup", "yaw: 0.30 pitch: 0.035 distance: 2.9 fov: 33.0 tx: -0.42 ty: 1.62 tz: 0.40", "dof_focus_distance: 2.95 dof_aperture: 1.0 dof_max_blur: 13.0 ")
+    close = street("ShinjukuCloseup", "yaw: 0.30 pitch: 0.035 distance: 2.9 fov: 33.0 tx: -0.42 ty: 1.62 tz: 0.40", "dof_focus_distance: 2.95 dof_aperture: 1.0 dof_max_blur: 13.0 ", hers=("#a80f22", None), other="#d9d2c2")
     write(out / "tokyo_bay.gr", bay(), "Tokyo Bay from the water, at 1 unit = 10 m.")
-    write(out / "shinjuku_closeup.gr", close, "The same street through a long lens, wide open.")
+    write(out / "shinjuku_closeup.gr", close, "The same street through a long lens, wide open.", "--width 1920 --height 1080 --supersample 2")

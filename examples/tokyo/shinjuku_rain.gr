@@ -1,6 +1,6 @@
 // A Shinjuku side street in the rain.
 // Written by generate.py. Render it with:
-//   rndr-script render shinjuku_rain.gr --width 1920 --height 1080 --supersample 2
+//   rndr-script render shinjuku_rain.gr --width 3840 --height 2160
 
 canvas3d Izakaya {
     width: 93.0 height: 301.32 resolution: 3.2 font: "Noto Sans CJK JP" roughness: 0.3
@@ -769,8 +769,8 @@ scene3d ShinjukuRain {
     light "s125" area at -4.450 2.3 3.400 { color: "#ffbe78" intensity: 6.75 range: 9.0 width: 5.1 height: 0.7 dx: 1.0 dy: -0.55 }
     object "o126" cube { x: -4.08 y: 2.98 z: 3.4 sx: 0.52 sy: 0.887 sz: 5.1 canvas: "RamenTop" canvas_face: right color: "#26272b" glow: 0.8 cast_light: 2.25 cast_range: 8.0 }
     object "o127" cube { x: -4.28 y: 3.44 z: 3.4 sx: 0.3 sy: 0.22 sz: 5.6 surface: concrete grime: 0.6 wetness: 0.4 }
-    object "o128" cube { x: -4.27 y: 9.55 z: 6.04 sx: 0.5 sy: 19.1 sz: 0.36 texture_size: 1024 surface: ceramic_tile tint: "#b9a892" grime: 0.5 wetness: 0.35 }
-    object "o129" cube { x: -4.27 y: 9.55 z: 0.76 sx: 0.5 sy: 19.1 sz: 0.36 texture_size: 1024 surface: ceramic_tile tint: "#b9a892" grime: 0.5 wetness: 0.35 }
+    object "o128" cube { x: -4.27 y: 9.55 z: 6.04 sx: 0.5 sy: 19.1 sz: 0.36 surface: ceramic_tile tint: "#b9a892" grime: 0.5 wetness: 0.35 }
+    object "o129" cube { x: -4.27 y: 9.55 z: 0.76 sx: 0.5 sy: 19.1 sz: 0.36 surface: ceramic_tile tint: "#b9a892" grime: 0.5 wetness: 0.35 }
     object "o130" cube { x: -4.27 y: 5.22 z: 3.4 sx: 0.1 sy: 1.95 sz: 5.0 canvas: "Win0" canvas_face: right color: "#17181b" glow: 1.15 roughness: 0.1 }
     object "o131" cube { x: -4.21 y: 3.9 z: 3.4 sx: 0.3 sy: 0.72 sz: 5.3 surface: ceramic_tile tint: "#b9a892" grime: 0.5 wetness: 0.35 }
     object "o132" cube { x: -4.21 y: 6.46 z: 3.4 sx: 0.3 sy: 0.5 sz: 5.3 surface: ceramic_tile tint: "#b9a892" grime: 0.5 wetness: 0.35 }
@@ -838,8 +838,8 @@ scene3d ShinjukuRain {
     light "s194" area at -4.450 2.3 -2.500 { color: "#ff9ae6" intensity: 6.75 range: 9.0 width: 5.3 height: 0.7 dx: 1.0 dy: -0.55 }
     object "o195" cube { x: -4.08 y: 2.98 z: -2.5 sx: 0.52 sy: 1.0174 sz: 5.2 canvas: "GameTop" canvas_face: right color: "#26272b" glow: 0.8 cast_light: 2.25 cast_range: 8.0 }
     object "o196" cube { x: -4.28 y: 3.44 z: -2.5 sx: 0.3 sy: 0.22 sz: 5.8 surface: concrete grime: 0.6 wetness: 0.4 }
-    object "o197" cube { x: -4.27 y: 12.65 z: 0.24 sx: 0.5 sy: 25.3 sz: 0.36 texture_size: 1024 surface: concrete tint: "#a8a49c" grime: 0.6 wetness: 0.3 }
-    object "o198" cube { x: -4.27 y: 12.65 z: -5.24 sx: 0.5 sy: 25.3 sz: 0.36 texture_size: 1024 surface: concrete tint: "#a8a49c" grime: 0.6 wetness: 0.3 }
+    object "o197" cube { x: -4.27 y: 12.65 z: 0.24 sx: 0.5 sy: 25.3 sz: 0.36 surface: concrete tint: "#a8a49c" grime: 0.6 wetness: 0.3 }
+    object "o198" cube { x: -4.27 y: 12.65 z: -5.24 sx: 0.5 sy: 25.3 sz: 0.36 surface: concrete tint: "#a8a49c" grime: 0.6 wetness: 0.3 }
     object "o199" cube { x: -4.27 y: 5.22 z: -2.5 sx: 0.1 sy: 1.95 sz: 5.2 canvas: "Win1" canvas_face: right color: "#17181b" glow: 1.15 roughness: 0.1 }
     object "o200" cube { x: -4.21 y: 3.9 z: -2.5 sx: 0.3 sy: 0.72 sz: 5.5 surface: concrete tint: "#a8a49c" grime: 0.6 wetness: 0.3 }
     object "o201" cube { x: -4.21 y: 6.46 z: -2.5 sx: 0.3 sy: 0.5 sz: 5.5 surface: concrete tint: "#a8a49c" grime: 0.6 wetness: 0.3 }
@@ -956,8 +956,8 @@ scene3d ShinjukuRain {
     light "s312" area at -4.450 2.3 -8.100 { color: "#ffbe78" intensity: 6.75 range: 9.0 width: 4.5 height: 0.7 dx: 1.0 dy: -0.55 }
     object "o313" cube { x: -4.08 y: 2.98 z: -8.1 sx: 0.52 sy: 0.7826 sz: 4.5 canvas: "IzakayaTop" canvas_face: right color: "#26272b" glow: 0.8 cast_light: 2.25 cast_range: 8.0 }
     object "o314" cube { x: -4.28 y: 3.44 z: -8.1 sx: 0.3 sy: 0.22 sz: 5.0 surface: concrete grime: 0.6 wetness: 0.4 }
-    object "o315" cube { x: -4.27 y: 8.0 z: -5.76 sx: 0.5 sy: 16.0 sz: 0.36 texture_size: 1024 surface: ceramic_tile tint: "#7d4a3c" grime: 0.5 wetness: 0.35 }
-    object "o316" cube { x: -4.27 y: 8.0 z: -10.44 sx: 0.5 sy: 16.0 sz: 0.36 texture_size: 1024 surface: ceramic_tile tint: "#7d4a3c" grime: 0.5 wetness: 0.35 }
+    object "o315" cube { x: -4.27 y: 8.0 z: -5.76 sx: 0.5 sy: 16.0 sz: 0.36 surface: ceramic_tile tint: "#7d4a3c" grime: 0.5 wetness: 0.35 }
+    object "o316" cube { x: -4.27 y: 8.0 z: -10.44 sx: 0.5 sy: 16.0 sz: 0.36 surface: ceramic_tile tint: "#7d4a3c" grime: 0.5 wetness: 0.35 }
     object "o317" cube { x: -4.27 y: 5.22 z: -8.1 sx: 0.1 sy: 1.95 sz: 4.4 canvas: "Win3" canvas_face: right color: "#17181b" glow: 1.15 roughness: 0.1 }
     object "o318" cube { x: -4.21 y: 3.9 z: -8.1 sx: 0.3 sy: 0.72 sz: 4.7 surface: ceramic_tile tint: "#7d4a3c" grime: 0.5 wetness: 0.35 }
     object "o319" cube { x: -4.21 y: 6.46 z: -8.1 sx: 0.3 sy: 0.5 sz: 4.7 surface: ceramic_tile tint: "#7d4a3c" grime: 0.5 wetness: 0.35 }
@@ -1011,8 +1011,8 @@ scene3d ShinjukuRain {
     light "s367" area at -4.450 2.3 -14.200 { color: "#eef6ff" intensity: 6.75 range: 9.0 width: 6.3 height: 0.7 dx: 1.0 dy: -0.55 }
     object "o368" cube { x: -4.08 y: 2.98 z: -14.2 sx: 0.52 sy: 0.9043 sz: 5.2 canvas: "DrugTop" canvas_face: right color: "#26272b" glow: 0.8 cast_light: 2.25 cast_range: 8.0 }
     object "o369" cube { x: -4.28 y: 3.44 z: -14.2 sx: 0.3 sy: 0.22 sz: 6.8 surface: concrete grime: 0.6 wetness: 0.4 }
-    object "o370" cube { x: -4.27 y: 14.2 z: -10.96 sx: 0.5 sy: 28.4 sz: 0.36 texture_size: 1024 surface: plaster tint: "#9c9a94" grime: 0.6 wetness: 0.3 }
-    object "o371" cube { x: -4.27 y: 14.2 z: -17.44 sx: 0.5 sy: 28.4 sz: 0.36 texture_size: 1024 surface: plaster tint: "#9c9a94" grime: 0.6 wetness: 0.3 }
+    object "o370" cube { x: -4.27 y: 14.2 z: -10.96 sx: 0.5 sy: 28.4 sz: 0.36 surface: plaster tint: "#9c9a94" grime: 0.6 wetness: 0.3 }
+    object "o371" cube { x: -4.27 y: 14.2 z: -17.44 sx: 0.5 sy: 28.4 sz: 0.36 surface: plaster tint: "#9c9a94" grime: 0.6 wetness: 0.3 }
     object "o372" cube { x: -4.27 y: 5.22 z: -14.2 sx: 0.1 sy: 1.95 sz: 6.2 canvas: "Office" canvas_face: right color: "#17181b" glow: 1.15 roughness: 0.1 }
     object "o373" cube { x: -4.21 y: 3.9 z: -14.2 sx: 0.3 sy: 0.72 sz: 6.5 surface: plaster tint: "#9c9a94" grime: 0.6 wetness: 0.3 }
     object "o374" cube { x: -4.21 y: 6.46 z: -14.2 sx: 0.3 sy: 0.5 sz: 6.5 surface: plaster tint: "#9c9a94" grime: 0.6 wetness: 0.3 }
@@ -1072,8 +1072,8 @@ scene3d ShinjukuRain {
     object "o428" cube { x: -4.33 y: 1.27 z: -20.9 sx: 0.12 sy: 2.5 sz: 5.7 canvas: "Cafe" canvas_face: right color: "#101114" glow: 0.8 roughness: 0.12 cast_light: 0.0 cast_range: 8.5 }
     object "o429" cube { x: -4.08 y: 2.98 z: -20.9 sx: 0.52 sy: 0.7913 sz: 5.2 canvas: "CafeTop" canvas_face: right color: "#26272b" glow: 0.8 cast_light: 0.0 }
     object "o430" cube { x: -4.28 y: 3.44 z: -20.9 sx: 0.3 sy: 0.22 sz: 6.2 surface: concrete grime: 0.6 wetness: 0.4 }
-    object "o431" cube { x: -4.27 y: 11.1 z: -17.96 sx: 0.5 sy: 22.2 sz: 0.36 texture_size: 1024 surface: ceramic_tile tint: "#8c9296" grime: 0.5 wetness: 0.35 }
-    object "o432" cube { x: -4.27 y: 11.1 z: -23.84 sx: 0.5 sy: 22.2 sz: 0.36 texture_size: 1024 surface: ceramic_tile tint: "#8c9296" grime: 0.5 wetness: 0.35 }
+    object "o431" cube { x: -4.27 y: 11.1 z: -17.96 sx: 0.5 sy: 22.2 sz: 0.36 surface: ceramic_tile tint: "#8c9296" grime: 0.5 wetness: 0.35 }
+    object "o432" cube { x: -4.27 y: 11.1 z: -23.84 sx: 0.5 sy: 22.2 sz: 0.36 surface: ceramic_tile tint: "#8c9296" grime: 0.5 wetness: 0.35 }
     object "o433" cube { x: -4.27 y: 5.22 z: -20.9 sx: 0.1 sy: 1.95 sz: 5.6 canvas: "Win2" canvas_face: right color: "#17181b" glow: 1.15 roughness: 0.1 }
     object "o434" cube { x: -4.21 y: 3.9 z: -20.9 sx: 0.3 sy: 0.72 sz: 5.9 surface: ceramic_tile tint: "#8c9296" grime: 0.5 wetness: 0.35 }
     object "o435" cube { x: -4.21 y: 6.46 z: -20.9 sx: 0.3 sy: 0.5 sz: 5.9 surface: ceramic_tile tint: "#8c9296" grime: 0.5 wetness: 0.35 }
@@ -1128,8 +1128,8 @@ scene3d ShinjukuRain {
     object "o484" cube { x: -4.33 y: 1.27 z: -28.1 sx: 0.12 sy: 2.5 sz: 7.3 canvas: "Arcade" canvas_face: right color: "#101114" glow: 0.8 roughness: 0.12 cast_light: 0.0 cast_range: 8.5 }
     object "o485" cube { x: -4.08 y: 2.98 z: -28.1 sx: 0.52 sy: 1.0174 sz: 5.2 canvas: "GameTop" canvas_face: right color: "#26272b" glow: 0.8 cast_light: 0.0 }
     object "o486" cube { x: -4.28 y: 3.44 z: -28.1 sx: 0.3 sy: 0.22 sz: 7.8 surface: concrete grime: 0.6 wetness: 0.4 }
-    object "o487" cube { x: -4.27 y: 15.75 z: -24.36 sx: 0.5 sy: 31.5 sz: 0.36 texture_size: 1024 surface: concrete tint: "#8e8a84" grime: 0.6 wetness: 0.3 }
-    object "o488" cube { x: -4.27 y: 15.75 z: -31.84 sx: 0.5 sy: 31.5 sz: 0.36 texture_size: 1024 surface: concrete tint: "#8e8a84" grime: 0.6 wetness: 0.3 }
+    object "o487" cube { x: -4.27 y: 15.75 z: -24.36 sx: 0.5 sy: 31.5 sz: 0.36 surface: concrete tint: "#8e8a84" grime: 0.6 wetness: 0.3 }
+    object "o488" cube { x: -4.27 y: 15.75 z: -31.84 sx: 0.5 sy: 31.5 sz: 0.36 surface: concrete tint: "#8e8a84" grime: 0.6 wetness: 0.3 }
     object "o489" cube { x: -4.27 y: 5.22 z: -28.1 sx: 0.1 sy: 1.95 sz: 7.2 canvas: "Win1" canvas_face: right color: "#17181b" glow: 1.15 roughness: 0.1 }
     object "o490" cube { x: -4.21 y: 3.9 z: -28.1 sx: 0.3 sy: 0.72 sz: 7.5 surface: concrete tint: "#8e8a84" grime: 0.6 wetness: 0.3 }
     object "o491" cube { x: -4.21 y: 6.46 z: -28.1 sx: 0.3 sy: 0.5 sz: 7.5 surface: concrete tint: "#8e8a84" grime: 0.6 wetness: 0.3 }
@@ -1196,8 +1196,8 @@ scene3d ShinjukuRain {
     object "o552" cube { x: -4.33 y: 1.27 z: -36.6 sx: 0.12 sy: 2.5 sz: 8.3 canvas: "Eatery" canvas_face: right color: "#101114" glow: 0.8 roughness: 0.12 cast_light: 0.0 cast_range: 8.5 }
     object "o553" cube { x: -4.08 y: 2.98 z: -36.6 sx: 0.52 sy: 0.9043 sz: 5.2 canvas: "RamenTop" canvas_face: right color: "#26272b" glow: 0.8 cast_light: 0.0 }
     object "o554" cube { x: -4.28 y: 3.44 z: -36.6 sx: 0.3 sy: 0.22 sz: 8.8 surface: concrete grime: 0.6 wetness: 0.4 }
-    object "o555" cube { x: -4.27 y: 12.65 z: -32.36 sx: 0.5 sy: 25.3 sz: 0.36 texture_size: 1024 surface: ceramic_tile tint: "#a08a74" grime: 0.5 wetness: 0.35 }
-    object "o556" cube { x: -4.27 y: 12.65 z: -40.84 sx: 0.5 sy: 25.3 sz: 0.36 texture_size: 1024 surface: ceramic_tile tint: "#a08a74" grime: 0.5 wetness: 0.35 }
+    object "o555" cube { x: -4.27 y: 12.65 z: -32.36 sx: 0.5 sy: 25.3 sz: 0.36 surface: ceramic_tile tint: "#a08a74" grime: 0.5 wetness: 0.35 }
+    object "o556" cube { x: -4.27 y: 12.65 z: -40.84 sx: 0.5 sy: 25.3 sz: 0.36 surface: ceramic_tile tint: "#a08a74" grime: 0.5 wetness: 0.35 }
     object "o557" cube { x: -4.27 y: 5.22 z: -36.6 sx: 0.1 sy: 1.95 sz: 8.2 canvas: "Win0" canvas_face: right color: "#17181b" glow: 1.15 roughness: 0.1 }
     object "o558" cube { x: -4.21 y: 3.9 z: -36.6 sx: 0.3 sy: 0.72 sz: 8.5 surface: ceramic_tile tint: "#a08a74" grime: 0.5 wetness: 0.35 }
     object "o559" cube { x: -4.21 y: 6.46 z: -36.6 sx: 0.3 sy: 0.5 sz: 8.5 surface: ceramic_tile tint: "#a08a74" grime: 0.5 wetness: 0.35 }
@@ -1252,8 +1252,8 @@ scene3d ShinjukuRain {
     object "o608" cube { x: 7.8 y: 8.0 z: 3.7 sx: 7.0 sy: 16.0 sz: 5.0 color: "#0d0d0f" roughness: 0.8 }
     object "o609" cube { x: 4.32 y: 1.35 z: 3.7 sx: 0.14 sy: 2.7 sz: 4.5 surface: roller_shutter grime: 0.55 tint: "#8a9096" texture_size: 1024 }
     object "o610" cube { x: 4.28 y: 3.44 z: 3.7 sx: 0.3 sy: 0.22 sz: 5.0 surface: concrete grime: 0.6 wetness: 0.4 }
-    object "o611" cube { x: 4.27 y: 8.0 z: 6.04 sx: 0.5 sy: 16.0 sz: 0.36 texture_size: 1024 surface: plaster tint: "#a39a8a" grime: 0.6 wetness: 0.3 }
-    object "o612" cube { x: 4.27 y: 8.0 z: 1.36 sx: 0.5 sy: 16.0 sz: 0.36 texture_size: 1024 surface: plaster tint: "#a39a8a" grime: 0.6 wetness: 0.3 }
+    object "o611" cube { x: 4.27 y: 8.0 z: 6.04 sx: 0.5 sy: 16.0 sz: 0.36 surface: plaster tint: "#a39a8a" grime: 0.6 wetness: 0.3 }
+    object "o612" cube { x: 4.27 y: 8.0 z: 1.36 sx: 0.5 sy: 16.0 sz: 0.36 surface: plaster tint: "#a39a8a" grime: 0.6 wetness: 0.3 }
     object "o613" cube { x: 4.27 y: 5.22 z: 3.7 sx: 0.1 sy: 1.95 sz: 4.4 canvas: "Win3" canvas_face: left color: "#17181b" glow: 1.15 roughness: 0.1 }
     object "o614" cube { x: 4.21 y: 3.9 z: 3.7 sx: 0.3 sy: 0.72 sz: 4.7 surface: plaster tint: "#a39a8a" grime: 0.6 wetness: 0.3 }
     object "o615" cube { x: 4.21 y: 6.46 z: 3.7 sx: 0.3 sy: 0.5 sz: 4.7 surface: plaster tint: "#a39a8a" grime: 0.6 wetness: 0.3 }
@@ -1306,8 +1306,8 @@ scene3d ShinjukuRain {
     light "s662" area at 4.450 2.3 -2.000 { color: "#eef6ff" intensity: 6.75 range: 9.0 width: 5.5 height: 0.7 dx: -1.0 dy: -0.55 }
     object "o663" cube { x: 4.08 y: 2.98 z: -2.0 sx: 0.52 sy: 0.62 sz: 5.2 canvas: "Konbini" canvas_face: left color: "#26272b" glow: 0.8 cast_light: 2.25 cast_range: 8.0 }
     object "o664" cube { x: 4.28 y: 3.44 z: -2.0 sx: 0.3 sy: 0.22 sz: 6.0 surface: concrete grime: 0.6 wetness: 0.4 }
-    object "o665" cube { x: 4.27 y: 11.1 z: 0.84 sx: 0.5 sy: 22.2 sz: 0.36 texture_size: 1024 surface: ceramic_tile tint: "#c4bdb0" grime: 0.5 wetness: 0.35 }
-    object "o666" cube { x: 4.27 y: 11.1 z: -4.84 sx: 0.5 sy: 22.2 sz: 0.36 texture_size: 1024 surface: ceramic_tile tint: "#c4bdb0" grime: 0.5 wetness: 0.35 }
+    object "o665" cube { x: 4.27 y: 11.1 z: 0.84 sx: 0.5 sy: 22.2 sz: 0.36 surface: ceramic_tile tint: "#c4bdb0" grime: 0.5 wetness: 0.35 }
+    object "o666" cube { x: 4.27 y: 11.1 z: -4.84 sx: 0.5 sy: 22.2 sz: 0.36 surface: ceramic_tile tint: "#c4bdb0" grime: 0.5 wetness: 0.35 }
     object "o667" cube { x: 4.27 y: 5.22 z: -2.0 sx: 0.1 sy: 1.95 sz: 5.4 canvas: "Win2" canvas_face: left color: "#17181b" glow: 1.15 roughness: 0.1 }
     object "o668" cube { x: 4.21 y: 3.9 z: -2.0 sx: 0.3 sy: 0.72 sz: 5.7 surface: ceramic_tile tint: "#c4bdb0" grime: 0.5 wetness: 0.35 }
     object "o669" cube { x: 4.21 y: 6.46 z: -2.0 sx: 0.3 sy: 0.5 sz: 5.7 surface: ceramic_tile tint: "#c4bdb0" grime: 0.5 wetness: 0.35 }
@@ -1413,8 +1413,8 @@ scene3d ShinjukuRain {
     light "s769" area at 4.450 2.3 -8.200 { color: "#ffbe78" intensity: 6.75 range: 9.0 width: 5.5 height: 0.7 dx: -1.0 dy: -0.55 }
     object "o770" cube { x: 4.08 y: 2.98 z: -8.2 sx: 0.52 sy: 0.7913 sz: 5.2 canvas: "CafeTop" canvas_face: left color: "#26272b" glow: 0.8 cast_light: 2.25 cast_range: 8.0 }
     object "o771" cube { x: 4.28 y: 3.44 z: -8.2 sx: 0.3 sy: 0.22 sz: 6.0 surface: concrete grime: 0.6 wetness: 0.4 }
-    object "o772" cube { x: 4.27 y: 14.2 z: -5.36 sx: 0.5 sy: 28.4 sz: 0.36 texture_size: 1024 surface: concrete tint: "#94918a" grime: 0.6 wetness: 0.3 }
-    object "o773" cube { x: 4.27 y: 14.2 z: -11.04 sx: 0.5 sy: 28.4 sz: 0.36 texture_size: 1024 surface: concrete tint: "#94918a" grime: 0.6 wetness: 0.3 }
+    object "o772" cube { x: 4.27 y: 14.2 z: -5.36 sx: 0.5 sy: 28.4 sz: 0.36 surface: concrete tint: "#94918a" grime: 0.6 wetness: 0.3 }
+    object "o773" cube { x: 4.27 y: 14.2 z: -11.04 sx: 0.5 sy: 28.4 sz: 0.36 surface: concrete tint: "#94918a" grime: 0.6 wetness: 0.3 }
     object "o774" cube { x: 4.27 y: 5.22 z: -8.2 sx: 0.1 sy: 1.95 sz: 5.4 canvas: "Office" canvas_face: left color: "#17181b" glow: 1.15 roughness: 0.1 }
     object "o775" cube { x: 4.21 y: 3.9 z: -8.2 sx: 0.3 sy: 0.72 sz: 5.7 surface: concrete tint: "#94918a" grime: 0.6 wetness: 0.3 }
     object "o776" cube { x: 4.21 y: 6.46 z: -8.2 sx: 0.3 sy: 0.5 sz: 5.7 surface: concrete tint: "#94918a" grime: 0.6 wetness: 0.3 }
@@ -1535,8 +1535,8 @@ scene3d ShinjukuRain {
     light "s891" area at 4.450 2.3 -14.100 { color: "#ffbe78" intensity: 6.75 range: 9.0 width: 4.9 height: 0.7 dx: -1.0 dy: -0.55 }
     object "o892" cube { x: 4.08 y: 2.98 z: -14.1 sx: 0.52 sy: 0.8522 sz: 4.9 canvas: "IzakayaTop" canvas_face: left color: "#26272b" glow: 0.8 cast_light: 2.25 cast_range: 8.0 }
     object "o893" cube { x: 4.28 y: 3.44 z: -14.1 sx: 0.3 sy: 0.22 sz: 5.4 surface: concrete grime: 0.6 wetness: 0.4 }
-    object "o894" cube { x: 4.27 y: 9.55 z: -11.56 sx: 0.5 sy: 19.1 sz: 0.36 texture_size: 1024 surface: ceramic_tile tint: "#5c6a72" grime: 0.5 wetness: 0.35 }
-    object "o895" cube { x: 4.27 y: 9.55 z: -16.64 sx: 0.5 sy: 19.1 sz: 0.36 texture_size: 1024 surface: ceramic_tile tint: "#5c6a72" grime: 0.5 wetness: 0.35 }
+    object "o894" cube { x: 4.27 y: 9.55 z: -11.56 sx: 0.5 sy: 19.1 sz: 0.36 surface: ceramic_tile tint: "#5c6a72" grime: 0.5 wetness: 0.35 }
+    object "o895" cube { x: 4.27 y: 9.55 z: -16.64 sx: 0.5 sy: 19.1 sz: 0.36 surface: ceramic_tile tint: "#5c6a72" grime: 0.5 wetness: 0.35 }
     object "o896" cube { x: 4.27 y: 5.22 z: -14.1 sx: 0.1 sy: 1.95 sz: 4.8 canvas: "Win0" canvas_face: left color: "#17181b" glow: 1.15 roughness: 0.1 }
     object "o897" cube { x: 4.21 y: 3.9 z: -14.1 sx: 0.3 sy: 0.72 sz: 5.1 surface: ceramic_tile tint: "#5c6a72" grime: 0.5 wetness: 0.35 }
     object "o898" cube { x: 4.21 y: 6.46 z: -14.1 sx: 0.3 sy: 0.5 sz: 5.1 surface: ceramic_tile tint: "#5c6a72" grime: 0.5 wetness: 0.35 }
@@ -1578,8 +1578,8 @@ scene3d ShinjukuRain {
     object "o934" cube { x: 4.33 y: 1.27 z: -20.7 sx: 0.12 sy: 2.5 sz: 6.9 canvas: "Arcade" canvas_face: left color: "#101114" glow: 0.8 roughness: 0.12 cast_light: 0.0 cast_range: 8.5 }
     object "o935" cube { x: 4.08 y: 2.98 z: -20.7 sx: 0.52 sy: 1.0174 sz: 5.2 canvas: "GameTop" canvas_face: left color: "#26272b" glow: 0.8 cast_light: 0.0 }
     object "o936" cube { x: 4.28 y: 3.44 z: -20.7 sx: 0.3 sy: 0.22 sz: 7.4 surface: concrete grime: 0.6 wetness: 0.4 }
-    object "o937" cube { x: 4.27 y: 15.75 z: -17.16 sx: 0.5 sy: 31.5 sz: 0.36 texture_size: 1024 surface: plaster tint: "#8d8880" grime: 0.6 wetness: 0.3 }
-    object "o938" cube { x: 4.27 y: 15.75 z: -24.24 sx: 0.5 sy: 31.5 sz: 0.36 texture_size: 1024 surface: plaster tint: "#8d8880" grime: 0.6 wetness: 0.3 }
+    object "o937" cube { x: 4.27 y: 15.75 z: -17.16 sx: 0.5 sy: 31.5 sz: 0.36 surface: plaster tint: "#8d8880" grime: 0.6 wetness: 0.3 }
+    object "o938" cube { x: 4.27 y: 15.75 z: -24.24 sx: 0.5 sy: 31.5 sz: 0.36 surface: plaster tint: "#8d8880" grime: 0.6 wetness: 0.3 }
     object "o939" cube { x: 4.27 y: 5.22 z: -20.7 sx: 0.1 sy: 1.95 sz: 6.8 canvas: "Win1" canvas_face: left color: "#17181b" glow: 1.15 roughness: 0.1 }
     object "o940" cube { x: 4.21 y: 3.9 z: -20.7 sx: 0.3 sy: 0.72 sz: 7.1 surface: plaster tint: "#8d8880" grime: 0.6 wetness: 0.3 }
     object "o941" cube { x: 4.21 y: 6.46 z: -20.7 sx: 0.3 sy: 0.5 sz: 7.1 surface: plaster tint: "#8d8880" grime: 0.6 wetness: 0.3 }
@@ -1649,8 +1649,8 @@ scene3d ShinjukuRain {
     object "o1005" cube { x: 4.33 y: 1.27 z: -27.8 sx: 0.12 sy: 2.5 sz: 5.9 canvas: "Store" canvas_face: left color: "#101114" glow: 0.8 roughness: 0.12 cast_light: 0.0 cast_range: 8.5 }
     object "o1006" cube { x: 4.08 y: 2.98 z: -27.8 sx: 0.52 sy: 0.9043 sz: 5.2 canvas: "DrugTop" canvas_face: left color: "#26272b" glow: 0.8 cast_light: 0.0 }
     object "o1007" cube { x: 4.28 y: 3.44 z: -27.8 sx: 0.3 sy: 0.22 sz: 6.4 surface: concrete grime: 0.6 wetness: 0.4 }
-    object "o1008" cube { x: 4.27 y: 11.1 z: -24.76 sx: 0.5 sy: 22.2 sz: 0.36 texture_size: 1024 surface: ceramic_tile tint: "#a89684" grime: 0.5 wetness: 0.35 }
-    object "o1009" cube { x: 4.27 y: 11.1 z: -30.84 sx: 0.5 sy: 22.2 sz: 0.36 texture_size: 1024 surface: ceramic_tile tint: "#a89684" grime: 0.5 wetness: 0.35 }
+    object "o1008" cube { x: 4.27 y: 11.1 z: -24.76 sx: 0.5 sy: 22.2 sz: 0.36 surface: ceramic_tile tint: "#a89684" grime: 0.5 wetness: 0.35 }
+    object "o1009" cube { x: 4.27 y: 11.1 z: -30.84 sx: 0.5 sy: 22.2 sz: 0.36 surface: ceramic_tile tint: "#a89684" grime: 0.5 wetness: 0.35 }
     object "o1010" cube { x: 4.27 y: 5.22 z: -27.8 sx: 0.1 sy: 1.95 sz: 5.8 canvas: "Win3" canvas_face: left color: "#17181b" glow: 1.15 roughness: 0.1 }
     object "o1011" cube { x: 4.21 y: 3.9 z: -27.8 sx: 0.3 sy: 0.72 sz: 6.1 surface: ceramic_tile tint: "#a89684" grime: 0.5 wetness: 0.35 }
     object "o1012" cube { x: 4.21 y: 6.46 z: -27.8 sx: 0.3 sy: 0.5 sz: 6.1 surface: ceramic_tile tint: "#a89684" grime: 0.5 wetness: 0.35 }
@@ -1705,8 +1705,8 @@ scene3d ShinjukuRain {
     object "o1061" cube { x: 4.33 y: 1.27 z: -36.1 sx: 0.12 sy: 2.5 sz: 9.3 canvas: "Eatery" canvas_face: left color: "#101114" glow: 0.8 roughness: 0.12 cast_light: 0.0 cast_range: 8.5 }
     object "o1062" cube { x: 4.08 y: 2.98 z: -36.1 sx: 0.52 sy: 0.9043 sz: 5.2 canvas: "RamenTop" canvas_face: left color: "#26272b" glow: 0.8 cast_light: 0.0 }
     object "o1063" cube { x: 4.28 y: 3.44 z: -36.1 sx: 0.3 sy: 0.22 sz: 9.8 surface: concrete grime: 0.6 wetness: 0.4 }
-    object "o1064" cube { x: 4.27 y: 14.2 z: -31.36 sx: 0.5 sy: 28.4 sz: 0.36 texture_size: 1024 surface: concrete tint: "#8a8782" grime: 0.6 wetness: 0.3 }
-    object "o1065" cube { x: 4.27 y: 14.2 z: -40.84 sx: 0.5 sy: 28.4 sz: 0.36 texture_size: 1024 surface: concrete tint: "#8a8782" grime: 0.6 wetness: 0.3 }
+    object "o1064" cube { x: 4.27 y: 14.2 z: -31.36 sx: 0.5 sy: 28.4 sz: 0.36 surface: concrete tint: "#8a8782" grime: 0.6 wetness: 0.3 }
+    object "o1065" cube { x: 4.27 y: 14.2 z: -40.84 sx: 0.5 sy: 28.4 sz: 0.36 surface: concrete tint: "#8a8782" grime: 0.6 wetness: 0.3 }
     object "o1066" cube { x: 4.27 y: 5.22 z: -36.1 sx: 0.1 sy: 1.95 sz: 9.2 canvas: "Office" canvas_face: left color: "#17181b" glow: 1.15 roughness: 0.1 }
     object "o1067" cube { x: 4.21 y: 3.9 z: -36.1 sx: 0.3 sy: 0.72 sz: 9.5 surface: concrete tint: "#8a8782" grime: 0.6 wetness: 0.3 }
     object "o1068" cube { x: 4.21 y: 6.46 z: -36.1 sx: 0.3 sy: 0.5 sz: 9.5 surface: concrete tint: "#8a8782" grime: 0.6 wetness: 0.3 }
@@ -2375,6 +2375,8 @@ scene3d ShinjukuRain {
     place_character "p1731" "Haruka" at 0.900 0.0 -11.500 { ry: 5.0 pose: walk pose_phase: 0.7 umbrella: "#e6eef4" umbrella_opacity: 0.28 scale: 1.0 }
     place_character "p1732" "Mei" at 2.900 0.0 -13.000 { ry: 10.0 pose: walk pose_phase: 0.05 umbrella: "#7a1a4a" scale: 1.0 }
     place_character "p1733" "Sato" at 1.300 0.0 -19.000 { ry: 176.0 pose: walk pose_phase: 0.35 umbrella: "#0d0e12" scale: 1.0 }
+    light "Rim" area at -2.6 2.1 -0.7 { color: "#ff7ad0" intensity: 9.0 range: 6.0 width: 1.6 height: 1.6 dx: 0.85 dy: -0.15 dz: 0.5 }
+    light "Fill" area at 1.6 2.7 3.6 { color: "#cfe0ff" intensity: 3.5 range: 8.0 width: 1.4 height: 1.0 dx: -0.55 dy: -0.3 dz: -0.8 }
     emitter "Vent" steam at -2.7 0.02 -3.9 { extent: 0.25 opacity: 0.9 rate: 40.0 }
     emitter "Kitchen" steam at -3.7 2.7 -8.0 { extent: 0.3 dx: 0.5 dy: 0.8 opacity: 0.8 }
     emitter "Grate" steam at 2.4 0.02 -10.5 { extent: 0.4 size: 1.4 opacity: 0.9 rate: 40.0 }
