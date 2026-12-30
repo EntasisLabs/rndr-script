@@ -388,19 +388,19 @@ def street(name="ShinjukuRain", lens="yaw: 0.06 pitch: -0.085 distance: 6.0 fov:
     camera { LENS }
     fog { density: 0.019 height_falloff: 0.04 inscattering: 0.35 color: "#40385f" }
     post_fx { vignette: 0.28 film_grain: 0.018 contrast: 1.06 saturation: 1.05 POST }
-    mirror { strength: 2.4 ripples: 0.30 samples: 48 }
+    mirror { strength: 4.0 ripples: 0.22 samples: 64 }
     rain { drops: 3600 width: 9.0 height: 8.0 depth: 26.0 z: -4.0 slant: 4.0 splashes: 420 opacity: 0.35 }
 '''.replace("LENS", lens).replace("POST ", post))
     W = 4.3
     for i in range(9):      # the road, 8 m at a time, and what is painted on it
         z = 4 - i * 8
-        s.cube((0, -.05, z), (5.6, .1, 8), surface="asphalt", wetness=.92 if i % 2 else .86, texture_size=2048 if i < 4 else 1024)
+        s.cube((0, -.05, z), (5.6, .1, 8), surface="asphalt", wetness=1.0, texture_size=2048 if i < 4 else 1024)
         for side in (-1, 1):
-            s.cube((side * 3.62, -.05, z), (1.44, .1, 8), surface="pavers", wetness=.65, grime=.35, texture_size=1024)
+            s.cube((side * 3.62, -.05, z), (1.44, .1, 8), surface="pavers", wetness=.8, grime=.35, texture_size=1024)
             s.cube((side * 2.86, -.045, z), (.12, .1, 8), surface="concrete", wetness=.5, grime=.4)
             s.cube((side * 2.55, -.0485, z), (.11, .1, 8), color="#b8b6ae", roughness=.35)
-    s.cube((.9, -.0480, -3.2), (1.5, .1, 3.7), canvas="Stop", canvas_face="top", surface="asphalt", wetness=.92)
-    s.cube((-1.2, -.0475, .8), (.72, .1, .72), canvas="Hatch", canvas_face="top", surface="asphalt", wetness=.86)
+    s.cube((.9, -.0480, -3.2), (1.5, .1, 3.7), canvas="Stop", canvas_face="top", surface="asphalt", wetness=1.0)
+    s.ob("cylinder", (-1.2, -.0475, .8), (.72, .1, .72), canvas="Hatch", canvas_face="top", surface="asphalt", wetness=1.0)
     tile = lambda tint, g=.5: dict(surface="ceramic_tile", tint=tint, grime=g, wetness=.35)
     wall = lambda kind, tint, g=.6: dict(surface=kind, tint=tint, grime=g, wetness=.3)
     left = [(6.2, 0.6, 5, tile("#b9a892"), "Win0", "Eatery", "RamenTop"), (0.4, -5.4, 7, wall("concrete", "#a8a49c"), "Win1", "Arcade", "GameTop"), (-5.6, -10.6, 4, tile("#7d4a3c"), "Win3", "Eatery", "IzakayaTop"),
@@ -430,8 +430,10 @@ def street(name="ShinjukuRain", lens="yaw: 0.06 pitch: -0.085 distance: 6.0 fov:
     s.bike(3.05, -.5, 84, "#2c4c6a")
     for z, l in ((4.4, 2.0), (3.5, None), (2.6, 2.0), (1.7, None)):
         s.lantern(-3.88, 2.42, z, 1.0, l)
-    for z in (-7.0, -8.2, -9.4):
-        s.lantern(-3.88, 2.42, z, 1.0)
+    for z in (-6.2, -7.1, -8.0, -8.9, -9.8):
+        s.lantern(-3.62, 2.36, z, 1.15)
+    for z in (-6.0, -7.0, -8.0, -9.0, -10.0, -12.0, -13.2, -14.4, -15.6):
+        s.lantern(3.62, 2.36, z, 1.15)
     s.cube((-3.93, 2.02, 3.3), (.02, .46, 2.3), canvas="Noren", canvas_face="left_right", color="#1c2f66", roughness=.9)
     s.cube((-2.95, .52, 2.0), (.62, 1.02, .05), (-9, 28, 0), canvas="Menu", color="#4a2e18", glow=.25, roughness=.7)
     s.cone(2.3, -5.9); s.cone(2.3, -7.1)
