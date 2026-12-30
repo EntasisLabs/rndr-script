@@ -149,6 +149,13 @@ pub fn prop_bool(items: &[Item], name: &str) -> Option<bool> {
     }
 }
 
+pub fn prop_call<'a>(items: &'a [Item], name: &str) -> Option<&'a MirCallValue> {
+    match prop_slot(items, name) {
+        Some(Slot::Call(c)) => Some(c),
+        _ => None,
+    }
+}
+
 /// Collect positional arguments (`$0`, `$1`, ...) from a `MirCallValue` in order.
 pub fn call_positional(call: &MirCallValue) -> Vec<&Value> {
     let mut indexed: Vec<(usize, &Value)> = call

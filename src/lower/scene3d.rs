@@ -4,27 +4,30 @@ use std::sync::Arc;
 use anyhow::{Result, bail};
 use grapheme_artifact::{MirExtension, MirExtensionItem as Item};
 use rndr_core::Color;
-use rndr_motion::glam::{Quat, Vec3};
+use rndr_motion::glam::{EulerRot, Quat, Vec2, Vec3};
 use rndr_motion::{
     Document, Ease, Edit, Face, Floor, Fog, Foliage, GroundMist, Key, Light, LightProbe,
     LightmapConfig, LocalLight, Look, MaterialGraph, Model, Object, OrbitCamera, PaintCanvas3d,
     ParticleEmitter, ParticleSystem, PostProcess, Project, Role, Scene3d, Shape, Sky, SkyKind,
     TaaConfig, Terrain, TerrainLayerPreset, TerrainMaterialLayer, TerrainMaterialStack,
-    TerrainSplatMap, Track, VegetationField, VegetationSpeciesKind, VolumetricAtmosphere,
-    VolumetricClouds, WaterSurface, WorldDecal, bake_scene_lightmap_with_canopies, canopy_spheres,
-    extract_character_probes, scatter_vegetation,
+    TerrainSplatMap, TonemapMode, Track, VegetationField, VegetationSpeciesKind,
+    VolumetricAtmosphere, VolumetricClouds, WaterSurface, WorldDecal,
+    bake_scene_lightmap_with_canopies, canopy_spheres, extract_character_probes,
+    scatter_vegetation,
 };
 use rndr_pipeline::{
-    EnvAssetGlb, PipelineCache, RockFormationSpec, RuinsKind, SplineDockSpec, SplineFenceSpec,
-    SplineRoadSpec, SplineStairsSpec, StoneRuinsSpec, ThatchCottageSpec, TimberStructureKind,
-    TimberStructureSpec, WorldSpline, build_rock_formation, build_spline_dock, build_spline_fence,
-    build_spline_road, build_spline_stairs, build_stone_ruins, build_thatch_cottage,
-    build_timber_structure,
+    CharacterStance, ClutterPropKind, ClutterScatterSpec, ClutterZone, EnvAssetGlb,
+    GearedCharacterSpec, HeroArchetype, PipelineCache, RockFormationSpec, RuinsKind,
+    SplineDockSpec, SplineFenceSpec, SplineRoadSpec, SplineStairsSpec, StoneRuinsSpec,
+    ThatchCottageSpec, TimberStructureKind, TimberStructureSpec, WorldSpline, build_rock_formation,
+    build_spline_dock, build_spline_fence, build_spline_road, build_spline_stairs,
+    build_stone_ruins, build_thatch_cottage, build_timber_structure, mount_geared_character,
+    scatter_clutter,
 };
 
 use crate::helpers::{
-    parse_hex_color, prop_bool, prop_f32, prop_i64, prop_str, prop_u32, slot_f32, slot_str,
-    slot_u32,
+    call_strings, parse_hex_color, prop_bool, prop_call, prop_f32, prop_i64, prop_str, prop_u32,
+    slot_f32, slot_str, slot_u32,
 };
 use crate::lower::asset::AssetBundle;
 use crate::lower::character::CharacterBundle;
@@ -42,6 +45,27 @@ pub struct PlacedModelSpec {
     pub ring_color: Option<Color>,
     pub ring_radius: f32,
     pub on_terrain: bool,
+}
+
+/// A placed posed, geared 32-part medieval CRPG hero or coastal raider (`place_hero`).
+#[derive(Debug, Clone)]
+pub struct PlacedHeroSpec {
+    pub name: String,
+    pub archetype: HeroArchetype,
+    pub stance: CharacterStance,
+    pub position: Vec3,
+    pub ry_deg: f32,
+    pub scale: f32,
+    pub ring_color: Option<Color>,
+    pub ring_radius: f32,
+    pub on_terrain: bool,
+}
+
+/// Declarative micro-clutter & architectural seam dressing specification (`clutter`).
+#[derive(Debug, Clone)]
+pub struct SceneClutterSpec {
+    pub spec: ClutterScatterSpec,
+    pub water_level: Option<f32>,
 }
 
 /// A particle emitter specification for a `scene3d`.
@@ -162,6 +186,9 @@ pub struct Scene3dBundle {
     pub ao_strength: Option<f32>,
     pub exposure: Option<f32>,
     pub soft_penumbra: Option<f32>,
+    pub contact_shadow_strength: Option<f32>,
+    pub shadow_map_resolution: Option<u32>,
+    pub tonemap: Option<TonemapMode>,
     pub post: PostProcess,
     pub post_fx: Option<PostFxOverride>,
     pub terrain: Option<Terrain>,
@@ -185,6 +212,8 @@ pub struct Scene3dBundle {
     pub object_opacities: Vec<(usize, f32)>,
     pub on_terrain_objects: Vec<(usize, f32)>,
     pub placed_models: Vec<PlacedModelSpec>,
+    pub placed_heroes: Vec<PlacedHeroSpec>,
+    pub clutter_specs: Vec<SceneClutterSpec>,
     pub keyframes: Vec<(String, u32, [f32; 3])>,
     pub taa: Option<TaaConfig>,
     pub volumetrics: Option<VolumetricAtmosphere>,
@@ -682,6 +711,18 @@ impl Scene3dBundle {
                 })?;
         }
 
+        // 9b. Mount declarative micro-clutter & architectural seam dressing (`clutter`).
+        if !self.clutter_specs.is_empty()
+            && let Some(ter) = terrain.as_ref()
+        {
+            let default_water_level = self.water.map_or(0.0, |w| w.level);
+            for cs in &self.clutter_specs {
+                let wl = cs.water_level.unwrap_or(default_water_level);
+                let out = scatter_clutter(&cs.spec, ter, wl);
+                out.mount_in_scene(&mut scene);
+            }
+        }
+
         // 10. Combine env_kit decals + authored decals + tactical character rings.
         scene.decals.extend(env_decals);
         for d in &self.decals {
@@ -746,6 +787,68 @@ impl Scene3dBundle {
             scene.lightmap = Some(lightmap);
         }
 
+        // 12b. Mount posed, geared 32-part medieval CRPG heroes & coastal raiders (`place_hero`)
+        //      after static lightmap baking so dynamic party members cast live CSM + contact
+        //      shadows without baking ghost shadows into the ground, and wire them as playable actors!
+        for hero in &self.placed_heroes {
+            let mut world_pos = hero.position;
+            if hero.on_terrain
+                && let Some(ter) = terrain.as_ref()
+            {
+                world_pos.y += ter.height_at(world_pos.x, world_pos.z);
+            }
+            let yaw_rad = hero.ry_deg.to_radians();
+            let mut spec = GearedCharacterSpec::new(
+                hero.name.clone(),
+                hero.archetype,
+                hero.stance,
+                world_pos,
+                yaw_rad,
+            );
+            spec.scale = hero.scale;
+            let rig = mount_geared_character(&spec, &mut scene);
+            let bones: Vec<ActorBone> = rig
+                .base_offsets
+                .iter()
+                .map(|&(cube_idx, local_pos, local_euler)| ActorBone {
+                    cube_idx,
+                    local_pos,
+                    local_rot: Quat::from_euler(
+                        EulerRot::YXZ,
+                        local_euler.x,
+                        local_euler.y,
+                        local_euler.z,
+                    ),
+                })
+                .collect();
+            let is_hostile = hero.archetype == HeroArchetype::CoastalRaider
+                || hero
+                    .ring_color
+                    .is_some_and(|c| c.r > 0.65 && c.g < 0.45 && c.b < 0.45);
+            actors.push(PlayableActor {
+                name: hero.name.clone(),
+                is_ally: !is_hostile,
+                position: world_pos,
+                facing_rad: yaw_rad,
+                y_offset: hero.position.y,
+                on_terrain: hero.on_terrain,
+                ring_color: hero.ring_color,
+                ring_radius: hero.ring_radius,
+                bones,
+                target_pos: None,
+                walk_phase: 0.0,
+            });
+            if let Some(ring_color) = hero.ring_color {
+                let mut ring = WorldDecal::selection_ring(world_pos, hero.ring_radius, ring_color)
+                    .with_rotation(Quat::from_rotation_y(yaw_rad));
+                ring.half_extents.y = 0.28;
+                scene.decals.push(ring);
+            }
+        }
+        if !actors.is_empty() && actors.iter().all(|a| !a.is_ally) {
+            actors[0].is_ally = true;
+        }
+
         scene.camera_cut = true;
         Ok(PlayableScene {
             name: self.name.clone(),
@@ -793,6 +896,15 @@ impl Scene3dBundle {
         }
         if let Some(sp) = self.soft_penumbra {
             scene.soft_penumbra = sp;
+        }
+        if let Some(cs) = self.contact_shadow_strength {
+            scene.contact_shadow_strength = cs;
+        }
+        if let Some(smr) = self.shadow_map_resolution {
+            scene.shadow_map_resolution = smr;
+        }
+        if let Some(tm) = self.tonemap {
+            scene.tonemap = tm;
         }
         let mut post = self.post;
         if let Some(pfx) = self.post_fx {
@@ -1091,6 +1203,15 @@ pub fn lower_scene3d(ext: &MirExtension) -> Result<Scene3dBundle> {
     let ao_strength = prop_f32(&ext.items, "ao");
     let exposure = prop_f32(&ext.items, "exposure");
     let soft_penumbra = prop_f32(&ext.items, "soft_penumbra");
+    let contact_shadow_strength = prop_f32(&ext.items, "contact_shadow");
+    let shadow_map_resolution = prop_u32(&ext.items, "shadow_resolution");
+    let tonemap = match prop_str(&ext.items, "tonemap") {
+        Some("preserve_sdr") => Some(TonemapMode::PreserveSdr),
+        Some("agx") => Some(TonemapMode::AgxFilmic),
+        Some("aces") => Some(TonemapMode::AcesFilmic),
+        Some(other) => bail!("unsupported tonemap '{other}'"),
+        None => None,
+    };
     let post = match prop_str(&ext.items, "post") {
         Some("cinematic") => PostProcess::cinematic(),
         Some("vintage") => PostProcess::vintage(),
@@ -1127,6 +1248,8 @@ pub fn lower_scene3d(ext: &MirExtension) -> Result<Scene3dBundle> {
     let mut object_opacities: Vec<(usize, f32)> = Vec::new();
     let mut on_terrain_objects: Vec<(usize, f32)> = Vec::new();
     let mut placed_models: Vec<PlacedModelSpec> = Vec::new();
+    let mut placed_heroes: Vec<PlacedHeroSpec> = Vec::new();
+    let mut clutter_specs: Vec<SceneClutterSpec> = Vec::new();
     let mut keyframes = Vec::new();
     let mut taa: Option<TaaConfig> = None;
     let mut volumetrics: Option<VolumetricAtmosphere> = None;
@@ -1387,6 +1510,12 @@ pub fn lower_scene3d(ext: &MirExtension) -> Result<Scene3dBundle> {
                             }
                             if let Some(v) = prop_f32(sub_children, "triplanar_sharpness") {
                                 stack.triplanar_sharpness = v;
+                            }
+                            if let Some(v) = prop_f32(sub_children, "parallax_scale") {
+                                stack.parallax_scale = v;
+                            }
+                            if let Some(v) = prop_f32(sub_children, "anti_tiling") {
+                                stack.anti_tiling = v;
                             }
                             stack.splat = TerrainSplatMap::from_terrain_rules(&t, splat_res);
 
@@ -2129,6 +2258,157 @@ pub fn lower_scene3d(ext: &MirExtension) -> Result<Scene3dBundle> {
                     ry_deg: prop_f32(children, "ry").unwrap_or(0.0),
                 });
             }
+            "place_hero" => {
+                let name = slot_str(item, "name")?.to_string();
+                let archetype = match slot_str(item, "archetype")? {
+                    "knight" => HeroArchetype::Knight,
+                    "ranger" => HeroArchetype::Ranger,
+                    "mage" => HeroArchetype::Mage,
+                    "rogue" => HeroArchetype::Rogue,
+                    "coastal_raider" => HeroArchetype::CoastalRaider,
+                    other => bail!("unsupported hero archetype '{other}'"),
+                };
+                let stance = match prop_str(children, "stance") {
+                    Some("stair_climb") => CharacterStance::StairClimb,
+                    Some("combat_ready") => CharacterStance::CombatReady,
+                    Some("dock_guard") => CharacterStance::DockGuard,
+                    Some("natural_idle") | None => CharacterStance::NaturalIdle,
+                    Some(other) => bail!("unsupported hero stance '{other}'"),
+                };
+                let position = Vec3::new(
+                    slot_f32(item, "x")?,
+                    slot_f32(item, "y")?,
+                    slot_f32(item, "z")?,
+                );
+                let ry_deg = prop_f32(children, "ry").unwrap_or(0.0);
+                let scale = prop_f32(children, "scale").unwrap_or(1.0);
+                let ring_color = match prop_str(children, "ring_color") {
+                    Some(hex) => Some(parse_hex_color(hex)?),
+                    None => None,
+                };
+                let ring_radius = prop_f32(children, "ring_radius").unwrap_or(0.65);
+                let on_terrain = prop_bool(children, "on_terrain").unwrap_or(false);
+                placed_heroes.push(PlacedHeroSpec {
+                    name,
+                    archetype,
+                    stance,
+                    position,
+                    ry_deg,
+                    scale,
+                    ring_color,
+                    ring_radius,
+                    on_terrain,
+                });
+            }
+            "clutter" => {
+                let seed = u64::from(prop_u32(children, "seed").unwrap_or(404077));
+                let water_level = prop_f32(children, "water_level");
+                let mut spec = ClutterScatterSpec::new(seed);
+                for sub in children {
+                    let Item::Clause {
+                        clause: sub_clause,
+                        children: sub_children,
+                        ..
+                    } = sub
+                    else {
+                        continue;
+                    };
+                    let kinds = parse_clutter_kinds(sub_children)?;
+                    match sub_clause.as_str() {
+                        "seam" => {
+                            let start = Vec2::new(slot_f32(sub, "x0")?, slot_f32(sub, "z0")?);
+                            let end = Vec2::new(slot_f32(sub, "x1")?, slot_f32(sub, "z1")?);
+                            let offset = prop_f32(sub_children, "offset").unwrap_or(0.4);
+                            let density = prop_f32(sub_children, "density").unwrap_or(1.0);
+                            spec.zones.push(ClutterZone::WallSeam {
+                                start,
+                                end,
+                                offset,
+                                density,
+                                kinds: if kinds.is_empty() {
+                                    vec![
+                                        ClutterPropKind::SeamWeeds,
+                                        ClutterPropKind::ScatteredPebbles,
+                                    ]
+                                } else {
+                                    kinds
+                                },
+                            });
+                        }
+                        "disc" => {
+                            let center = Vec2::new(slot_f32(sub, "x")?, slot_f32(sub, "z")?);
+                            let radius = prop_f32(sub_children, "radius").unwrap_or(3.0);
+                            let density = prop_f32(sub_children, "density").unwrap_or(0.5);
+                            spec.zones.push(ClutterZone::Disc {
+                                center,
+                                radius,
+                                density,
+                                kinds: if kinds.is_empty() {
+                                    vec![
+                                        ClutterPropKind::ScatteredPebbles,
+                                        ClutterPropKind::FallenTwigs,
+                                    ]
+                                } else {
+                                    kinds
+                                },
+                            });
+                        }
+                        "dock" => {
+                            let start = Vec3::new(
+                                slot_f32(sub, "x0")?,
+                                slot_f32(sub, "y0")?,
+                                slot_f32(sub, "z0")?,
+                            );
+                            let end = Vec3::new(
+                                slot_f32(sub, "x1")?,
+                                slot_f32(sub, "y1")?,
+                                slot_f32(sub, "z1")?,
+                            );
+                            let half_width = prop_f32(sub_children, "half_width").unwrap_or(1.0);
+                            let count = prop_u32(sub_children, "count").unwrap_or(4) as usize;
+                            spec.zones.push(ClutterZone::DeckSegment {
+                                start,
+                                end,
+                                half_width,
+                                count,
+                                kinds: if kinds.is_empty() {
+                                    vec![
+                                        ClutterPropKind::CoiledRope,
+                                        ClutterPropKind::HoopedBarrel,
+                                        ClutterPropKind::SupplyCrate,
+                                    ]
+                                } else {
+                                    kinds
+                                },
+                            });
+                        }
+                        "seabed" => {
+                            let center = Vec2::new(slot_f32(sub, "x")?, slot_f32(sub, "z")?);
+                            let radius = prop_f32(sub_children, "radius").unwrap_or(6.0);
+                            let min_depth = prop_f32(sub_children, "min_depth").unwrap_or(0.2);
+                            let max_depth = prop_f32(sub_children, "max_depth").unwrap_or(1.8);
+                            let count = prop_u32(sub_children, "count").unwrap_or(12) as usize;
+                            spec.zones.push(ClutterZone::SeabedShallows {
+                                center,
+                                radius,
+                                min_depth,
+                                max_depth,
+                                count,
+                                kinds: if kinds.is_empty() {
+                                    vec![
+                                        ClutterPropKind::SubmergedPebbles,
+                                        ClutterPropKind::SubmergedSeaweed,
+                                    ]
+                                } else {
+                                    kinds
+                                },
+                            });
+                        }
+                        _ => {}
+                    }
+                }
+                clutter_specs.push(SceneClutterSpec { spec, water_level });
+            }
             "place_character" | "place_asset" => {
                 let is_character = clause == "place_character";
                 let name = slot_str(item, "name")?.to_string();
@@ -2414,6 +2694,9 @@ pub fn lower_scene3d(ext: &MirExtension) -> Result<Scene3dBundle> {
         ao_strength,
         exposure,
         soft_penumbra,
+        contact_shadow_strength,
+        shadow_map_resolution,
+        tonemap,
         post,
         post_fx,
         terrain,
@@ -2437,11 +2720,26 @@ pub fn lower_scene3d(ext: &MirExtension) -> Result<Scene3dBundle> {
         object_opacities,
         on_terrain_objects,
         placed_models,
+        placed_heroes,
+        clutter_specs,
         keyframes,
         taa,
         volumetrics,
         probes,
     })
+}
+
+fn parse_clutter_kinds(children: &[Item]) -> Result<Vec<ClutterPropKind>> {
+    let Some(call) = prop_call(children, "kinds") else {
+        return Ok(Vec::new());
+    };
+    let names = call_strings(call)?;
+    let mut out = Vec::with_capacity(names.len());
+    for raw in names {
+        let kind = ClutterPropKind::from_script_name(&raw).map_err(|e| anyhow::anyhow!("{e}"))?;
+        out.push(kind);
+    }
+    Ok(out)
 }
 
 pub fn parse_sky_kind(s: &str) -> Result<SkyKind> {
