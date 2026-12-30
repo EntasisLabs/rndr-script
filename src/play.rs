@@ -310,15 +310,13 @@ impl PlayController {
                     self.camera = self.default_camera;
                     camera_cut = true;
                 }
-                KeyCode::Tab => {
-                    if self.scene_names.len() > 1 {
-                        let next = if input.shift {
-                            (self.active_idx + self.scene_names.len() - 1) % self.scene_names.len()
-                        } else {
-                            (self.active_idx + 1) % self.scene_names.len()
-                        };
-                        pending_switch = Some(next);
-                    }
+                KeyCode::Tab if self.scene_names.len() > 1 => {
+                    let next = if input.shift {
+                        (self.active_idx + self.scene_names.len() - 1) % self.scene_names.len()
+                    } else {
+                        (self.active_idx + 1) % self.scene_names.len()
+                    };
+                    pending_switch = Some(next);
                 }
                 KeyCode::Digit(d) if (1..=9).contains(&d) => {
                     let target_idx = (d - 1) as usize;
