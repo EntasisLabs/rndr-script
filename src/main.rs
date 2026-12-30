@@ -177,11 +177,60 @@ fn build_artifacts(path: &Path, out_dir: &Path) -> Result<()> {
         fs::write(out_dir.join(format!("{name}.md")), &doc.markdown)?;
     }
 
+    let mut exported_env_glbs = 0usize;
     for (name, scene) in &bundle.scenes3d {
         fs::write(
             out_dir.join(format!("{name}.scene.json")),
             serde_json::to_string_pretty(&scene.document)?,
         )?;
+        if scene.has_env_kit_assets() {
+            let env_kit = scene.cook_env_kit();
+            let env_dir = out_dir.join("env").join(sanitize_filename(name));
+            fs::create_dir_all(&env_dir)?;
+            let mut seen_names: std::collections::HashMap<String, usize> =
+                std::collections::HashMap::new();
+            let mut manifest_entries = Vec::with_capacity(env_kit.assets.len());
+            for cooked in &env_kit.assets {
+                let base = sanitize_filename(&cooked.asset.name);
+                let count = seen_names.entry(base.clone()).or_insert(0);
+                *count += 1;
+                let file_stem = if *count == 1 {
+                    base
+                } else {
+                    format!("{base}_{count}")
+                };
+                let glb_name = format!("{file_stem}.glb");
+                fs::write(env_dir.join(&glb_name), &cooked.asset.glb_bytes)?;
+                exported_env_glbs += 1;
+                manifest_entries.push(serde_json::json!({
+                    "name": cooked.asset.name,
+                    "kind": cooked.kind,
+                    "glb": glb_name,
+                    "anchor": [cooked.anchor.x, cooked.anchor.y, cooked.anchor.z],
+                    "yaw_rad": cooked.yaw_rad,
+                    "vertex_count": cooked.asset.vertex_count,
+                    "triangle_count": cooked.asset.triangle_count,
+                    "bounds_min": [
+                        cooked.asset.bounds_min.x,
+                        cooked.asset.bounds_min.y,
+                        cooked.asset.bounds_min.z,
+                    ],
+                    "bounds_max": [
+                        cooked.asset.bounds_max.x,
+                        cooked.asset.bounds_max.y,
+                        cooked.asset.bounds_max.z,
+                    ],
+                }));
+            }
+            let manifest = serde_json::json!({
+                "scene": name,
+                "assets": manifest_entries,
+            });
+            fs::write(
+                env_dir.join("manifest.json"),
+                serde_json::to_string_pretty(&manifest)?,
+            )?;
+        }
     }
 
     for (name, ch) in &bundle.characters {
@@ -239,12 +288,39 @@ fn build_artifacts(path: &Path, out_dir: &Path) -> Result<()> {
         )?;
     }
 
-    println!(
-        "Built {} rndr declarations into {}",
-        bundle.total_declarations(),
-        out_dir.display()
-    );
+    if exported_env_glbs > 0 {
+        println!(
+            "Built {} rndr declarations (+ {} env_kit .glb assets) into {}",
+            bundle.total_declarations(),
+            exported_env_glbs,
+            out_dir.display()
+        );
+    } else {
+        println!(
+            "Built {} rndr declarations into {}",
+            bundle.total_declarations(),
+            out_dir.display()
+        );
+    }
     Ok(())
+}
+
+fn sanitize_filename(name: &str) -> String {
+    let cleaned: String = name
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '-' || c == '_' {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    if cleaned.is_empty() {
+        "asset".to_string()
+    } else {
+        cleaned
+    }
 }
 
 #[cfg(feature = "render")]

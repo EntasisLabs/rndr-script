@@ -204,9 +204,15 @@ scene3d S05_CoastalOutpost {
 }
 ```
 
-### 5. Beyond 3D — Desktop UI, Procedural Assets, Characters & Cutscenes
+### 5. Asset Pipeline for `rndr` SDK Apps (Agent-Friendly Production Workflow)
 
-`rndr-script` covers all **17 `rndr` capabilities** in one unified language — see [`examples/studio.gr`](examples/studio.gr) for a single file combining native glass desktop screens, charts, force-directed graphs, infinite whiteboards, procedural SDF `.glb` mechs with PBR edge wear, rigged characters, and lip-synced cutscenes:
+Want autonomous agents or technical artists to build 3D assets, characters, cottages, rocks, docks, and materials without touching your Rust `rndr` SDK codebase?
+
+1. **Author** props, characters, materials, or full environment kits in `.gr`.
+2. **Self-QA visually** with headless PNG renders (`rndr-script render <file.gr> --out ./previews --sheet ./previews/sheet.png`).
+3. **Export SDK-ready glTF `.glb` binaries & manifests** (`rndr-script build <file.gr> --out ./dist`):
+   - `asset` & `character` -> standalone `<Name>.glb` + `<Name>.bundle.json` (LODs + collision proxy)
+   - `scene3d` environment kits -> `env/<SceneName>/<AssetName>.glb` (cottages, roofs, SDF rocks, ruins, timber kits, spline roads/stairs/fences/docks) + `env/<SceneName>/manifest.json` (world anchor, yaw, bounds & triangle counts) — all readable directly by `rndr_motion::Model::read(...)`.
 
 ```grapheme
 material CobaltArmor {
@@ -222,6 +228,8 @@ asset AxleScout {
     sdf smooth_union sphere { x: 0.0 y: 1.55 z: 0.0 radius: 0.24 blend: 0.08 }
 }
 ```
+
+For a single file exercising all **17 `rndr` capabilities** (including native glass desktop UI screens, charts, force-directed graphs, infinite whiteboards, and lip-synced cutscenes), see [`examples/studio.gr`](examples/studio.gr).
 
 ---
 

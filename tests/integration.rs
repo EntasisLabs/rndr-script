@@ -510,3 +510,55 @@ fn capability_manifest_conforms_to_native_grapheme_v1_spec() {
         "capability should ship the 'starter' template"
     );
 }
+
+#[test]
+fn exports_env_kit_glbs_readable_by_rndr_model() {
+    let src = include_str!("../examples/isle_of_embers.gr");
+    let bundle = rndr_script::compile_source(src).expect("isle_of_embers.gr should compile");
+
+    let village = &bundle.scenes3d["S04_ThatchVillage"];
+    assert!(village.has_env_kit_assets());
+    let cooked = village.cook_env_kit();
+    assert!(
+        cooked
+            .assets
+            .iter()
+            .any(|a| a.kind == "thatch_cottage_body"),
+        "expected thatched cottage body GLB"
+    );
+    assert!(
+        cooked
+            .assets
+            .iter()
+            .any(|a| a.kind == "thatch_cottage_roof"),
+        "expected thatched cottage roof GLB"
+    );
+    assert!(
+        cooked.assets.iter().any(|a| a.kind == "timber_structure"),
+        "expected timber structure GLB"
+    );
+
+    let docks = &bundle.scenes3d["S06_HarborDocks"];
+    let dock_kit = docks.cook_env_kit();
+    assert!(
+        dock_kit.assets.iter().any(|a| a.kind == "spline_dock"),
+        "expected spline dock GLB"
+    );
+
+    // Every exported env_kit GLB must be a valid glTF 2.0 binary loadable by rndr_motion::Model::read.
+    for item in cooked.assets.iter().chain(dock_kit.assets.iter()) {
+        assert!(
+            item.asset.glb_bytes.starts_with(b"glTF"),
+            "asset '{}' missing glTF binary header",
+            item.asset.name
+        );
+        assert!(item.asset.vertex_count > 0);
+        assert!(item.asset.triangle_count > 0);
+        let _decoded = rndr_motion::Model::read(item.asset.glb_bytes.clone()).unwrap_or_else(|e| {
+            panic!(
+                "rndr_motion::Model::read failed for env_kit asset '{}': {e}",
+                item.asset.name
+            )
+        });
+    }
+}

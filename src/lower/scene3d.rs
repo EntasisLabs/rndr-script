@@ -215,6 +215,24 @@ pub struct PlayableActor {
     pub walk_phase: f32,
 }
 
+/// A single cooked Wave 3 environment kit `.glb` asset with its world placement metadata.
+#[derive(Debug, Clone)]
+pub struct CookedEnvAsset {
+    pub kind: &'static str,
+    pub asset: EnvAssetGlb,
+    pub anchor: Vec3,
+    pub yaw_rad: f32,
+}
+
+/// Complete output of cooking all Wave 3 environment kit pieces for a [`Scene3dBundle`].
+#[derive(Debug, Clone)]
+pub struct CookedEnvKit {
+    pub assets: Vec<CookedEnvAsset>,
+    pub decals: Vec<WorldDecal>,
+    pub terrain: Option<Terrain>,
+    pub vegetation: Option<VegetationField>,
+}
+
 /// A render-ready 3D scene paired with live playable actor handles and base static decals.
 #[derive(Debug, Clone)]
 pub struct PlayableScene {
@@ -231,6 +249,194 @@ impl Scene3dBundle {
         let mut scene = self.document.scene(frame, self.camera);
         self.apply_scene_settings(&mut scene, self.terrain.clone(), self.vegetation.clone());
         scene
+    }
+
+    /// Returns `true` if this `scene3d` declares any Wave 3 procedural environment kit geometry
+    /// (`spline_*`, `rock_formation`, `thatch_cottage`, `timber_structure`, `stone_ruins`).
+    pub fn has_env_kit_assets(&self) -> bool {
+        !self.spline_roads.is_empty()
+            || !self.spline_stairs.is_empty()
+            || !self.spline_fences.is_empty()
+            || !self.spline_docks.is_empty()
+            || !self.rock_formations.is_empty()
+            || !self.thatch_cottages.is_empty()
+            || !self.timber_structures.is_empty()
+            || !self.stone_ruins.is_empty()
+    }
+
+    /// Cook all Wave 3 procedural environment kit pieces into standalone glTF 2.0 `.glb` payloads
+    /// readable directly by `rndr_motion::Model::read`, along with their world anchor/yaw and decals.
+    pub fn cook_env_kit(&self) -> CookedEnvKit {
+        let mut terrain = self.terrain.clone();
+        let mut vegetation = self.vegetation.clone();
+        let mut env_assets: Vec<CookedEnvAsset> = Vec::new();
+        let mut env_decals: Vec<WorldDecal> = Vec::new();
+
+        // 1. Build spline roads first so road splats & vegetation exclusions update terrain/veg.
+        for road_spec in &self.spline_roads {
+            let built = build_spline_road(&road_spec.spec, terrain.as_ref());
+            if road_spec.apply_splat
+                && let Some(ter) = terrain.as_mut()
+            {
+                if let Some(veg) = vegetation.as_mut() {
+                    built.apply_to_terrain_and_vegetation(ter, veg);
+                } else {
+                    let mut dummy_veg = VegetationField::default();
+                    built.apply_to_terrain_and_vegetation(ter, &mut dummy_veg);
+                }
+            }
+            for d in &built.decals {
+                env_decals.push(d.to_world_decal());
+            }
+            env_assets.push(CookedEnvAsset {
+                kind: "spline_road",
+                asset: built.asset,
+                anchor: Vec3::ZERO,
+                yaw_rad: 0.0,
+            });
+        }
+
+        // 2. Build spline stairs, fences, and docks.
+        for stairs_spec in &self.spline_stairs {
+            let built = build_spline_stairs(stairs_spec, terrain.as_ref());
+            for d in &built.decals {
+                env_decals.push(d.to_world_decal());
+            }
+            env_assets.push(CookedEnvAsset {
+                kind: "spline_stairs",
+                asset: built.asset,
+                anchor: Vec3::ZERO,
+                yaw_rad: 0.0,
+            });
+        }
+        for fence_spec in &self.spline_fences {
+            let built = build_spline_fence(fence_spec, terrain.as_ref());
+            env_assets.push(CookedEnvAsset {
+                kind: "spline_fence",
+                asset: built.asset,
+                anchor: Vec3::ZERO,
+                yaw_rad: 0.0,
+            });
+        }
+        for dock_spec in &self.spline_docks {
+            let built = build_spline_dock(dock_spec, terrain.as_ref());
+            for d in &built.decals {
+                env_decals.push(d.to_world_decal());
+            }
+            env_assets.push(CookedEnvAsset {
+                kind: "spline_dock",
+                asset: built.asset,
+                anchor: Vec3::ZERO,
+                yaw_rad: 0.0,
+            });
+        }
+
+        // 3. Build modular SDF rock formations (cached by geometry/material signature for speed).
+        let mut rock_cache: BTreeMap<String, EnvAssetGlb> = BTreeMap::new();
+        for rp in &self.rock_formations {
+            let key = format!(
+                "{:.2}:{:.2}:{:.2}:{}:{}:{:.3}:{:.3}:{:.3}:{}:{}",
+                rp.spec.extent.x,
+                rp.spec.extent.y,
+                rp.spec.extent.z,
+                rp.spec.boulder_count,
+                rp.spec.strata_layers,
+                rp.spec.voxel_size,
+                rp.spec.smooth_blend,
+                rp.spec.moss_amount,
+                rp.spec.texture_size,
+                rp.spec.seed
+            );
+            let anchor_y = rp.y.unwrap_or_else(|| {
+                terrain.as_ref().map_or(0.0, |t| t.height_at(rp.x, rp.z)) + rp.sink
+            });
+            let anchor = Vec3::new(rp.x, anchor_y, rp.z);
+            let mut asset = if let Some(cached) = rock_cache.get(&key) {
+                cached.clone()
+            } else {
+                let mut spec = rp.spec.clone();
+                spec.origin = Vec3::ZERO;
+                let built = build_rock_formation(&spec);
+                rock_cache.insert(key, built.asset.clone());
+                built.asset
+            };
+            asset.name = rp.spec.name.clone();
+            env_assets.push(CookedEnvAsset {
+                kind: "rock_formation",
+                asset,
+                anchor,
+                yaw_rad: rp.ry_deg.to_radians(),
+            });
+        }
+
+        // 4. Build HalfEdge thatched cottages, structural timber kits, and stone ruins.
+        for cp in &self.thatch_cottages {
+            let anchor_y =
+                cp.y.unwrap_or_else(|| terrain.as_ref().map_or(0.0, |t| t.height_at(cp.x, cp.z)));
+            let anchor = Vec3::new(cp.x, anchor_y, cp.z);
+            let mut spec = cp.spec.clone();
+            spec.origin = anchor;
+            let built = build_thatch_cottage(&spec);
+            for d in &built.decals {
+                env_decals.push(d.to_world_decal());
+            }
+            let yaw_rad = cp.ry_deg.to_radians();
+            env_assets.push(CookedEnvAsset {
+                kind: "thatch_cottage_body",
+                asset: built.body,
+                anchor,
+                yaw_rad,
+            });
+            if !cp.hide_roof {
+                env_assets.push(CookedEnvAsset {
+                    kind: "thatch_cottage_roof",
+                    asset: built.roof,
+                    anchor,
+                    yaw_rad,
+                });
+            }
+        }
+        for tp in &self.timber_structures {
+            let anchor_y =
+                tp.y.unwrap_or_else(|| terrain.as_ref().map_or(0.0, |t| t.height_at(tp.x, tp.z)));
+            let anchor = Vec3::new(tp.x, anchor_y, tp.z);
+            let mut spec = tp.spec.clone();
+            spec.origin = anchor;
+            let built = build_timber_structure(&spec);
+            for d in &built.decals {
+                env_decals.push(d.to_world_decal());
+            }
+            env_assets.push(CookedEnvAsset {
+                kind: "timber_structure",
+                asset: built.asset,
+                anchor,
+                yaw_rad: tp.ry_deg.to_radians(),
+            });
+        }
+        for rp in &self.stone_ruins {
+            let anchor_y =
+                rp.y.unwrap_or_else(|| terrain.as_ref().map_or(0.0, |t| t.height_at(rp.x, rp.z)));
+            let anchor = Vec3::new(rp.x, anchor_y, rp.z);
+            let mut spec = rp.spec.clone();
+            spec.origin = anchor;
+            let built = build_stone_ruins(&spec);
+            for d in &built.decals {
+                env_decals.push(d.to_world_decal());
+            }
+            env_assets.push(CookedEnvAsset {
+                kind: "stone_ruins",
+                asset: built.asset,
+                anchor,
+                yaw_rad: rp.ry_deg.to_radians(),
+            });
+        }
+
+        CookedEnvKit {
+            assets: env_assets,
+            decals: env_decals,
+            terrain,
+            vegetation,
+        }
     }
 
     /// Evaluate the complete render-ready 3D scene:
@@ -262,123 +468,12 @@ impl Scene3dBundle {
         characters: &BTreeMap<String, CharacterBundle>,
         assets: &BTreeMap<String, AssetBundle>,
     ) -> Result<PlayableScene> {
-        let mut terrain = self.terrain.clone();
-        let mut vegetation = self.vegetation.clone();
-        let mut env_assets_to_mount: Vec<(EnvAssetGlb, Vec3, f32)> = Vec::new();
-        let mut env_decals: Vec<WorldDecal> = Vec::new();
-
-        // 1. Build spline roads first so road splats & vegetation exclusions update terrain/veg.
-        for road_spec in &self.spline_roads {
-            let built = build_spline_road(&road_spec.spec, terrain.as_ref());
-            if road_spec.apply_splat
-                && let Some(ter) = terrain.as_mut()
-            {
-                if let Some(veg) = vegetation.as_mut() {
-                    built.apply_to_terrain_and_vegetation(ter, veg);
-                } else {
-                    let mut dummy_veg = VegetationField::default();
-                    built.apply_to_terrain_and_vegetation(ter, &mut dummy_veg);
-                }
-            }
-            for d in &built.decals {
-                env_decals.push(d.to_world_decal());
-            }
-            env_assets_to_mount.push((built.asset, Vec3::ZERO, 0.0));
-        }
-
-        // 2. Build spline stairs, fences, and docks.
-        for stairs_spec in &self.spline_stairs {
-            let built = build_spline_stairs(stairs_spec, terrain.as_ref());
-            for d in &built.decals {
-                env_decals.push(d.to_world_decal());
-            }
-            env_assets_to_mount.push((built.asset, Vec3::ZERO, 0.0));
-        }
-        for fence_spec in &self.spline_fences {
-            let built = build_spline_fence(fence_spec, terrain.as_ref());
-            env_assets_to_mount.push((built.asset, Vec3::ZERO, 0.0));
-        }
-        for dock_spec in &self.spline_docks {
-            let built = build_spline_dock(dock_spec, terrain.as_ref());
-            for d in &built.decals {
-                env_decals.push(d.to_world_decal());
-            }
-            env_assets_to_mount.push((built.asset, Vec3::ZERO, 0.0));
-        }
-
-        // 3. Build modular SDF rock formations (cached by geometry/material signature for speed).
-        let mut rock_cache: BTreeMap<String, EnvAssetGlb> = BTreeMap::new();
-        for rp in &self.rock_formations {
-            let key = format!(
-                "{:.2}:{:.2}:{:.2}:{}:{}:{:.3}:{:.3}:{:.3}:{}:{}",
-                rp.spec.extent.x,
-                rp.spec.extent.y,
-                rp.spec.extent.z,
-                rp.spec.boulder_count,
-                rp.spec.strata_layers,
-                rp.spec.voxel_size,
-                rp.spec.smooth_blend,
-                rp.spec.moss_amount,
-                rp.spec.texture_size,
-                rp.spec.seed
-            );
-            let anchor_y = rp.y.unwrap_or_else(|| {
-                terrain.as_ref().map_or(0.0, |t| t.height_at(rp.x, rp.z)) + rp.sink
-            });
-            let anchor = Vec3::new(rp.x, anchor_y, rp.z);
-            let asset = if let Some(cached) = rock_cache.get(&key) {
-                cached.clone()
-            } else {
-                let mut spec = rp.spec.clone();
-                spec.origin = Vec3::ZERO;
-                let built = build_rock_formation(&spec);
-                rock_cache.insert(key, built.asset.clone());
-                built.asset
-            };
-            env_assets_to_mount.push((asset, anchor, rp.ry_deg.to_radians()));
-        }
-
-        // 4. Build HalfEdge thatched cottages, structural timber kits, and stone ruins.
-        for cp in &self.thatch_cottages {
-            let anchor_y =
-                cp.y.unwrap_or_else(|| terrain.as_ref().map_or(0.0, |t| t.height_at(cp.x, cp.z)));
-            let anchor = Vec3::new(cp.x, anchor_y, cp.z);
-            let mut spec = cp.spec.clone();
-            spec.origin = anchor;
-            let built = build_thatch_cottage(&spec);
-            for d in &built.decals {
-                env_decals.push(d.to_world_decal());
-            }
-            let yaw = cp.ry_deg.to_radians();
-            env_assets_to_mount.push((built.body, anchor, yaw));
-            if !cp.hide_roof {
-                env_assets_to_mount.push((built.roof, anchor, yaw));
-            }
-        }
-        for tp in &self.timber_structures {
-            let anchor_y =
-                tp.y.unwrap_or_else(|| terrain.as_ref().map_or(0.0, |t| t.height_at(tp.x, tp.z)));
-            let anchor = Vec3::new(tp.x, anchor_y, tp.z);
-            let mut spec = tp.spec.clone();
-            spec.origin = anchor;
-            let built = build_timber_structure(&spec);
-            for d in &built.decals {
-                env_decals.push(d.to_world_decal());
-            }
-            env_assets_to_mount.push((built.asset, anchor, tp.ry_deg.to_radians()));
-        }
-        for rp in &self.stone_ruins {
-            let anchor_y =
-                rp.y.unwrap_or_else(|| terrain.as_ref().map_or(0.0, |t| t.height_at(rp.x, rp.z)));
-            let anchor = Vec3::new(rp.x, anchor_y, rp.z);
-            let mut spec = rp.spec.clone();
-            spec.origin = anchor;
-            let built = build_stone_ruins(&spec);
-            for d in &built.decals {
-                env_decals.push(d.to_world_decal());
-            }
-            env_assets_to_mount.push((built.asset, anchor, rp.ry_deg.to_radians()));
-        }
+        let CookedEnvKit {
+            assets: env_assets_to_mount,
+            decals: env_decals,
+            terrain,
+            vegetation,
+        } = self.cook_env_kit();
 
         // 5. Register placed procedural characters & pipeline assets via Project::add_model.
         let mut project = Project::new(self.document.clone());
@@ -579,11 +674,11 @@ impl Scene3dBundle {
         }
 
         // 9. Mount all cooked `env_kit` GLBs at exact 1:1 world meters.
-        for (asset, anchor, yaw) in &env_assets_to_mount {
-            asset
-                .mount_in_scene(&mut scene, *anchor, *yaw)
+        for item in &env_assets_to_mount {
+            item.asset
+                .mount_in_scene(&mut scene, item.anchor, item.yaw_rad)
                 .map_err(|e| {
-                    anyhow::anyhow!("failed to mount env_kit GLB '{}': {e}", asset.name)
+                    anyhow::anyhow!("failed to mount env_kit GLB '{}': {e}", item.asset.name)
                 })?;
         }
 
