@@ -4,6 +4,25 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context, Result, bail};
 use rndr_pipeline::PipelineCache;
 
+/// How much work goes into a still.
+#[cfg(not(feature = "render"))]
+#[derive(Clone, Copy)]
+struct Quality {
+    passes: u32,
+    supersample: u32,
+}
+#[cfg(feature = "render")]
+use rndr_script::render::{Quality, still};
+
+/// Compile a file, and look for the images it uses next to it.
+fn compile(path: &Path) -> Result<rndr_script::Bundle> {
+    let src =
+        fs::read_to_string(path).with_context(|| format!("failed to read {}", path.display()))?;
+    let mut bundle = rndr_script::compile_source(&src)?;
+    bundle.resolve_paths(path);
+    Ok(bundle)
+}
+
 fn main() -> Result<()> {
     let mut args = std::env::args().skip(1);
     let Some(cmd) = args.next() else {
@@ -14,9 +33,10 @@ fn main() -> Result<()> {
     match cmd.as_str() {
         "check" => {
             let path = required_arg(&mut args, "file.gr")?;
-            let src = fs::read_to_string(&path)
-                .with_context(|| format!("failed to read {}", path.display()))?;
-            let bundle = rndr_script::compile_source(&src)?;
+            let bundle = compile(&path)?;
+            for warning in rndr_script::lint::warnings(&bundle) {
+                eprintln!("warning: {warning}");
+            }
             println!("{}", serde_json::to_string_pretty(&bundle.summary())?);
         }
         "ir" => {
@@ -55,6 +75,10 @@ fn main() -> Result<()> {
             let mut scene_filter: Option<String> = None;
             let mut sheet_path: Option<PathBuf> = None;
             let mut include_studio = false;
+            let mut quality = Quality {
+                passes: 16,
+                supersample: 1,
+            };
             while let Some(flag) = args.next() {
                 match flag.as_str() {
                     "--out" => {
@@ -93,6 +117,20 @@ fn main() -> Result<()> {
                                 anyhow::anyhow!("--sheet requires a PNG path")
                             })?));
                     }
+                    "--passes" => {
+                        quality.passes = args
+                            .next()
+                            .ok_or_else(|| anyhow::anyhow!("--passes requires a number"))?
+                            .parse::<u32>()?
+                            .clamp(1, 256);
+                    }
+                    "--supersample" => {
+                        quality.supersample = args
+                            .next()
+                            .ok_or_else(|| anyhow::anyhow!("--supersample requires a number"))?
+                            .parse::<u32>()?
+                            .clamp(1, 4);
+                    }
                     "--studio" => {
                         include_studio = true;
                     }
@@ -108,6 +146,7 @@ fn main() -> Result<()> {
                 scene_filter.as_deref(),
                 sheet_path.as_deref(),
                 include_studio,
+                quality,
             )?;
         }
         "run" | "play" => {
@@ -372,6 +411,7 @@ fn render_scenes(
     scene_filter: Option<&str>,
     sheet_path: Option<&Path>,
     include_studio: bool,
+    quality: Quality,
 ) -> Result<()> {
     use std::sync::Arc;
     use std::time::Instant;
@@ -384,9 +424,7 @@ fn render_scenes(
     };
     use rndr_render::{Exporter, RgbaImage, encode_png};
 
-    let src =
-        fs::read_to_string(path).with_context(|| format!("failed to read {}", path.display()))?;
-    let bundle = rndr_script::compile_source(&src)?;
+    let bundle = compile(path)?;
 
     let render_studio = include_studio
         || (bundle.scenes3d.is_empty()
@@ -409,9 +447,21 @@ fn render_scenes(
             continue;
         }
         let t0 = Instant::now();
-        let built =
-            sc.build_render_scene(frame, &bundle.materials, &bundle.characters, &bundle.assets)?;
-        let image = render_single_scene(&mut exporter, name, built, width, height)?;
+        let built = sc.build_still(
+            frame,
+            height * quality.supersample,
+            &bundle.materials,
+            &bundle.characters,
+            &bundle.assets,
+        )?;
+        let image = still(
+            &mut exporter,
+            name,
+            built,
+            sc.mirror,
+            [width, height],
+            quality,
+        )?;
         let png = encode_png(&image)
             .map_err(|e| anyhow::anyhow!("encode_png failed for '{name}': {e}"))?;
         let out_file = out_dir.join(format!("{name}.png"));
@@ -520,7 +570,14 @@ fn render_scenes(
             for (shot_name, cam) in shots {
                 let t0 = Instant::now();
                 let built = make_studio_scene(glb.clone(), &shot_name, cam)?;
-                let image = render_single_scene(&mut exporter, &shot_name, built, width, height)?;
+                let image = still(
+                    &mut exporter,
+                    &shot_name,
+                    built,
+                    None,
+                    [width, height],
+                    quality,
+                )?;
                 let png = encode_png(&image)
                     .map_err(|e| anyhow::anyhow!("encode_png failed for '{shot_name}': {e}"))?;
                 let out_file = out_dir.join(format!("{shot_name}.png"));
@@ -582,7 +639,14 @@ fn render_scenes(
             for (shot_name, cam) in shots {
                 let t0 = Instant::now();
                 let built = make_studio_scene(glb.clone(), &shot_name, cam)?;
-                let image = render_single_scene(&mut exporter, &shot_name, built, width, height)?;
+                let image = still(
+                    &mut exporter,
+                    &shot_name,
+                    built,
+                    None,
+                    [width, height],
+                    quality,
+                )?;
                 let png = encode_png(&image)
                     .map_err(|e| anyhow::anyhow!("encode_png failed for '{shot_name}': {e}"))?;
                 let out_file = out_dir.join(format!("{shot_name}.png"));
@@ -620,75 +684,6 @@ fn render_scenes(
     }
 
     Ok(())
-}
-
-#[cfg(feature = "render")]
-fn render_single_scene(
-    exporter: &mut rndr_render::Exporter,
-    name: &str,
-    built: rndr_motion::Scene3d,
-    width: u32,
-    height: u32,
-) -> Result<rndr_render::RgbaImage> {
-    use std::sync::Arc;
-    use std::time::Duration;
-
-    use rndr_core::clock::ManualClock;
-    use rndr_core::{
-        Absolute, App, Color, EffectSlot, Input, Layout, Size, Viewport as WindowArea, set_parent,
-    };
-    use rndr_motion::{SharedScene, Viewport};
-    use rndr_render::GpuEffects;
-
-    const VIEWPORT_ID: u64 = 1;
-
-    let taa_enabled = built.taa.as_ref().is_some_and(|t| t.enabled);
-    let shared = SharedScene::default();
-    *shared.lock().unwrap() = built;
-
-    let mut app = App::new();
-    let clock = Arc::new(ManualClock::new());
-    app.set_clock(Arc::clone(&clock) as Arc<dyn rndr_core::clock::Clock>);
-    {
-        let world = app.world_mut();
-        world.insert_resource(WindowArea::new(width as f32, height as f32));
-        let mut effects = GpuEffects::new();
-        effects.insert(VIEWPORT_ID, Viewport::new(Arc::clone(&shared)));
-        world.insert_resource(effects);
-
-        let fill = || Layout {
-            width: Size::Fill,
-            height: Size::Fill,
-            ..Layout::column()
-        };
-        let root = world.spawn((fill(), Color::rgb(0.05, 0.05, 0.08)));
-        let view = world.spawn((
-            fill(),
-            Absolute::fill(0.0),
-            EffectSlot::new(VIEWPORT_ID).animated(),
-        ));
-        set_parent(world, view, root);
-    }
-
-    let passes = if taa_enabled { 2 } else { 1 };
-    let mut final_image = None;
-    for pass_idx in 0..passes {
-        {
-            let mut guard = shared.lock().unwrap();
-            guard.camera_cut = pass_idx == 0;
-        }
-        clock.advance(Duration::from_millis(16));
-        app.world_mut().insert_resource(Input::default());
-        app.update();
-        let painted = rndr_paint::frame(&mut app);
-        final_image = Some(
-            exporter
-                .render_frame(Some(app.world()), &painted, width, height, 1.0)
-                .map_err(|e| anyhow::anyhow!("render_frame failed for '{name}': {e}"))?,
-        );
-    }
-
-    Ok(final_image.expect("at least one rendered pass"))
 }
 
 #[cfg(feature = "render")]
@@ -794,9 +789,7 @@ fn render_scenes(
 
 #[cfg(feature = "render")]
 fn run_interactive(path: &Path, scene_filter: Option<&str>, width: u32, height: u32) -> Result<()> {
-    let src =
-        fs::read_to_string(path).with_context(|| format!("failed to read {}", path.display()))?;
-    let bundle = rndr_script::compile_source(&src)?;
+    let bundle = compile(path)?;
     rndr_script::play::launch_interactive(bundle, scene_filter, width, height)
 }
 

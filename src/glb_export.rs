@@ -21,6 +21,7 @@ use serde_json::{Map, Value, json};
 
 const GLB_MAGIC: u32 = 0x4654_6C67; // "glTF"
 const GLB_VERSION: u32 = 2;
+const EMISSIVE_STRENGTH: &str = "KHR_materials_emissive_strength";
 const CHUNK_JSON: u32 = 0x4E4F_534A; // "JSON"
 const CHUNK_BIN: u32 = 0x004E_4942; // "BIN\0"
 
@@ -63,7 +64,7 @@ pub struct GlbSceneBuilder {
     root_nodes: Vec<usize>,
     extensions_used: BTreeSet<String>,
     default_sampler: Option<usize>,
-    paint_cache: BTreeMap<usize, usize>,
+    paint_cache: BTreeMap<String, usize>,
 }
 
 impl GlbSceneBuilder {
@@ -154,7 +155,7 @@ impl GlbSceneBuilder {
     }
 
     fn push_png_texture(&mut self, rgba: &[u8], width: u32, height: u32) -> usize {
-        let png_bytes = encode_rgba_png(rgba, width, height);
+        let png_bytes = encode_rgba_png(rgba, width, height).expect("a png fits in memory");
         let view_idx = self.push_view(&png_bytes, None);
         let image_idx = self.images.len();
         self.images.push(json!({
@@ -317,12 +318,72 @@ impl GlbSceneBuilder {
     }
 
     fn material_for_cube(&mut self, cube: &Cube, double_sided: bool) -> usize {
-        if let Some(paint) = cube
+        let paint = cube
             .surface_paint
             .get(&Face::Front)
-            .or_else(|| cube.surface_paint.values().next())
-        {
-            let key = std::sync::Arc::as_ptr(paint) as usize;
+            .or_else(|| cube.surface_paint.values().next());
+        self.material_for_face(cube, paint, double_sided)
+    }
+
+    /// The faces of a box that share a texture, as one mesh each.
+    fn add_painted_box(&mut self, name: &str, cube: &Cube, whole: &RawMeshData) {
+        // As `build_unit_box` lists them.
+        const ORDER: [Face; 6] = [
+            Face::Front,
+            Face::Back,
+            Face::Right,
+            Face::Left,
+            Face::Top,
+            Face::Bottom,
+        ];
+        let of = |face: Face| cube.surface_paint.get(&face).map(std::sync::Arc::as_ptr);
+        let mut done = BTreeSet::new();
+        for first in 0..6 {
+            if done.contains(&first) {
+                continue;
+            }
+            let mut part = RawMeshData::default();
+            for (at, face) in ORDER.into_iter().enumerate().skip(first) {
+                if of(face) != of(ORDER[first]) {
+                    continue;
+                }
+                done.insert(at);
+                let base = part.positions.len() as u32;
+                let corners = at * 4..at * 4 + 4;
+                part.positions.extend(&whole.positions[corners.clone()]);
+                part.normals.extend(&whole.normals[corners.clone()]);
+                part.uvs.extend(&whole.uvs[corners]);
+                part.indices
+                    .extend([0, 1, 2, 0, 2, 3].map(|corner| base + corner));
+            }
+            let mat = self.material_for_face(cube, cube.surface_paint.get(&ORDER[first]), false);
+            self.add_mesh_and_node(
+                &format!("{name}_{first}"),
+                &part,
+                mat,
+                cube.position,
+                cube.rotation,
+                cube.scale,
+            );
+        }
+    }
+
+    fn material_for_face(
+        &mut self,
+        cube: &Cube,
+        paint: Option<&std::sync::Arc<PaintCanvas3d>>,
+        double_sided: bool,
+    ) -> usize {
+        if let Some(paint) = paint {
+            let look = &cube.look;
+            let key = format!(
+                "{:?}/{:.3}/{:.3}/{:.3}/{:?}",
+                std::sync::Arc::as_ptr(paint),
+                look.glow,
+                look.opacity,
+                look.clearcoat,
+                cube.color
+            );
             if let Some(&existing) = self.paint_cache.get(&key) {
                 return existing;
             }
@@ -364,15 +425,18 @@ impl GlbSceneBuilder {
                 canon_f32(srgb_to_linear(cube.color.g) * g),
                 canon_f32(srgb_to_linear(cube.color.b) * g),
             ]);
+            if cube.look.glow > 1.0 {
+                self.extensions_used.insert(EMISSIVE_STRENGTH.to_string());
+                mat["extensions"][EMISSIVE_STRENGTH] =
+                    json!({ "emissiveStrength": canon_f32(cube.look.glow) });
+            }
         }
         if cube.look.clearcoat > 0.01 {
             self.extensions_used
                 .insert("KHR_materials_clearcoat".to_string());
-            mat["extensions"] = json!({
-                "KHR_materials_clearcoat": {
-                    "clearcoatFactor": canon_f32(cube.look.clearcoat.clamp(0.0, 1.0)),
-                    "clearcoatRoughnessFactor": 0.12,
-                }
+            mat["extensions"]["KHR_materials_clearcoat"] = json!({
+                "clearcoatFactor": canon_f32(cube.look.clearcoat.clamp(0.0, 1.0)),
+                "clearcoatRoughnessFactor": 0.12,
             });
         }
         let idx = self.materials.len();
@@ -388,7 +452,18 @@ impl GlbSceneBuilder {
     ) -> usize {
         let w = paint.width();
         let h = paint.height();
-        let albedo_tex = self.push_png_texture(paint.albedo_rgba8(), w, h);
+        // glTF has no colour behind a texture, so what shows through goes into it.
+        let mut albedo = paint.albedo_rgba8().to_vec();
+        let behind = [cube.color.r, cube.color.g, cube.color.b];
+        for texel in albedo.as_chunks_mut::<4>().0 {
+            let much = f32::from(texel[3]) / 255.0;
+            for (side, under) in texel[..3].iter_mut().zip(behind) {
+                *side = (f32::from(*side) * much + under * 255.0 * (1.0 - much)).round() as u8;
+            }
+            texel[3] = 255;
+        }
+        let albedo_tex = self.push_png_texture(&albedo, w, h);
+        let normal_tex = self.push_png_texture(&paint.bake_normal_map(), w, h);
         let mr_tex = self.push_png_texture(paint.metallic_roughness_rgba8(), w, h);
         let alpha = cube.look.opacity.clamp(0.0, 1.0);
         let mut mat = json!({
@@ -399,19 +474,26 @@ impl GlbSceneBuilder {
                 "roughnessFactor": 1.0,
                 "metallicRoughnessTexture": { "index": mr_tex },
             },
+            // The engine's slopes go down the picture, and those of glTF go up.
+            "normalTexture": { "index": normal_tex, "scale": 1.0 },
             "doubleSided": double_sided,
         });
+        if cube.look.glow > 0.01 {
+            self.extensions_used.insert(EMISSIVE_STRENGTH.to_string());
+            mat["emissiveFactor"] = json!([1.0, 1.0, 1.0]);
+            mat["emissiveTexture"] = json!({ "index": albedo_tex });
+            mat["extensions"][EMISSIVE_STRENGTH] =
+                json!({ "emissiveStrength": canon_f32(cube.look.glow) });
+        }
         if alpha < 0.995 {
             mat["alphaMode"] = json!("BLEND");
         }
         if cube.look.clearcoat > 0.01 {
             self.extensions_used
                 .insert("KHR_materials_clearcoat".to_string());
-            mat["extensions"] = json!({
-                "KHR_materials_clearcoat": {
-                    "clearcoatFactor": canon_f32(cube.look.clearcoat.clamp(0.0, 1.0)),
-                    "clearcoatRoughnessFactor": 0.12,
-                }
+            mat["extensions"]["KHR_materials_clearcoat"] = json!({
+                "clearcoatFactor": canon_f32(cube.look.clearcoat.clamp(0.0, 1.0)),
+                "clearcoatRoughnessFactor": 0.12,
             });
         }
         let idx = self.materials.len();
@@ -433,6 +515,16 @@ impl GlbSceneBuilder {
                 continue;
             }
             match &cube.shape {
+                Shape::Cube
+                    if !cube.surface_paint.is_empty()
+                        && Face::ALL.iter().any(|face| {
+                            let of =
+                                |face| cube.surface_paint.get(face).map(std::sync::Arc::as_ptr);
+                            of(face) != of(&Face::Front)
+                        }) =>
+                {
+                    self.add_painted_box(&format!("Cube_{idx}"), cube, &unit_box);
+                }
                 Shape::Cube => {
                     let mat = self.material_for_cube(cube, false);
                     self.add_mesh_and_node(
@@ -479,6 +571,7 @@ impl GlbSceneBuilder {
                 }
                 Shape::Made(form) => {
                     let glb = form.to_glb(&format!("Form_{idx}"), cube.color, cube.look);
+                    let first = self.meshes.len();
                     self.merge_glb(
                         &format!("Form_{idx}"),
                         &glb,
@@ -486,6 +579,17 @@ impl GlbSceneBuilder {
                         cube.rotation,
                         cube.scale,
                     )?;
+                    if !cube.surface_paint.is_empty() {
+                        let mat = self.material_for_cube(cube, false);
+                        for mesh in &mut self.meshes[first..] {
+                            let parts = mesh["primitives"].as_array_mut();
+                            for part in parts.into_iter().flatten() {
+                                if part["attributes"].get("TEXCOORD_0").is_some() {
+                                    part["material"] = json!(mat);
+                                }
+                            }
+                        }
+                    }
                 }
                 Shape::Bone => {}
             }
@@ -1069,27 +1173,58 @@ impl GlbSceneBuilder {
             root["extensionsUsed"] = json!(self.extensions_used.into_iter().collect::<Vec<_>>());
         }
 
-        let mut json_bytes = serde_json::to_vec(&root)?;
-        while !json_bytes.len().is_multiple_of(4) {
-            json_bytes.push(b' ');
-        }
-
-        let total_len = 12 + 8 + json_bytes.len() + 8 + self.bin.len();
-        let mut out = Vec::with_capacity(total_len);
-        out.extend_from_slice(&GLB_MAGIC.to_le_bytes());
-        out.extend_from_slice(&GLB_VERSION.to_le_bytes());
-        out.extend_from_slice(&(total_len as u32).to_le_bytes());
-
-        out.extend_from_slice(&(json_bytes.len() as u32).to_le_bytes());
-        out.extend_from_slice(&CHUNK_JSON.to_le_bytes());
-        out.extend_from_slice(&json_bytes);
-
-        out.extend_from_slice(&(self.bin.len() as u32).to_le_bytes());
-        out.extend_from_slice(&CHUNK_BIN.to_le_bytes());
-        out.extend_from_slice(&self.bin);
-
-        Ok(out)
+        write_glb(&root, &self.bin)
     }
+}
+
+/// A copy of `glb` whose materials shine with their own colours.
+pub fn with_emission(glb: &[u8], glow: f32) -> Result<Vec<u8>> {
+    let (mut root, bin) = parse_glb(glb)?;
+    for material in root["materials"].as_array_mut().into_iter().flatten() {
+        let pbr = &material["pbrMetallicRoughness"];
+        let texture = pbr.get("baseColorTexture").cloned();
+        let color = pbr.get("baseColorFactor").and_then(Value::as_array);
+        let color: Vec<Value> = match color {
+            Some(color) => color.iter().take(3).cloned().collect(),
+            None => vec![json!(1.0); 3],
+        };
+        material["emissiveFactor"] = Value::Array(color);
+        if let Some(texture) = texture {
+            material["emissiveTexture"] = texture;
+        }
+        material["extensions"][EMISSIVE_STRENGTH] = json!({ "emissiveStrength": canon_f32(glow) });
+    }
+    let used = &mut root["extensionsUsed"];
+    if !used.is_array() {
+        *used = json!([]);
+    }
+    if let Some(used) = used.as_array_mut()
+        && !used.iter().any(|name| name == EMISSIVE_STRENGTH)
+    {
+        used.push(json!(EMISSIVE_STRENGTH));
+    }
+    write_glb(&root, bin)
+}
+
+fn write_glb(root: &Value, bin: &[u8]) -> Result<Vec<u8>> {
+    let mut json_bytes = serde_json::to_vec(root)?;
+    while !json_bytes.len().is_multiple_of(4) {
+        json_bytes.push(b' ');
+    }
+    let bin_len = bin.len().next_multiple_of(4);
+    let total_len = 12 + 8 + json_bytes.len() + 8 + bin_len;
+    let mut out = Vec::with_capacity(total_len);
+    out.extend_from_slice(&GLB_MAGIC.to_le_bytes());
+    out.extend_from_slice(&GLB_VERSION.to_le_bytes());
+    out.extend_from_slice(&(total_len as u32).to_le_bytes());
+    out.extend_from_slice(&(json_bytes.len() as u32).to_le_bytes());
+    out.extend_from_slice(&CHUNK_JSON.to_le_bytes());
+    out.extend_from_slice(&json_bytes);
+    out.extend_from_slice(&(bin_len as u32).to_le_bytes());
+    out.extend_from_slice(&CHUNK_BIN.to_le_bytes());
+    out.extend_from_slice(bin);
+    out.resize(total_len, 0);
+    Ok(out)
 }
 
 fn parse_glb(bytes: &[u8]) -> Result<(Value, &[u8])> {
@@ -1366,82 +1501,29 @@ fn build_unit_cylinder(segments: usize) -> RawMeshData {
 // Minimal Pure-Rust RGBA8 PNG Encoder (Stored DEFLATE, Zero Extra Crates)
 // ---------------------------------------------------------------------------
 
-fn encode_rgba_png(rgba: &[u8], width: u32, height: u32) -> Vec<u8> {
-    let row_bytes = (width as usize) * 4;
-    let mut raw = Vec::with_capacity((row_bytes + 1) * (height as usize));
-    for y in 0..(height as usize) {
-        raw.push(0); // filter type 0 (None)
-        let start = y * row_bytes;
-        let end = (start + row_bytes).min(rgba.len());
-        raw.extend_from_slice(&rgba[start..end]);
-        if end - start < row_bytes {
-            raw.resize(raw.len() + row_bytes - (end - start), 255);
-        }
+fn encode_rgba_png(rgba: &[u8], width: u32, height: u32) -> Result<Vec<u8>> {
+    let mut out = Vec::new();
+    // Nearly every texture is opaque, and then three channels say it all.
+    let opaque = rgba.as_chunks::<4>().0.iter().all(|texel| texel[3] == 255);
+    let mut encoder = png::Encoder::new(&mut out, width, height);
+    encoder.set_depth(png::BitDepth::Eight);
+    encoder.set_compression(png::Compression::Fast);
+    let mut writer = if opaque {
+        encoder.set_color(png::ColorType::Rgb);
+        encoder.write_header()?
+    } else {
+        encoder.set_color(png::ColorType::Rgba);
+        encoder.write_header()?
+    };
+    if opaque {
+        let texels = rgba.as_chunks::<4>().0;
+        let rgb: Vec<u8> = texels.iter().flat_map(|t| [t[0], t[1], t[2]]).collect();
+        writer.write_image_data(&rgb)?;
+    } else {
+        writer.write_image_data(rgba)?;
     }
-
-    // Wrap raw scanlines in valid zlib (RFC 1950) with uncompressed DEFLATE blocks.
-    let mut zlib = Vec::with_capacity(raw.len() + (raw.len() / 65535 + 1) * 5 + 6);
-    zlib.extend_from_slice(&[0x78, 0x01]);
-    let mut offset = 0usize;
-    while offset < raw.len() {
-        let remaining = raw.len() - offset;
-        let block_len = remaining.min(65535);
-        let is_final = u8::from(offset + block_len >= raw.len());
-        zlib.push(is_final);
-        let len16 = block_len as u16;
-        zlib.extend_from_slice(&len16.to_le_bytes());
-        zlib.extend_from_slice(&(!len16).to_le_bytes());
-        zlib.extend_from_slice(&raw[offset..offset + block_len]);
-        offset += block_len;
-    }
-    zlib.extend_from_slice(&adler32(&raw).to_be_bytes());
-
-    let mut png = Vec::with_capacity(zlib.len() + 64);
-    png.extend_from_slice(&[0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A]);
-    let mut ihdr = Vec::with_capacity(13);
-    ihdr.extend_from_slice(&width.to_be_bytes());
-    ihdr.extend_from_slice(&height.to_be_bytes());
-    ihdr.extend_from_slice(&[8, 6, 0, 0, 0]); // 8-bit RGBA
-    write_png_chunk(&mut png, *b"IHDR", &ihdr);
-    write_png_chunk(&mut png, *b"IDAT", &zlib);
-    write_png_chunk(&mut png, *b"IEND", &[]);
-    png
+    writer.finish()?;
+    Ok(out)
 }
 
-fn write_png_chunk(out: &mut Vec<u8>, kind: [u8; 4], data: &[u8]) {
-    out.extend_from_slice(&(data.len() as u32).to_be_bytes());
-    out.extend_from_slice(&kind);
-    out.extend_from_slice(data);
-    let mut crc = crc32_update(0xFFFF_FFFF, &kind);
-    crc = crc32_update(crc, data);
-    out.extend_from_slice(&(!crc).to_be_bytes());
-}
-
-fn crc32_update(mut crc: u32, data: &[u8]) -> u32 {
-    for &b in data {
-        crc ^= u32::from(b);
-        for _ in 0..8 {
-            crc = if crc & 1 != 0 {
-                (crc >> 1) ^ 0xEDB8_8320
-            } else {
-                crc >> 1
-            };
-        }
-    }
-    crc
-}
-
-fn adler32(data: &[u8]) -> u32 {
-    const MOD: u32 = 65521;
-    let mut a: u32 = 1;
-    let mut b: u32 = 0;
-    for &byte in data {
-        a = (a + u32::from(byte)) % MOD;
-        b = (b + a) % MOD;
-    }
-    (b << 16) | a
-}
-
-// Unused helper guard if Color is referenced later.
-#[allow(dead_code)]
 fn _color_check(_: Color) {}

@@ -1,15 +1,18 @@
 pub mod app;
 pub mod asset;
 pub mod board;
+pub mod canvas3d;
 pub mod character;
 pub mod chart;
 pub mod controls;
 pub mod cutscene;
 pub mod doc;
+pub mod dress;
 pub mod game;
 pub mod graph;
 pub mod hud;
 pub mod material;
+pub mod paint;
 pub mod scene3d;
 pub mod screen;
 pub mod space;
@@ -25,6 +28,7 @@ use serde::Serialize;
 use app::AppManifest;
 use asset::AssetBundle;
 use board::BoardBundle;
+use canvas3d::Canvas3dBundle;
 use character::CharacterBundle;
 use chart::ChartBundle;
 use controls::ControlsBundle;
@@ -55,6 +59,7 @@ pub struct Bundle {
     pub characters: BTreeMap<String, CharacterBundle>,
     pub surfaces: BTreeMap<String, SurfaceSpec>,
     pub materials: BTreeMap<String, MaterialBundle>,
+    pub canvases3d: BTreeMap<String, Canvas3dBundle>,
     pub assets: BTreeMap<String, AssetBundle>,
     pub controls: BTreeMap<String, ControlsBundle>,
     pub huds: BTreeMap<String, HudBundle>,
@@ -77,6 +82,7 @@ pub struct BundleSummary {
     pub characters: Vec<String>,
     pub surfaces: Vec<String>,
     pub materials: Vec<String>,
+    pub canvases3d: Vec<String>,
     pub assets: Vec<String>,
     pub controls: Vec<String>,
     pub huds: Vec<String>,
@@ -85,6 +91,24 @@ pub struct BundleSummary {
 }
 
 impl Bundle {
+    /// Look for image files next to the `.gr` file at `source`, rather than in the working
+    /// directory.
+    pub fn resolve_paths(&mut self, source: &std::path::Path) {
+        let base = source.parent().unwrap_or(std::path::Path::new("."));
+        for canvas in self.canvases3d.values_mut() {
+            canvas.resolve_paths(base);
+        }
+        self.share_canvases();
+    }
+
+    /// Scenes bake artwork that is declared next to them.
+    fn share_canvases(&mut self) {
+        let shared = std::sync::Arc::new(self.canvases3d.clone());
+        for scene in self.scenes3d.values_mut() {
+            scene.canvases = std::sync::Arc::clone(&shared);
+        }
+    }
+
     pub fn summary(&self) -> BundleSummary {
         BundleSummary {
             screens: self.screens.keys().cloned().collect(),
@@ -99,6 +123,7 @@ impl Bundle {
             characters: self.characters.keys().cloned().collect(),
             surfaces: self.surfaces.keys().cloned().collect(),
             materials: self.materials.keys().cloned().collect(),
+            canvases3d: self.canvases3d.keys().cloned().collect(),
             assets: self.assets.keys().cloned().collect(),
             controls: self.controls.keys().cloned().collect(),
             huds: self.huds.keys().cloned().collect(),
@@ -120,6 +145,7 @@ impl Bundle {
             + self.characters.len()
             + self.surfaces.len()
             + self.materials.len()
+            + self.canvases3d.len()
             + self.assets.len()
             + self.controls.len()
             + self.huds.len()
@@ -141,6 +167,7 @@ impl Bundle {
             "character" => self.characters.contains_key(target),
             "surface" => self.surfaces.contains_key(target),
             "material" => self.materials.contains_key(target),
+            "canvas3d" => self.canvases3d.contains_key(target),
             "asset" => self.assets.contains_key(target),
             "controls" => self.controls.contains_key(target),
             "hud" => self.huds.contains_key(target),
@@ -215,6 +242,11 @@ pub fn lower_extensions(extensions: &[MirExtension]) -> Result<Bundle> {
                     .materials
                     .insert(ext.name.clone(), material::lower_material(ext)?);
             }
+            "canvas3d" => {
+                bundle
+                    .canvases3d
+                    .insert(ext.name.clone(), canvas3d::lower_canvas3d(ext)?);
+            }
             "asset" => {
                 bundle
                     .assets
@@ -263,11 +295,19 @@ pub fn lower_extensions(extensions: &[MirExtension]) -> Result<Bundle> {
     }
 
     for sc in bundle.scenes3d.values() {
-        for (_, surf) in &sc.object_surfaces {
-            if let scene3d::ObjectSurface::Material(mat) = surf
+        for dress in &sc.dressed {
+            if let Some(scene3d::ObjectSurface::Material(mat)) = &dress.surface
                 && !bundle.materials.contains_key(mat)
             {
                 bail!("scene3d '{}' references unknown material '{mat}'", sc.name);
+            }
+            if let Some(canvas) = &dress.canvas
+                && !bundle.canvases3d.contains_key(canvas)
+            {
+                bail!(
+                    "scene3d '{}' references unknown canvas3d '{canvas}'",
+                    sc.name
+                );
             }
         }
         for placed in &sc.placed_models {
@@ -397,5 +437,6 @@ pub fn lower_extensions(extensions: &[MirExtension]) -> Result<Bundle> {
         }
     }
 
+    bundle.share_canvases();
     Ok(bundle)
 }

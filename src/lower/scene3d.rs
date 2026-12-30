@@ -6,10 +6,10 @@ use grapheme_artifact::{MirExtension, MirExtensionItem as Item};
 use rndr_core::Color;
 use rndr_motion::glam::{EulerRot, Quat, Vec2, Vec3};
 use rndr_motion::{
-    Document, Ease, Edit, Face, Floor, Fog, Foliage, GroundMist, Key, Light, LightProbe,
-    LightmapConfig, LocalLight, Look, MaterialGraph, Model, Object, OrbitCamera, PaintCanvas3d,
-    ParticleEmitter, ParticleSystem, PostProcess, Project, Role, Scene3d, Shape, Sky, SkyKind,
-    TaaConfig, Terrain, TerrainLayerPreset, TerrainMaterialLayer, TerrainMaterialStack,
+    Corner, Document, Ease, Edit, EmitterShape, Floor, Fog, Foliage, Form, GroundMist, Key, Light,
+    LightProbe, LightmapConfig, LocalLight, Look, Make, Model, Object, OrbitCamera,
+    ParticleEmitter, ParticleSystem, PostProcess, Project, Role, Scene3d, Shape, Sketch, Sky,
+    SkyKind, TaaConfig, Terrain, TerrainLayerPreset, TerrainMaterialLayer, TerrainMaterialStack,
     TerrainSplatMap, TonemapMode, Track, VegetationField, VegetationSpeciesKind,
     VolumetricAtmosphere, VolumetricClouds, WaterSurface, WorldDecal,
     bake_scene_lightmap_with_canopies, canopy_spheres, extract_character_probes,
@@ -26,12 +26,17 @@ use rndr_pipeline::{
 };
 
 use crate::helpers::{
-    call_strings, parse_hex_color, prop_bool, prop_call, prop_f32, prop_i64, prop_str, prop_u32,
-    slot_f32, slot_str, slot_u32,
+    call_f32s, call_strings, parse_hex_color, prop_bool, prop_call, prop_f32, prop_i64, prop_slot,
+    prop_str, prop_u32, slot_f32, slot_str, slot_u32,
 };
 use crate::lower::asset::AssetBundle;
+use crate::lower::canvas3d::Canvas3dBundle;
 use crate::lower::character::CharacterBundle;
+use crate::lower::dress::{
+    self, CastLight, MirrorSpec, ObjectDress, PoseSpec, Posed, RainSpec, Sight, Wardrobe,
+};
 use crate::lower::material::MaterialBundle;
+use crate::lower::paint::{Procedural, SurfaceOptions};
 
 /// A placed procedural character or pipeline asset in a `scene3d`.
 #[derive(Debug, Clone)]
@@ -45,6 +50,7 @@ pub struct PlacedModelSpec {
     pub ring_color: Option<Color>,
     pub ring_radius: f32,
     pub on_terrain: bool,
+    pub pose: Option<PoseSpec>,
 }
 
 /// A placed posed, geared 32-part medieval CRPG hero or coastal raider (`place_hero`).
@@ -73,8 +79,9 @@ pub struct SceneClutterSpec {
 pub struct SceneEmitterSpec {
     pub name: String,
     pub kind: String,
-    pub position: Vec3,
-    pub rate: f32,
+    /// Fully set up, except for the height of the terrain.
+    pub emitter: ParticleEmitter,
+    pub burst: u32,
     pub steps: u32,
     pub on_terrain: bool,
 }
@@ -94,9 +101,17 @@ pub struct SkyPaletteOverride {
     pub fog: Option<f32>,
 }
 
-/// Post-processing overrides (vignette, contrast, saturation, DoF).
-#[derive(Debug, Clone, Copy)]
+/// Post-processing overrides (lens, film and colour grade).
+#[derive(Debug, Clone, Copy, Default)]
 pub struct PostFxOverride {
+    pub motion_blur: Option<f32>,
+    pub chromatic_aberration: Option<f32>,
+    pub film_grain: Option<f32>,
+    pub temperature: Option<f32>,
+    pub tint: Option<f32>,
+    pub lift: Option<[f32; 3]>,
+    pub gamma: Option<[f32; 3]>,
+    pub gain: Option<[f32; 3]>,
     pub vignette: Option<f32>,
     pub contrast: Option<f32>,
     pub saturation: Option<f32>,
@@ -208,8 +223,9 @@ pub struct Scene3dBundle {
     pub thatch_cottages: Vec<ThatchCottagePlacementSpec>,
     pub timber_structures: Vec<TimberPlacementSpec>,
     pub stone_ruins: Vec<RuinsPlacementSpec>,
-    pub object_surfaces: Vec<(usize, ObjectSurface)>,
     pub object_opacities: Vec<(usize, f32)>,
+    /// Glow above 1, which the document has no room for.
+    pub object_glows: Vec<(usize, f32)>,
     pub on_terrain_objects: Vec<(usize, f32)>,
     pub placed_models: Vec<PlacedModelSpec>,
     pub placed_heroes: Vec<PlacedHeroSpec>,
@@ -218,6 +234,14 @@ pub struct Scene3dBundle {
     pub taa: Option<TaaConfig>,
     pub volumetrics: Option<VolumetricAtmosphere>,
     pub probes: Vec<LightProbe>,
+    /// What is baked onto objects, and what light they throw.
+    pub dressed: Vec<ObjectDress>,
+    /// What an author should know about it. See [`crate::lint`].
+    pub notes: Vec<String>,
+    pub rain: Option<RainSpec>,
+    pub mirror: Option<MirrorSpec>,
+    /// Every `canvas3d` of the file, filled in once all of it is lowered.
+    pub canvases: Arc<BTreeMap<String, Canvas3dBundle>>,
 }
 
 /// Local bone/cube binding relative to an actor's foot anchor for live interactive animation.
@@ -488,11 +512,38 @@ impl Scene3dBundle {
             .scene)
     }
 
+    /// Same, for one picture that is `height` pixels high: only what its camera can see is
+    /// painted, and only as finely as it can see it.
+    pub fn build_still(
+        &self,
+        frame: f32,
+        height: u32,
+        materials: &BTreeMap<String, MaterialBundle>,
+        characters: &BTreeMap<String, CharacterBundle>,
+        assets: &BTreeMap<String, AssetBundle>,
+    ) -> Result<Scene3d> {
+        let still = Some(height);
+        Ok(self
+            .build(frame, still, materials, characters, assets)?
+            .scene)
+    }
+
     /// Build a complete render-ready [`PlayableScene`] with live character actor handles and
     /// separated base decals so interactive gameplay can move party formations at 60 FPS.
     pub fn build_playable_scene(
         &self,
         frame: f32,
+        materials: &BTreeMap<String, MaterialBundle>,
+        characters: &BTreeMap<String, CharacterBundle>,
+        assets: &BTreeMap<String, AssetBundle>,
+    ) -> Result<PlayableScene> {
+        self.build(frame, None, materials, characters, assets)
+    }
+
+    fn build(
+        &self,
+        frame: f32,
+        still: Option<u32>,
         materials: &BTreeMap<String, MaterialBundle>,
         characters: &BTreeMap<String, CharacterBundle>,
         assets: &BTreeMap<String, AssetBundle>,
@@ -506,9 +557,12 @@ impl Scene3dBundle {
 
         // 5. Register placed procedural characters & pipeline assets via Project::add_model.
         let mut project = Project::new(self.document.clone());
-        let mut model_cache: BTreeMap<String, Arc<Model>> = BTreeMap::new();
+        let mut model_cache = self.people(characters)?;
         let mut pipeline_cache = PipelineCache::new();
         let mut placed_transforms: Vec<(usize, usize, PlacedModelSpec, Vec3)> = Vec::new();
+        let mut before_len = self.document.objects().len();
+        let mut models = Vec::new();
+        let mut poses: BTreeMap<usize, Posed> = BTreeMap::new();
 
         for placed in &self.placed_models {
             let cache_key = format!(
@@ -559,12 +613,27 @@ impl Scene3dBundle {
                 world_pos.y += ter.height_at(world_pos.x, world_pos.z);
             }
 
-            let before_len = project.document().objects().len();
-            project
-                .add_model(model, &placed.name, world_pos)
-                .map_err(|e| anyhow::anyhow!("failed to add model '{}': {e:?}", placed.name))?;
-            let after_len = project.document().objects().len();
+            if let Some(pose) = &placed.pose {
+                let posed = pose.of(&model).map_err(|e| {
+                    anyhow::anyhow!("scene3d '{}' '{}': {e}", self.name, placed.name)
+                })?;
+                poses.insert(before_len, posed);
+            }
+            // Every bone is an object.
+            let after_len = before_len + model.bone_names().len();
+            models.push(Edit::AddModel {
+                model,
+                name: placed.name.clone(),
+                at: world_pos,
+            });
             placed_transforms.push((before_len, after_len, placed.clone(), world_pos));
+            before_len = after_len;
+        }
+        project
+            .edit(Edit::All(models))
+            .map_err(|e| anyhow::anyhow!("scene3d '{}' can't place its models: {e}", self.name))?;
+        if project.document().objects().len() != before_len {
+            bail!("scene3d '{}': a model has more parts than bones", self.name);
         }
 
         // 6. Evaluate scene at frame & apply all scene-level Wave 1-3 settings.
@@ -584,6 +653,11 @@ impl Scene3dBundle {
                 }
             }
         }
+        for &(obj_idx, glow) in &self.object_glows {
+            if let Some(cube) = scene.cubes.get_mut(obj_idx) {
+                cube.look.glow = glow;
+            }
+        }
         for &(obj_idx, opacity) in &self.object_opacities {
             if let Some(cube) = scene.cubes.get_mut(obj_idx) {
                 cube.look.opacity = opacity.clamp(0.0, 1.0);
@@ -597,16 +671,38 @@ impl Scene3dBundle {
         let mut actors: Vec<PlayableActor> = Vec::new();
         for (start_idx, end_idx, placed, world_pos) in placed_transforms {
             let yaw_rad = placed.ry_deg.to_radians();
-            if let Some(root_cube) = scene.cubes.get_mut(start_idx) {
-                root_cube.rotation = Quat::from_rotation_y(yaw_rad);
-                if (placed.scale - 1.0).abs() > 1e-4 {
-                    root_cube.scale *= placed.scale;
-                }
+            // Every bone turns and grows about the foot of the model, as the `.glb` export does.
+            let yaw = Quat::from_rotation_y(yaw_rad);
+            let posed = poses.get(&start_idx);
+            for idx in start_idx..end_idx {
+                let Some(bone) = scene.cubes.get_mut(idx) else {
+                    continue;
+                };
+                let (from_foot, rotation, scale) =
+                    match posed.and_then(|posed| posed.bones.get(idx - start_idx)) {
+                        Some(pose) => *pose,
+                        None => (bone.position - world_pos, bone.rotation, bone.scale),
+                    };
+                bone.position = world_pos + yaw * (from_foot * placed.scale);
+                bone.rotation = yaw * rotation;
+                bone.scale = scale * placed.scale;
+            }
+            let mut carried = Vec::new();
+            if let Some((color, hand)) = placed
+                .pose
+                .as_ref()
+                .and_then(|pose| pose.umbrella)
+                .zip(posed.and_then(|posed| posed.hand))
+            {
+                let hand = world_pos + yaw * (hand * placed.scale);
+                let first = scene.cubes.len();
+                scene.cubes.extend(dress::umbrella(hand, yaw, 0.14, color)?);
+                carried.extend(first..scene.cubes.len());
             }
             if placed.is_character {
                 let inv_yaw = Quat::from_rotation_y(-yaw_rad);
                 let mut bones = Vec::with_capacity(end_idx.saturating_sub(start_idx));
-                for idx in start_idx..end_idx {
+                for idx in (start_idx..end_idx).chain(carried) {
                     if let Some(cube) = scene.cubes.get(idx) {
                         bones.push(ActorBone {
                             cube_idx: idx,
@@ -649,57 +745,9 @@ impl Scene3dBundle {
             actors[0].is_ally = true;
         }
 
-        // 8. Bake PBR surface textures (128x128) and apply them to tagged primitive cubes.
-        let mut paint_cache: BTreeMap<String, Arc<PaintCanvas3d>> = BTreeMap::new();
-        for (obj_idx, surf) in &self.object_surfaces {
-            let paint = match surf {
-                ObjectSurface::Preset(preset) => {
-                    let key = format!("preset:{preset}");
-                    if let Some(p) = paint_cache.get(&key) {
-                        Arc::clone(p)
-                    } else {
-                        let graph = preset_material_graph(preset)?;
-                        let baked = graph.bake(128, 128).map_err(|e| {
-                            anyhow::anyhow!("failed to bake preset surface '{preset}': {e:?}")
-                        })?;
-                        let p = Arc::new(PaintCanvas3d::from_baked(&baked));
-                        paint_cache.insert(key, Arc::clone(&p));
-                        p
-                    }
-                }
-                ObjectSurface::Material(mat_name) => {
-                    let key = format!("mat:{mat_name}");
-                    if let Some(p) = paint_cache.get(&key) {
-                        Arc::clone(p)
-                    } else {
-                        let mb = materials.get(mat_name).ok_or_else(|| {
-                            anyhow::anyhow!(
-                                "scene3d '{}' references unknown material '{mat_name}'",
-                                self.name
-                            )
-                        })?;
-                        let baked = mb.graph.bake(128, 128).map_err(|e| {
-                            anyhow::anyhow!("failed to bake material '{mat_name}': {e:?}")
-                        })?;
-                        let p = Arc::new(PaintCanvas3d::from_baked(&baked));
-                        paint_cache.insert(key, Arc::clone(&p));
-                        p
-                    }
-                }
-            };
-            if let Some(cube) = scene.cubes.get_mut(*obj_idx) {
-                for face in [
-                    Face::Front,
-                    Face::Back,
-                    Face::Left,
-                    Face::Right,
-                    Face::Top,
-                    Face::Bottom,
-                ] {
-                    cube.surface_paint.insert(face, Arc::clone(&paint));
-                }
-            }
-        }
+        // 8. Bake PBR surfaces and `canvas3d` artwork at the true size of every face, and let
+        //    objects that shine light up what is around them.
+        self.dress_objects(&mut scene, materials, still)?;
 
         // 9. Mount all cooked `env_kit` GLBs at exact 1:1 world meters.
         for item in &env_assets_to_mount {
@@ -737,28 +785,18 @@ impl Scene3dBundle {
         let base_decals = scene.decals.clone();
         scene.decals.extend(tactical_decals);
 
-        // 11. Simulate Niagara-style particle emitters (fire / sparks) and emit into `scene.sparks`.
-        if !self.emitters.is_empty() {
-            let mut system = ParticleSystem::new();
-            let mut max_steps = 60u32;
-            for em in &self.emitters {
-                max_steps = max_steps.max(em.steps);
-                let mut pos = em.position;
-                if em.on_terrain
-                    && let Some(ter) = terrain.as_ref()
-                {
-                    pos.y += ter.height_at(pos.x, pos.z);
-                }
-                let mut emitter = match em.kind.as_str() {
-                    "fire" => ParticleEmitter::fire(pos),
-                    "sparks" => ParticleEmitter::sparks_shower(pos),
-                    other => bail!("unsupported emitter kind '{other}'"),
-                };
-                emitter.rate = em.rate;
-                let idx = system.add_emitter(emitter);
-                system.burst(idx, 24);
+        // 11. Simulate Niagara-style particle emitters and emit into `scene.sparks`.
+        for em in &self.emitters {
+            let mut emitter = em.emitter.clone();
+            if em.on_terrain
+                && let Some(ter) = terrain.as_ref()
+            {
+                emitter.origin.y += ter.height_at(emitter.origin.x, emitter.origin.z);
             }
-            for _ in 0..max_steps {
+            let mut system = ParticleSystem::new();
+            let idx = system.add_emitter(emitter);
+            system.burst(idx, em.burst);
+            for _ in 0..em.steps {
                 system.step(1.0 / 60.0);
             }
             system.emit_sparks(&mut scene.sparks);
@@ -848,6 +886,14 @@ impl Scene3dBundle {
             actors[0].is_ally = true;
         }
 
+        // 13. Let it rain, now that every light is known, and keep the lights that count.
+        if let Some(rain) = &self.rain {
+            let seconds = frame / self.document.fps().max(1) as f32;
+            rain.fall(&mut scene, seconds);
+        }
+        let camera = scene.camera;
+        dress::keep_lights(&mut scene.lights, &camera);
+
         scene.camera_cut = true;
         Ok(PlayableScene {
             name: self.name.clone(),
@@ -888,63 +934,19 @@ impl Scene3dBundle {
                 }
             }
         }
+        for &(obj_idx, glow) in &self.object_glows {
+            if let Some(cube) = scene.cubes.get_mut(obj_idx) {
+                cube.look.glow = glow;
+            }
+        }
         for &(obj_idx, opacity) in &self.object_opacities {
             if let Some(cube) = scene.cubes.get_mut(obj_idx) {
                 cube.look.opacity = opacity.clamp(0.0, 1.0);
             }
         }
 
-        // Bake surface textures onto tagged primitive cubes.
-        let mut paint_cache: BTreeMap<String, Arc<PaintCanvas3d>> = BTreeMap::new();
-        for (obj_idx, surf) in &self.object_surfaces {
-            let paint = match surf {
-                ObjectSurface::Preset(preset) => {
-                    let key = format!("preset:{preset}");
-                    if let Some(p) = paint_cache.get(&key) {
-                        Arc::clone(p)
-                    } else {
-                        let graph = preset_material_graph(preset)?;
-                        let baked = graph.bake(128, 128).map_err(|e| {
-                            anyhow::anyhow!("failed to bake preset surface '{preset}': {e:?}")
-                        })?;
-                        let p = Arc::new(PaintCanvas3d::from_baked(&baked));
-                        paint_cache.insert(key, Arc::clone(&p));
-                        p
-                    }
-                }
-                ObjectSurface::Material(mat_name) => {
-                    let key = format!("mat:{mat_name}");
-                    if let Some(p) = paint_cache.get(&key) {
-                        Arc::clone(p)
-                    } else {
-                        let mb = materials.get(mat_name).ok_or_else(|| {
-                            anyhow::anyhow!(
-                                "scene3d '{}' references unknown material '{mat_name}'",
-                                self.name
-                            )
-                        })?;
-                        let baked = mb.graph.bake(128, 128).map_err(|e| {
-                            anyhow::anyhow!("failed to bake material '{mat_name}': {e:?}")
-                        })?;
-                        let p = Arc::new(PaintCanvas3d::from_baked(&baked));
-                        paint_cache.insert(key, Arc::clone(&p));
-                        p
-                    }
-                }
-            };
-            if let Some(cube) = scene.cubes.get_mut(*obj_idx) {
-                for face in [
-                    Face::Front,
-                    Face::Back,
-                    Face::Left,
-                    Face::Right,
-                    Face::Top,
-                    Face::Bottom,
-                ] {
-                    cube.surface_paint.insert(face, Arc::clone(&paint));
-                }
-            }
-        }
+        // Bake surfaces and `canvas3d` artwork onto primitive cubes.
+        self.dress_objects(&mut scene, materials, None)?;
 
         // Mount declarative micro-clutter and 32-part geared heroes into `scene.cubes`.
         if !self.clutter_specs.is_empty()
@@ -1057,6 +1059,55 @@ impl Scene3dBundle {
         GlbSceneBuilder::export_scene(&self.name, &scene, &embedded)
     }
 
+    /// Everybody in the scene. It takes seconds to make somebody, so they are made at once.
+    fn people(
+        &self,
+        characters: &BTreeMap<String, CharacterBundle>,
+    ) -> Result<BTreeMap<String, Arc<Model>>> {
+        let wanted: BTreeMap<&str, &CharacterBundle> = (self.placed_models.iter())
+            .filter(|placed| placed.is_character)
+            .filter_map(|placed| Some((placed.target.as_str(), characters.get(&placed.target)?)))
+            .collect();
+        let make = |name: &str, who: &CharacterBundle| -> Result<Arc<Model>> {
+            let model = Model::read(who.to_glb()?)
+                .map_err(|e| anyhow::anyhow!("failed to decode GLB for '{name}': {e}"))?;
+            Ok(Arc::new(model))
+        };
+        std::thread::scope(|scope| {
+            let made: Vec<_> = (wanted.iter())
+                .map(|(name, who)| (name, scope.spawn(|| make(name, who))))
+                .collect();
+            made.into_iter()
+                .map(|(name, model)| {
+                    let model = model
+                        .join()
+                        .map_err(|_| anyhow::anyhow!("failed to make character '{name}'"))??;
+                    Ok((format!("char:{name}"), model))
+                })
+                .collect()
+        })
+    }
+
+    /// Bake what objects are made of onto them.
+    fn dress_objects(
+        &self,
+        scene: &mut Scene3d,
+        materials: &BTreeMap<String, MaterialBundle>,
+        still: Option<u32>,
+    ) -> Result<()> {
+        let sight = still.map(|high| Sight::new(&scene.camera, self.mirror.as_ref(), high));
+        let mut wardrobe = Wardrobe::new(materials, &self.canvases, sight);
+        for dress in &self.dressed {
+            if let Some(cube) = scene.cubes.get_mut(dress.index) {
+                let lights = wardrobe
+                    .put_on(dress, cube)
+                    .map_err(|e| anyhow::anyhow!("scene3d '{}': {e}", self.name))?;
+                scene.lights.extend(lights);
+            }
+        }
+        Ok(())
+    }
+
     fn apply_scene_settings(
         &self,
         scene: &mut Scene3d,
@@ -1109,6 +1160,30 @@ impl Scene3dBundle {
             if let Some(v) = pfx.vignette {
                 post.vignette = v;
             }
+            if let Some(v) = pfx.motion_blur {
+                post.motion_blur = v;
+            }
+            if let Some(v) = pfx.chromatic_aberration {
+                post.chromatic_aberration = v;
+            }
+            if let Some(v) = pfx.film_grain {
+                post.film_grain = v;
+            }
+            if let Some(v) = pfx.temperature {
+                post.temperature = v;
+            }
+            if let Some(v) = pfx.tint {
+                post.tint = v;
+            }
+            if let Some(v) = pfx.lift {
+                post.lift = v;
+            }
+            if let Some(v) = pfx.gamma {
+                post.gamma = v;
+            }
+            if let Some(v) = pfx.gain {
+                post.gain = v;
+            }
             if let Some(v) = pfx.contrast {
                 post.contrast = v;
             }
@@ -1135,17 +1210,6 @@ impl Scene3dBundle {
         scene.volumetrics = self.volumetrics;
         scene.probes = self.probes.clone();
     }
-}
-
-fn preset_material_graph(preset: &str) -> Result<MaterialGraph> {
-    Ok(match preset {
-        "cobblestone" => MaterialGraph::cobblestone(),
-        "wood_planks" => MaterialGraph::wood_planks(),
-        "brick_wall" => MaterialGraph::brick_wall(),
-        "rusted_iron" => MaterialGraph::rusted_iron(),
-        "brushed_metal" => MaterialGraph::brushed_metal(),
-        other => bail!("unsupported surface preset '{other}'"),
-    })
 }
 
 fn parse_terrain_layer_preset(s: &str) -> Result<TerrainLayerPreset> {
@@ -1442,8 +1506,12 @@ pub fn lower_scene3d(ext: &MirExtension) -> Result<Scene3dBundle> {
     let mut thatch_cottages: Vec<ThatchCottagePlacementSpec> = Vec::new();
     let mut timber_structures: Vec<TimberPlacementSpec> = Vec::new();
     let mut stone_ruins: Vec<RuinsPlacementSpec> = Vec::new();
-    let mut object_surfaces: Vec<(usize, ObjectSurface)> = Vec::new();
+    let mut dressed: Vec<ObjectDress> = Vec::new();
+    let mut notes: Vec<String> = Vec::new();
+    let mut rain: Option<RainSpec> = None;
+    let mut mirror: Option<MirrorSpec> = None;
     let mut object_opacities: Vec<(usize, f32)> = Vec::new();
+    let mut object_glows: Vec<(usize, f32)> = Vec::new();
     let mut on_terrain_objects: Vec<(usize, f32)> = Vec::new();
     let mut placed_models: Vec<PlacedModelSpec> = Vec::new();
     let mut placed_heroes: Vec<PlacedHeroSpec> = Vec::new();
@@ -1452,6 +1520,10 @@ pub fn lower_scene3d(ext: &MirExtension) -> Result<Scene3dBundle> {
     let mut taa: Option<TaaConfig> = None;
     let mut volumetrics: Option<VolumetricAtmosphere> = None;
     let mut probes: Vec<LightProbe> = Vec::new();
+
+    let mut forms: BTreeMap<String, Arc<Form>> = BTreeMap::new();
+    let first_object = project.document().objects().len();
+    let mut added: Vec<Object> = Vec::new();
 
     // First pass: capture terrain size if defined so vegetation can use it even if ordered differently.
     let mut terrain_size_hint = 64.0_f32;
@@ -1542,6 +1614,14 @@ pub fn lower_scene3d(ext: &MirExtension) -> Result<Scene3dBundle> {
                     dof_focus_distance: prop_f32(children, "dof_focus_distance"),
                     dof_aperture: prop_f32(children, "dof_aperture"),
                     dof_max_blur: prop_f32(children, "dof_max_blur"),
+                    motion_blur: prop_f32(children, "motion_blur"),
+                    chromatic_aberration: prop_f32(children, "chromatic_aberration"),
+                    film_grain: prop_f32(children, "film_grain"),
+                    temperature: prop_f32(children, "temperature"),
+                    tint: prop_f32(children, "tint"),
+                    lift: prop_rgb(children, "lift")?,
+                    gamma: prop_rgb(children, "gamma")?,
+                    gain: prop_rgb(children, "gain")?,
                 });
             }
             "terrain" => {
@@ -2077,6 +2157,24 @@ pub fn lower_scene3d(ext: &MirExtension) -> Result<Scene3dBundle> {
                         let outer = prop_f32(children, "outer_cone").unwrap_or(0.75);
                         LocalLight::spot(pos, dir, color, intensity, range, inner, outer)
                     }
+                    "area" => {
+                        let out = Vec3::new(
+                            prop_f32(children, "dx").unwrap_or(0.0),
+                            prop_f32(children, "dy").unwrap_or(0.0),
+                            prop_f32(children, "dz").unwrap_or(1.0),
+                        )
+                        .normalize_or(Vec3::Z);
+                        // It lights the side that right x up points to.
+                        let right = if out.y.abs() > 0.99 {
+                            Vec3::X
+                        } else {
+                            Vec3::Y.cross(out).normalize()
+                        };
+                        let up = out.cross(right);
+                        let width = prop_f32(children, "width").unwrap_or(1.0).max(0.01);
+                        let height = prop_f32(children, "height").unwrap_or(1.0).max(0.01);
+                        LocalLight::area(pos, right, up, width, height, color, intensity, range)
+                    }
                     other => bail!("unsupported light kind '{other}'"),
                 };
                 if let Some(false) = prop_bool(children, "shadows") {
@@ -2088,26 +2186,7 @@ pub fn lower_scene3d(ext: &MirExtension) -> Result<Scene3dBundle> {
                 }
                 lights.push(l);
             }
-            "emitter" => {
-                let name = slot_str(item, "name")?.to_string();
-                let kind = slot_str(item, "kind")?.to_string();
-                let position = Vec3::new(
-                    slot_f32(item, "x")?,
-                    slot_f32(item, "y")?,
-                    slot_f32(item, "z")?,
-                );
-                let rate = prop_f32(children, "rate").unwrap_or(55.0);
-                let steps = prop_u32(children, "steps").unwrap_or(60);
-                let on_terrain = prop_bool(children, "on_terrain").unwrap_or(false);
-                emitters.push(SceneEmitterSpec {
-                    name,
-                    kind,
-                    position,
-                    rate,
-                    steps,
-                    on_terrain,
-                });
-            }
+            "emitter" => emitters.push(lower_emitter(item, children)?),
             "decal" => {
                 let kind = slot_str(item, "kind")?;
                 let pos = Vec3::new(
@@ -2149,9 +2228,19 @@ pub fn lower_scene3d(ext: &MirExtension) -> Result<Scene3dBundle> {
                 if let Some(c) = color_opt {
                     decal = decal.with_color(c);
                 }
-                if let Some(ry_deg) = prop_f32(children, "ry") {
-                    decal = decal.with_rotation(Quat::from_rotation_y(ry_deg.to_radians()));
-                }
+                // Decals fall along their own -Y, so one for a wall has to be turned to it.
+                let onto = match prop_str(children, "facing") {
+                    None | Some("up") => Quat::IDENTITY,
+                    Some("down") => Quat::from_rotation_x(std::f32::consts::PI),
+                    Some("front") => Quat::from_rotation_arc(Vec3::Y, Vec3::Z),
+                    Some("back") => Quat::from_rotation_arc(Vec3::Y, Vec3::NEG_Z),
+                    Some("left") => Quat::from_rotation_arc(Vec3::Y, Vec3::NEG_X),
+                    Some("right") => Quat::from_rotation_arc(Vec3::Y, Vec3::X),
+                    Some(other) => bail!("unsupported decal facing '{other}'"),
+                };
+                let turned = |name: &str| prop_f32(children, name).unwrap_or(0.0).to_radians();
+                let own = Quat::from_euler(EulerRot::YXZ, turned("ry"), turned("rx"), turned("rz"));
+                decal = decal.with_rotation(onto * own);
                 if let Some(v) = prop_f32(children, "opacity") {
                     decal = decal.with_opacity(v);
                 }
@@ -2625,7 +2714,32 @@ pub fn lower_scene3d(ext: &MirExtension) -> Result<Scene3dBundle> {
                 };
                 let ring_radius = prop_f32(children, "ring_radius").unwrap_or(0.65);
                 let on_terrain = prop_bool(children, "on_terrain").unwrap_or(false);
+                let umbrella = match prop_str(children, "umbrella") {
+                    Some(hex) => {
+                        let clear = prop_f32(children, "umbrella_opacity").unwrap_or(1.0);
+                        Some(parse_hex_color(hex)?.with_alpha(clear.clamp(0.0, 1.0)))
+                    }
+                    None => None,
+                };
+                let clip = match prop_str(children, "pose") {
+                    Some("rest") => None,
+                    Some(clip) => Some(clip.to_owned()),
+                    // Nobody stands with their arms out, unless they are asked to.
+                    None => is_character.then(|| "idle".to_owned()),
+                };
+                if clip.is_none() && umbrella.is_some() {
+                    bail!("'{name}' needs a pose other than rest to hold an umbrella");
+                }
+                if !is_character && clip.is_some() {
+                    bail!("asset '{name}' has no poses, only characters do");
+                }
+                let pose = clip.map(|clip| PoseSpec {
+                    clip,
+                    phase: prop_f32(children, "pose_phase").unwrap_or(0.0),
+                    umbrella,
+                });
                 placed_models.push(PlacedModelSpec {
+                    pose,
                     name,
                     target,
                     is_character,
@@ -2681,6 +2795,15 @@ pub fn lower_scene3d(ext: &MirExtension) -> Result<Scene3dBundle> {
                 if let Some(v) = prop_f32(children, "silver_lining") {
                     clouds.silver_lining = v;
                 }
+                for (name, tint) in [
+                    ("ambient_color", &mut clouds.ambient_tint),
+                    ("sun_color", &mut clouds.sun_tint),
+                ] {
+                    if let Some(hex) = prop_str(children, name) {
+                        let c = parse_hex_color(hex)?;
+                        *tint = [c.r, c.g, c.b].map(|side| side.powf(2.2));
+                    }
+                }
                 atmo.clouds = clouds;
                 volumetrics = Some(atmo);
             }
@@ -2714,6 +2837,46 @@ pub fn lower_scene3d(ext: &MirExtension) -> Result<Scene3dBundle> {
                 }
                 atmo.mist = mist;
                 volumetrics = Some(atmo);
+            }
+            "rain" => {
+                rain = Some(RainSpec {
+                    drops: prop_u32(children, "drops").unwrap_or(2500),
+                    center: [
+                        prop_f32(children, "x").unwrap_or(0.0),
+                        prop_f32(children, "z").unwrap_or(0.0),
+                    ],
+                    size: Vec3::new(
+                        prop_f32(children, "width").unwrap_or(10.0).max(0.1),
+                        prop_f32(children, "height").unwrap_or(8.0).max(0.1),
+                        prop_f32(children, "depth").unwrap_or(20.0).max(0.1),
+                    ),
+                    length: prop_f32(children, "length").unwrap_or(0.28).max(0.005),
+                    thickness: prop_f32(children, "thickness").unwrap_or(0.0022).max(5e-4),
+                    color: match prop_str(children, "color") {
+                        Some(hex) => parse_hex_color(hex)?,
+                        None => Color::rgb(0.72, 0.80, 0.92),
+                    },
+                    opacity: prop_f32(children, "opacity").unwrap_or(0.40),
+                    slant: prop_f32(children, "slant").unwrap_or(3.0),
+                    splashes: prop_u32(children, "splashes").unwrap_or(260),
+                    ground: prop_f32(children, "ground").unwrap_or(0.0),
+                    seed: prop_u32(children, "seed").unwrap_or(7),
+                });
+            }
+            "mirror" => {
+                mirror = Some(MirrorSpec {
+                    level: prop_f32(children, "level").unwrap_or(0.0),
+                    strength: prop_f32(children, "strength")
+                        .unwrap_or(1.0)
+                        .clamp(0.0, 4.0),
+                    ripples: prop_f32(children, "ripples")
+                        .unwrap_or(0.25)
+                        .clamp(0.0, 1.0),
+                    max_roughness: prop_f32(children, "max_roughness")
+                        .unwrap_or(0.75)
+                        .clamp(0.05, 1.0),
+                    samples: prop_u32(children, "samples").unwrap_or(32),
+                });
             }
             "probe" => {
                 let kind = slot_str(item, "kind")?;
@@ -2782,6 +2945,8 @@ pub fn lower_scene3d(ext: &MirExtension) -> Result<Scene3dBundle> {
                     "sphere" => Shape::Sphere,
                     "cylinder" => Shape::Cylinder,
                     "plane" => Shape::Plane,
+                    // Drawn below, once its corners are known.
+                    "outline" => Shape::Cube,
                     other => bail!("unsupported 3D object kind '{other}'"),
                 };
                 let color = match prop_str(children, "color") {
@@ -2799,8 +2964,24 @@ pub fn lower_scene3d(ext: &MirExtension) -> Result<Scene3dBundle> {
                 let ry = prop_f32(children, "ry").unwrap_or(0.0);
                 let rz = prop_f32(children, "rz").unwrap_or(0.0);
 
+                let mut size = Vec3::new(sx, sy, sz);
+                let mut shape = shape;
+                if slot_str(item, "kind")? == "outline" {
+                    let form = lower_outline(children)
+                        .map_err(|e| anyhow::anyhow!("outline '{name}': {e}"))?;
+                    size *= form.size();
+                    shape = Shape::Made(shared_form(&mut forms, form));
+                } else if let Some(bevel) = prop_f32(children, "bevel").filter(|b| *b > 0.0) {
+                    if shape != Shape::Cube {
+                        bail!("object '{name}': only a cube can have a bevel");
+                    }
+                    let form = dress::bevelled_box(size, bevel)
+                        .map_err(|e| anyhow::anyhow!("object '{name}': {e}"))?;
+                    size = form.size();
+                    shape = Shape::Made(shared_form(&mut forms, form));
+                }
                 let mut obj = Object::new(shape, name, color);
-                obj.scale = Track::new(Vec3::new(sx, sy, sz));
+                obj.scale = Track::new(size);
                 if rx.abs() > 1e-6 || ry.abs() > 1e-6 || rz.abs() > 1e-6 {
                     obj.rotation = Track::new(Vec3::new(rx, ry, rz));
                 }
@@ -2818,7 +2999,9 @@ pub fn lower_scene3d(ext: &MirExtension) -> Result<Scene3dBundle> {
                     has_look = true;
                 }
                 if let Some(g) = prop_f32(children, "glow") {
+                    // Over 1 is brighter than white paper, as a lamp is.
                     look.glow = g.clamp(0.0, 1.0);
+
                     has_look = true;
                 }
                 if let Some(s) = prop_f32(children, "shine") {
@@ -2859,11 +3042,71 @@ pub fn lower_scene3d(ext: &MirExtension) -> Result<Scene3dBundle> {
                 pos_keys.dedup_by_key(|k| k.frame);
                 obj.position = Track::with_keys(pos_keys);
 
-                let obj_idx = project.document().objects().len();
-                if let Some(preset) = prop_str(children, "surface") {
-                    object_surfaces.push((obj_idx, ObjectSurface::Preset(preset.to_string())));
-                } else if let Some(mat) = prop_str(children, "material") {
-                    object_surfaces.push((obj_idx, ObjectSurface::Material(mat.to_string())));
+                let obj_idx = first_object + added.len();
+                let surface = match (
+                    prop_str(children, "surface"),
+                    prop_str(children, "material"),
+                ) {
+                    (Some(preset), _) => Some(ObjectSurface::Preset(preset.to_string())),
+                    (None, Some(mat)) => Some(ObjectSurface::Material(mat.to_string())),
+                    (None, None) => None,
+                };
+                let canvas = prop_str(children, "canvas").map(str::to_owned);
+                let cast_light = prop_f32(children, "cast_light").map(|intensity| CastLight {
+                    intensity: intensity.max(0.0),
+                    range: prop_f32(children, "cast_range").unwrap_or(8.0).max(0.1),
+                });
+                let own_color = matches!(&surface, Some(ObjectSurface::Preset(name))
+                    if Procedural::from_name(name).is_some());
+                if surface.is_some() {
+                    for (set, fix) in [
+                        ("color", "use `tint` to colour it"),
+                        (
+                            "roughness",
+                            "use `wetness`, or set it on a layer of the material",
+                        ),
+                        ("metallic", "set it on a layer of the material"),
+                    ] {
+                        let works = set == "color" && own_color;
+                        if prop_slot(children, set).is_some() && !works {
+                            notes.push(format!(
+                                "`{set}` does nothing on an object with a surface or material: {fix}"
+                            ));
+                        }
+                    }
+                } else if ["texture_size", "tile", "wetness", "grime", "tint"]
+                    .iter()
+                    .any(|name| prop_slot(children, name).is_some())
+                {
+                    notes.push(format!(
+                        "object '{name}' has no surface or material for `tile`, `wetness`, \
+                         `grime`, `tint` or `texture_size` to change"
+                    ));
+                }
+                if surface.is_some() || canvas.is_some() || cast_light.is_some() {
+                    dressed.push(ObjectDress {
+                        index: obj_idx,
+                        surface,
+                        options: SurfaceOptions {
+                            texture_size: prop_u32(children, "texture_size"),
+                            tile: prop_f32(children, "tile").filter(|tile| *tile > 0.0),
+                            wetness: prop_f32(children, "wetness").unwrap_or(0.0).clamp(0.0, 1.0),
+                            grime: prop_f32(children, "grime").unwrap_or(0.0).clamp(0.0, 1.0),
+                            tint: match prop_str(children, "tint") {
+                                Some(hex) => Some(parse_hex_color(hex)?),
+                                None => None,
+                            },
+                        },
+                        color: prop_str(children, "color").map(|_| color),
+                        canvas,
+                        canvas_faces: dress::parse_faces(
+                            prop_str(children, "canvas_face").unwrap_or("front"),
+                        )?,
+                        cast_light,
+                    });
+                }
+                if let Some(glow) = prop_f32(children, "glow").filter(|glow| *glow > 1.0) {
+                    object_glows.push((obj_idx, glow.min(16.0)));
                 }
                 if let Some(op) = prop_f32(children, "opacity") {
                     object_opacities.push((obj_idx, op));
@@ -2872,9 +3115,7 @@ pub fn lower_scene3d(ext: &MirExtension) -> Result<Scene3dBundle> {
                     on_terrain_objects.push((obj_idx, y));
                 }
 
-                project.edit(Edit::Add(Box::new(obj))).map_err(|e| {
-                    anyhow::anyhow!("scene3d '{}' add object failed: {e:?}", ext.name)
-                })?;
+                added.push(obj);
             }
             _ => {}
         }
@@ -2882,7 +3123,7 @@ pub fn lower_scene3d(ext: &MirExtension) -> Result<Scene3dBundle> {
 
     Ok(Scene3dBundle {
         name: ext.name.clone(),
-        document: project.document().clone(),
+        document: with_objects(project, added, &ext.name)?,
         camera,
         sky_kind,
         sky_palette,
@@ -2914,8 +3155,13 @@ pub fn lower_scene3d(ext: &MirExtension) -> Result<Scene3dBundle> {
         thatch_cottages,
         timber_structures,
         stone_ruins,
-        object_surfaces,
+        dressed,
+        notes,
+        rain,
+        mirror,
+        canvases: Arc::default(),
         object_opacities,
+        object_glows,
         on_terrain_objects,
         placed_models,
         placed_heroes,
@@ -2924,6 +3170,182 @@ pub fn lower_scene3d(ext: &MirExtension) -> Result<Scene3dBundle> {
         taa,
         volumetrics,
         probes,
+    })
+}
+
+/// Add `objects` in one step. Every step copies the document, so that it can be undone, and
+/// a step for each object takes four times as long for a scene that is twice as large.
+fn with_objects(mut project: Project, objects: Vec<Object>, scene: &str) -> Result<Document> {
+    let add = |object: &Object| Edit::Add(Box::new(object.clone()));
+    let Err(error) = project.edit(Edit::All(objects.iter().map(add).collect())) else {
+        return Ok(project.document().clone());
+    };
+    // Which one was it?
+    let refused = objects
+        .iter()
+        .find_map(|object| Some((object, project.edit(add(object)).err()?)));
+    match refused {
+        Some((object, error)) => bail!("scene3d '{scene}' object '{}': {error}", object.name),
+        None => bail!("scene3d '{scene}' add objects failed: {error}"),
+    }
+}
+
+/// A shape that is the same as one before is that one, so the engine draws them together.
+fn shared_form(forms: &mut BTreeMap<String, Arc<Form>>, form: Form) -> Arc<Form> {
+    let key = format!("{form:?}");
+    Arc::clone(forms.entry(key).or_insert_with(|| Arc::new(form)))
+}
+
+/// An `rgb(r, g, b)` call of plain numbers.
+fn prop_rgb(items: &[Item], name: &str) -> Result<Option<[f32; 3]>> {
+    let Some(call) = prop_call(items, name) else {
+        return Ok(None);
+    };
+    match call_f32s(call)?[..] {
+        [r, g, b] => Ok(Some([r, g, b])),
+        _ => bail!("{name} needs three numbers: rgb(r, g, b)"),
+    }
+}
+
+/// A shape that is drawn corner by corner.
+fn lower_outline(items: &[Item]) -> Result<Form> {
+    let mut outline = Vec::new();
+    let mut holes: BTreeMap<u32, Vec<Corner>> = BTreeMap::new();
+    for item in items {
+        let Item::Clause {
+            clause, children, ..
+        } = item
+        else {
+            continue;
+        };
+        if clause != "corner" && clause != "hole_corner" {
+            continue;
+        }
+        let corner = Corner {
+            at: [slot_f32(item, "x")?, slot_f32(item, "y")?],
+            round: prop_f32(children, "round").unwrap_or(0.0).clamp(0.0, 1.0),
+        };
+        if clause == "corner" {
+            outline.push(corner);
+        } else {
+            holes
+                .entry(slot_u32(item, "hole")?)
+                .or_default()
+                .push(corner);
+        }
+    }
+    Form::new(Sketch {
+        outline,
+        holes: holes.into_values().collect(),
+        make: match prop_str(items, "make") {
+            Some("lying") => Make::Lying,
+            Some("spun") => Make::Spun,
+            _ => Make::Standing,
+        },
+        thick: prop_f32(items, "thickness").unwrap_or(0.1),
+        soft: prop_f32(items, "soft").unwrap_or(0.0).clamp(0.0, 1.0),
+    })
+    .map_err(|e| anyhow::anyhow!("{e}"))
+}
+
+fn lower_emitter(item: &Item, children: &[Item]) -> Result<SceneEmitterSpec> {
+    let kind = slot_str(item, "kind")?.to_string();
+    let origin = Vec3::new(
+        slot_f32(item, "x")?,
+        slot_f32(item, "y")?,
+        slot_f32(item, "z")?,
+    );
+    let extent = prop_f32(children, "extent");
+    let (mut emitter, burst, steps) = match kind.as_str() {
+        "fire" => (ParticleEmitter::fire(origin), 24, 60),
+        "sparks" => (ParticleEmitter::sparks_shower(origin), 24, 60),
+        "smoke" => (ParticleEmitter::smoke(origin), 0, 300),
+        "steam" => {
+            let mut steam = ParticleEmitter::smoke(origin);
+            // Thin, pale, and quick to go.
+            for stop in &mut steam.color_over_life.stops {
+                let fade = stop.color.a * 0.30;
+                stop.color = Color::rgb(0.82, 0.84, 0.88).with_alpha(fade);
+            }
+            steam.lifetime = [1.6, 3.2];
+            steam.rate = 26.0;
+            (steam, 0, 300)
+        }
+        "snow" => {
+            let snow = ParticleEmitter::snow(origin, extent.unwrap_or(6.0));
+            (snow, 0, 420)
+        }
+        "magic" => (ParticleEmitter::magic_vortex(origin), 0, 180),
+        other => bail!("unsupported emitter kind '{other}'"),
+    };
+    // What these two did before they could be set.
+    if matches!(kind.as_str(), "fire" | "sparks") {
+        emitter.rate = 55.0;
+    }
+    if let Some(v) = prop_f32(children, "rate") {
+        emitter.rate = v.max(0.0);
+    }
+    if let Some(v) = prop_u32(children, "max_particles") {
+        emitter.max_particles = v as usize;
+    }
+    if let Some(v) = prop_f32(children, "lifetime") {
+        emitter.lifetime = [v * 0.7, v * 1.3];
+    }
+    if let Some(v) = prop_f32(children, "speed") {
+        emitter.speed = [v * 0.7, v * 1.3];
+    }
+    if let Some(v) = prop_f32(children, "gravity") {
+        emitter.gravity = Vec3::new(0.0, v, 0.0);
+    }
+    if let Some(v) = prop_f32(children, "drag") {
+        emitter.drag = v;
+    }
+    if let Some(v) = prop_f32(children, "turbulence") {
+        emitter.turbulence = v;
+    }
+    if let Some(v) = prop_f32(children, "glow") {
+        emitter.glow = v;
+    }
+    if let Some(v) = prop_u32(children, "seed") {
+        emitter.seed = u64::from(v);
+    }
+    if let Some(floor) = prop_f32(children, "floor") {
+        emitter.floor_y = Some(floor);
+    }
+    let toward = Vec3::new(
+        prop_f32(children, "dx").unwrap_or(0.0),
+        prop_f32(children, "dy").unwrap_or(0.0),
+        prop_f32(children, "dz").unwrap_or(0.0),
+    );
+    if toward.length_squared() > 1e-6 {
+        emitter.direction = toward.normalize();
+    }
+    if let Some(v) = extent.filter(|_| kind != "snow") {
+        emitter.shape = EmitterShape::Box {
+            half_extents: Vec3::new(v, v * 0.1, v),
+        };
+    }
+    if let Some(v) = prop_f32(children, "size") {
+        for stop in &mut emitter.size_over_life.stops {
+            stop.size *= v;
+        }
+    }
+    let color = match prop_str(children, "color") {
+        Some(hex) => Some(parse_hex_color(hex)?),
+        None => None,
+    };
+    let opacity = prop_f32(children, "opacity").unwrap_or(1.0);
+    for stop in &mut emitter.color_over_life.stops {
+        let alpha = (stop.color.a * opacity).clamp(0.0, 1.0);
+        stop.color = color.unwrap_or(stop.color).with_alpha(alpha);
+    }
+    Ok(SceneEmitterSpec {
+        name: slot_str(item, "name")?.to_string(),
+        kind,
+        emitter,
+        burst: prop_u32(children, "burst").unwrap_or(burst),
+        steps: prop_u32(children, "steps").unwrap_or(steps),
+        on_terrain: prop_bool(children, "on_terrain").unwrap_or(false),
     })
 }
 

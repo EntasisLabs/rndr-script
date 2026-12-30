@@ -1,1083 +1,568 @@
 #!/usr/bin/env python3
-"""Authoring helper: emits the plain-.gr Tokyo night scenes in this folder.
+"""Writes the plain-.gr Tokyo night scenes in this folder.
 
-.gr has no loops, so repetitive geometry (windows, kanji strokes, rain) is
-unrolled here. Everything the renderer sees is ordinary rndr-script syntax.
+.gr has no loops, so this unrolls what repeats: floors, windows, wires. Everything
+the renderer sees is ordinary rndr-script syntax.
 
-Usage: python3 generate.py [out_dir]     (needs Pillow, numpy, fonttools, shapely, Noto Sans CJK)
+Usage: python3 generate.py [out_dir]     (standard library only)
 """
 import math, random, sys
 from pathlib import Path
-import numpy as np
-from PIL import Image, ImageDraw, ImageFont
-from fontTools.pens.recordingPen import DecomposingRecordingPen
-from fontTools.ttLib import TTCollection
-from shapely.affinity import rotate, scale as stretch
-from shapely.geometry import Polygon, box as rect
-from shapely.ops import unary_union
 
-FONT = "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc"
-ENUMS = {"surface"}
+BARE = {"surface", "canvas_face", "make", "pose", "facing", "align"}
 
 
-def cover(ink):
-    """Greedy largest-rectangle cover of a square bitmap, in units of its side."""
-    res = len(ink)
-    todo, out = ink.copy(), []
-    while todo.any():
-        best, top = 0, None
-        for r0 in range(res):
-            if not todo[r0].any():
-                continue
-            wall = np.ones(res, bool)
-            for r1 in range(r0, res):
-                wall &= ink[r1]
-                if not wall.any():
-                    break
-                c = 0
-                while c < res:
-                    if wall[c]:
-                        e = c
-                        while e < res and wall[e]:
-                            e += 1
-                        gain = int(todo[r0:r1 + 1, c:e].sum())
-                        if gain > best:
-                            best, top = gain, (r0, r1 + 1, c, e)
-                        c = e
-                    else:
-                        c += 1
-        r0, r1, c0, c1 = top
-        todo[r0:r1, c0:c1] = False
-        # x, y centre from the middle of the em box, then width and height, in ems
-        out.append((((c0 + c1) / 2) / res - .5, .5 - ((r0 + r1) / 2) / res, (c1 - c0) / res, (r1 - r0) / res))
-    return out
+def props(kw):
+    out = []
+    for k, v in kw.items():
+        if v is None:
+            continue
+        if isinstance(v, bool):
+            v = str(v).lower()
+        elif isinstance(v, float):
+            v = f"{v:.4f}".rstrip("0")
+            v += "0" if v.endswith(".") else ""
+        elif isinstance(v, str) and k not in BARE:
+            v = f'"{v}"'
+        out.append(f"{k}: {v}")
+    return " ".join(out)
 
 
-def glyph_rects(ch, res, cache={}):
-    """Cover a glyph bitmap with as few (overlapping) rectangles as possible."""
-    if (ch, res) in cache:
-        return cache[ch, res]
-    big = res * 8
-    font = ImageFont.truetype(FONT, big, index=0)
-    im = Image.new("L", (big * 2, big * 2))
-    ImageDraw.Draw(im).text((big // 2, big // 4), ch, font=font, fill=255)
-    box = im.getbbox()
-    if not box:
-        return []
-    cx, cy = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
-    if ch in "ー、。・":
-        cx, cy = big, big * 0.98
-    im = im.crop((int(cx - big / 2), int(cy - big / 2), int(cx + big / 2), int(cy + big / 2)))
-    ink = np.asarray(im.resize((res, res), Image.BOX)) > 118
-    out = cover(ink)
-    cache[ch, res] = out
-    return out
+# ── artwork, in centimetres ─────────────────────────────────────────────────
+ART = {}
 
 
-def glyph_shape(ch, turned=False, squash=1.0, tol=.007, cache={}):
-    """The font's own outline as a shapely shape, in ems, centred on the em box."""
-    key = (ch, turned, squash, tol)
-    if key in cache:
-        return cache[key]
-    if "font" not in cache:
-        f = TTCollection(FONT).fonts[0]
-        cache["font"] = f.getBestCmap(), f.getGlyphSet()
-    names, glyphs = cache["font"]
-    pen, rings, cur = DecomposingRecordingPen(glyphs), [], []
-    glyphs[names[ord(ch)]].draw(pen)
-    for op, a in pen.value:
-        if op == "moveTo":
-            cur = [a[0]]
-        elif op == "lineTo":
-            cur.append(a[0])
-        elif op == "curveTo":
-            q = [cur[-1], *a]
-            cur += [tuple(sum(c * v[k] for c, v in zip(((1 - t) ** 3, 3 * (1 - t) ** 2 * t, 3 * (1 - t) * t * t, t ** 3), q)) for k in (0, 1)) for t in (i / 6 for i in range(1, 7))]
-        elif op == "closePath":
-            rings.append(cur)
-    wound = [(sum(r[i - 1][0] * r[i][1] - r[i][0] * r[i - 1][1] for i in range(len(r))), Polygon(r).buffer(0)) for r in rings]
-    big = max(wound, key=lambda w: abs(w[0]))[0]
-    g = unary_union([q for a, q in wound if a * big > 0]).difference(unary_union([q for a, q in wound if a * big < 0]))
-    g = stretch(g.simplify(tol * 1000), .001, .001, origin=(0, 0))
-    b = g.bounds
-    g = Polygon() if g.is_empty else unary_union([g]).buffer(0)
-    from shapely.affinity import translate
-    g = translate(g, -.5, -.38) if ch not in "ー、。・" else translate(g, -(b[0] + b[2]) / 2, -(b[1] + b[3]) / 2)
-    if turned:
-        g = rotate(g, -90, origin=(0, 0))
-    cache[key] = stretch(g, squash, 1, origin=(0, 0))
-    return cache[key]
+def canvas(name, w, h, res, *lines, **kw):
+    head = props(dict(width=float(w), height=float(h), resolution=float(res), font="Noto Sans CJK JP", **kw))
+    ART[name] = (w / 100, h / 100, f"canvas3d {name} {{\n    " + "\n    ".join([head, *lines]) + "\n}\n")
 
 
-def solid_parts(g):
-    """Extruded parts cannot have holes, so slice through each hole until none are left."""
-    if g.is_empty:
-        return []
-    if g.geom_type != "Polygon":
-        return [q for h in g.geoms for q in solid_parts(h)]
-    if g.area < 2e-4:
-        return []
-    if not g.interiors:     # pull corners that merely touch apart: the engine rejects them
-        g = g.buffer(-.0015, join_style=2).simplify(.003)
-        if g.geom_type != "Polygon":
-            return [q for h in g.geoms for q in solid_parts(h)]
-        g = Polygon([(round(x, 4), round(y, 4)) for x, y in g.exterior.coords])
-        return [g] if g.is_valid and g.area > 2e-4 else []
-    c, b = Polygon(g.interiors[0]).representative_point().x, g.bounds
-    return solid_parts(g.intersection(rect(b[0] - 1, b[1] - 1, c, b[3] + 1))) + solid_parts(g.intersection(rect(c, b[1] - 1, b[2] + 1, b[3] + 1)))
+def rect(x, y, w, h, **kw): return f"rect {x:.1f} {y:.1f} {w:.1f} {h:.1f} {{ {props(kw)} }}"
+def circle(x, y, r, **kw): return f"circle {x:.1f} {y:.1f} {r:.1f} {{ {props(kw)} }}"
+def line(a, b, c, d, **kw): return f"line {a:.1f} {b:.1f} {c:.1f} {d:.1f} {{ {props(kw)} }}"
+def text(t, x, y, **kw): return f'text "{t}" at {x:.1f} {y:.1f} {{ {props(kw)} }}'
 
 
-def filling(g, res=44, k=6):
-    """Rectangles that stay strictly inside a glowing letter's outline tubes."""
-    im = Image.new("L", (res * k, res * k))
-    draw, px = ImageDraw.Draw(im), lambda c: [((x / 1.1 + .5) * res * k, (.5 - y / 1.1) * res * k) for x, y in c]
-    g = g.buffer(-.012)
-    for q in ([] if g.is_empty else g.geoms if g.geom_type != "Polygon" else [g]):
-        draw.polygon(px(q.exterior.coords), fill=255)
-        for h in q.interiors:
-            draw.polygon(px(h.coords), fill=0)
-    return [tuple(1.1 * v for v in r) for r in cover(np.asarray(im.resize((res, res), Image.BOX)) > 250)]
+def blade(name, words, bg, fg, size=62, neon=0.0, edge=None, to=None, small=None):
+    """An upright sign that sticks out of a wall."""
+    n = len(words)
+    w, h = size * 1.5, size * 1.12 * n + size * (1.5 if small else .8)
+    art = [rect(0, 0, w, h, color=bg, to_color=to)]
+    if edge:
+        art.append(rect(6, 6, w - 12, h - 12, color=edge, stroke=3.0, round=8.0, neon=5.0))
+    art.append(text(words, w / 2, size * .56 * n + size * .4, size=float(size), vertical=True, weight=900, color=fg, neon=neon or None))
+    if small:
+        art += [rect(8, h - size * .95, w - 16, size * .72, color=fg, round=4.0), text(small, w / 2, h - size * .59, size=size * .42, weight=900, color=bg)]
+    canvas(name, w, h, 3.2, *art, "grime 0.18", roughness=.3)
+
+
+def board(name, w, h, bg, *art, to=None, grime=.18):
+    canvas(name, w, h, 3.0, rect(0, 0, w, h, color=bg, to_color=to), *art, f"grime {grime}", roughness=.3)
+
+
+blade("Izakaya", "居酒屋", "#8a0f12", "#fff1d8", neon=2.0, small="2F")
+blade("Karaoke", "カラオケ", "#12061f", "#ff4fa3", neon=6.0, edge="#46d8ff")
+blade("Ramen", "ラーメン", "#ffb400", "#a30b0b", small="24H")
+blade("Yakitori", "焼鳥", "#f4ead2", "#1a1410", size=74, small="炭火")
+blade("Pharmacy", "薬", "#0c8f4a", "#ffffff", size=96, to="#0a6b86")
+blade("Hotel", "ホテル", "#0b1a4a", "#dfe9ff", neon=4.0, edge="#8fb4ff", small="空室")
+blade("Bar", "酒場", "#07060a", "#ff5a2a", neon=6.0, edge="#ff5a2a")
+blade("Sushi", "寿司", "#fbf7ec", "#0c2f7a", size=84, small="江戸前")
+blade("Manga", "漫画喫茶", "#0e5fc4", "#fff36b", small="個室")
+blade("Pachinko", "パチンコ", "#d10a3c", "#fff6c2", neon=4.0, edge="#ffe45c", to="#7a12a8")
+blade("Curry", "カレー", "#ff7a00", "#fffbe6", small="380円")
+blade("Dentist", "歯科", "#eef6fb", "#1470b8", size=78, small="3F")
+blade("Massage", "整体", "#12302a", "#9dffcf", neon=4.0, edge="#9dffcf")
+blade("Soba", "そば", "#22314f", "#fff7e0", size=84, small="手打")
+
+board("Konbini", 520, 62, "#f7f9f8", rect(0, 0, 520, 12, color="#e4002b"), rect(0, 50, 520, 12, color="#0a8f4d"),
+      text("サンライズマート", 262, 31, size=30.0, weight=900, color="#0a5d38"), text("24", 484, 31, size=26.0, weight=900, color="#e4002b"))
+board("RamenTop", 460, 80, "#b3130f", text("博多とんこつラーメン", 230, 40, size=44.0, weight=900, color="#ffe9b0"), to="#7c0808")
+board("IzakayaTop", 460, 80, "#20130c", text("大衆酒場 まるよし", 230, 40, size=48.0, weight=900, color="#ffd28a", neon=3.0))
+board("GameTop", 460, 90, "#130a36", text("GAME PALACE", 230, 45, size=58.0, weight=900, color="#ff3fd0", neon=6.0), rect(8, 8, 444, 74, color="#3fe6ff", stroke=3.0, round=12.0, neon=5.0))
+board("DrugTop", 460, 80, "#ffe600", text("ドラッグストア 激安", 230, 40, size=46.0, weight=900, color="#d8002c"))
+board("CafeTop", 460, 70, "#1b2a24", text("喫茶 ルノワール", 230, 35, size=40.0, color="#f3e6c4"))
+board("Lcd", 640, 360, "#071a4d", circle(470, 170, 150, color="#ff6fb0", to_color="#ffb36b", blur=20.0), circle(520, 120, 60, color="#fff2c8", blur=8.0),
+      text("東京", 160, 130, size=150.0, weight=900, color="#ffffff", neon=5.0), text("TOKYO NIGHT LIVE", 190, 245, size=40.0, weight=900, color="#7fe9ff"),
+      text("今夜 20:00 新宿", 170, 300, size=34.0, weight=700, color="#ffd24a"), to="#5b1a8c", grime=.02)
+
+FLOORS = ["2F 個室居酒屋 花", "3F カラオケ館", "4F BAR moon", "5F 麻雀 東風", "6F 占いの館"]
+canvas("Directory", 110, 300, 3.4, *[a for i, (t, c) in enumerate(zip(FLOORS, ["#c8102e", "#0050b5", "#111111", "#0a7d3c", "#6a1b9a"]))
+       for a in (rect(4, 4 + i * 59, 102, 55, color=c), text(t[:2], 18, 24 + i * 59, size=20.0, weight=900, color="#ffffff"), text(t[3:], 55, 43 + i * 59, size=min(20.0, 95 / len(t[3:]) * 1.05), weight=900, color="#ffffff"))],
+       background="#e8e8e8", roughness=.3)
+
+for i, (lit, warm) in enumerate(((.62, .75), (.45, .3), (.8, .15), (.34, .9))):
+    canvas(f"Win{i}", 600, 190, 2.0, f"windows 5 1 {{ lit: {lit} warmth: {warm} seed: {11 + i * 7} fill_x: 0.9 fill_y: 0.93 frame_color: \"#23252a\" }}", "grime 0.35", background="#1b1c1f", roughness=.12)
+canvas("Office", 800, 200, 2.0, 'windows 8 1 { lit: 0.7 warmth: 0.05 seed: 77 fill_x: 0.97 fill_y: 0.95 frame_color: "#14171c" }', background="#14171c", roughness=.08)
+
+canvas("Store", 520, 230, 3.4, "shelves 5 { x: 0.0 y: 26.0 w: 520.0 h: 190.0 seed: 4 }", rect(0, 0, 520, 26, color="#ffffff"),
+       *[rect(x - 3, 0, 6, 230, color="#c9ced2", metallic=.8, roughness=.3) for x in (3, 130, 260, 390, 517)], rect(196, 0, 128, 230, color="#dff2f5", opacity=.45),
+       text("新発売", 60, 60, size=34.0, weight=900, color="#ffffff", rotate=-6.0), rect(0, 222, 520, 8, color="#50555a"), background="#f5f6ee", roughness=.08)
+canvas("Eatery", 460, 230, 3.4, rect(0, 0, 460, 230, color="#f0a04a", to_color="#7a3a12"), *[rect(12 + i * 74, 78, 58, 120, color="#ffd89a", to_color="#c87a30") for i in range(6)],
+       *[line(12 + i * 74, 138, 70 + i * 74, 138, color="#3a1c0c", stroke=4.0) for i in range(6)], *[line(41 + i * 74, 78, 41 + i * 74, 198, color="#3a1c0c", stroke=4.0) for i in range(6)],
+       *[rect(20 + i * 62, 34, 44, 34, color="#fff6e2") for i in range(7)], *[text(t, 42 + i * 62, 51, size=15.0, weight=900, color="#7a0c0c") for i, t in enumerate(("醤油", "味噌", "塩", "餃子", "炒飯", "麦酒", "唐揚"))],
+       rect(0, 0, 460, 22, color="#2a150b"), rect(0, 198, 460, 32, color="#2a150b"), *[rect(i * 74, 22, 9, 180, color="#2a150b") for i in range(7)], "grime 0.3", roughness=.2)
+canvas("Arcade", 460, 230, 3.4, rect(0, 0, 460, 230, color="#ff5ac8", to_color="#4a1a9c"), *[rect(14 + i * 74, 60, 60, 140, color=c, to_color="#101030", round=6.0) for i, c in enumerate(("#ffe45c", "#46d8ff", "#ff7a3c", "#7dff8a", "#ff5a8a", "#c8a0ff"))],
+       *[rect(20 + i * 74, 72, 48, 54, color="#fffef0", round=4.0) for i in range(6)], *[circle(34 + i * 74, 104, 10, color="#ff8ab8") for i in range(6)], *[circle(52 + i * 74, 108, 9, color="#ffd24a") for i in range(6)],
+       text("クレーンゲーム", 230, 32, size=36.0, weight=900, color="#ffffff", neon=4.0), roughness=.1)
+canvas("Cafe", 460, 230, 3.4, rect(0, 0, 460, 230, color="#d08a48", to_color="#3c1e10"), *[circle(70 + i * 108, 62, 15, color="#fff3cc", neon=22.0) for i in range(4)],
+       *[rect(30 + i * 108, 140, 82, 8, color="#1c0e08") for i in range(4)], *[circle(50 + i * 108, 120, 11, color="#1c0e08") for i in range(4)], *[rect(38 + i * 108, 128, 26, 46, color="#1c0e08", round=8.0) for i in range(4)],
+       *[rect(i * 112, 0, 7, 230, color="#120a06") for i in range(5)], rect(0, 194, 460, 36, color="#120a06"), "grime 0.2", roughness=.1)
+canvas("Vending", 100, 183, 5.0, rect(6, 10, 88, 96, color="#f2f8ff", round=2.0),
+       *[rect(10 + c * 10.2, 15 + r * 31, 7.4, 21, color=random.Random(r * 9 + c).choice(["#d3222a", "#1f6fd0", "#0f8f4f", "#f2c318", "#3a2416", "#f4f4f4", "#ff7a1a"]), to_color="#ffffff" if (r + c) % 3 == 0 else None, round=2.0) for r in range(3) for c in range(8)],
+       *[rect(8, 38 + r * 31, 84, 5, color="#b9c4cc") for r in range(3)], *[rect(12 + c * 10.2, 39 + r * 31, 4, 2.6, color="#29d06a" if (r * c) % 5 else "#ff3030") for r in range(3) for c in range(8)],
+       rect(62, 114, 30, 22, color="#22262b", round=2.0), rect(66, 118, 14, 6, color="#38e070"), rect(14, 148, 60, 22, color="#101215", round=3.0), text("つめた〜い", 32, 122, size=9.0, weight=900, color="#1f6fd0"),
+       background="#e9edf0", roughness=.25)
+canvas("Fan", 80, 60, 4.0, circle(30, 30, 24, color="#2a2b2c"), *[circle(30, 30, r, color="#a9a69a", stroke=.9) for r in (22, 18, 14, 10, 6)], *[line(30 - 23 * math.cos(a), 30 - 23 * math.sin(a), 30 + 23 * math.cos(a), 30 + 23 * math.sin(a), color="#a9a69a", stroke=.9) for a in (.3, 1.35, 2.4)],
+       *[rect(60, 10 + i * 5, 15, 1.6, color="#6b685f") for i in range(8)], "grime 0.55", background="#b7b3a6", roughness=.5)
+canvas("Lantern", 126, 56, 5.0, *[rect(0, y, 126, .8, color="#5c0705", opacity=.55) for y in range(6, 54, 6)], *[text("酒", x, 28, size=30.0, weight=900, color="#1a0503") for x in (31.5, 94.5)], rect(0, 0, 126, 4, color="#120a08"), rect(0, 52, 126, 4, color="#120a08"), background="#ff3a1c", roughness=.6)
+canvas("Noren", 300, 60, 3.4, *[a for i, t in enumerate("らーめん") for a in (rect(i * 75 + 1, 0, 73, 60, color="#1c2f66"), text(t, i * 75 + 37, 31, size=42.0, weight=900, color="#f4efe0"))], background="#0a0f20", roughness=.9)
+canvas("Menu", 60, 100, 5.0, rect(3, 3, 54, 94, color="#14251c", round=2.0), text("本日の", 30, 15, size=11.0, color="#ffffff"), text("おすすめ", 30, 29, size=12.0, weight=900, color="#ffe45c"),
+       *[text(t, 30, 45 + i * 13, size=8.5, color="#f0f0f0") for i, t in enumerate(("刺身盛り 980", "焼鳥五本 650", "生ビール 390", "唐揚げ 480"))], background="#5a3a20", roughness=.7)
+canvas("Gondola", 170, 130, 4.0, "shelves 3 { x: 0.0 y: 0.0 w: 170.0 h: 122.0 seed: 21 }", rect(0, 122, 170, 8, color="#7a8084"), background="#e6e8e4", roughness=.4)
+canvas("PosterA", 60, 84, 5.0, rect(0, 0, 60, 84, color="#e4002b", to_color="#ff8a3c"), circle(30, 40, 19, color="#fff3d0"), circle(30, 40, 13, color="#c8702a"), text("肉まん", 30, 11, size=15.0, weight=900, color="#ffffff"), text("130円", 30, 72, size=15.0, weight=900, color="#fff36b"), roughness=.3)
+canvas("PosterB", 60, 84, 5.0, rect(0, 0, 60, 84, color="#0a5fc4", to_color="#46d0ff"), rect(22, 26, 16, 38, color="#f4faff", to_color="#7ad0ff", round=4.0), text("冷たい", 30, 11, size=14.0, weight=900, color="#ffffff"), text("半額", 30, 74, size=15.0, weight=900, color="#fff36b"), roughness=.3)
+for i, (a, b) in enumerate((("#fff0b8", "#ff8ac0"), ("#c8f4ff", "#7a8aff"), ("#ffe0f0", "#ffb060"))):
+    r_ = random.Random(i)
+    canvas(f"Claw{i}", 82, 166, 4.0, rect(5, 26, 72, 86, color=a, to_color=b, round=2.0), *[circle(12 + r_.random() * 58, 92 + r_.random() * 14, 7 + r_.random() * 4, color=r_.choice(["#ff8ab8", "#ffd24a", "#8ad0ff", "#ffffff", "#b08aff", "#7ddc8a"])) for _ in range(22)],
+           line(41, 26, 41, 56, color="#8a8f94", stroke=1.6), line(41, 56, 33, 68, color="#c8ccd0", stroke=1.8), line(41, 56, 49, 68, color="#c8ccd0", stroke=1.8),
+           text("1回 100円", 41, 13, size=11.0, weight=900, color="#ffffff"), rect(8, 120, 66, 9, color="#e8ecf0"), circle(24, 124, 3.4, color="#ff2a2a"), circle(56, 124, 3.0, color="#ffd200"), rect(24, 136, 34, 22, color="#101014", round=2.0), background=["#d02a7a", "#1f5fd0", "#e08a1a"][i], roughness=.12)
+canvas("Hazard", 33, 90, 6.0, *[line(-20, y, 53, y - 34, color="#15140f", stroke=9.0) for y in range(10, 130, 24)], "grime 0.5", background="#d8a800", roughness=.5)
+canvas("Stop", 260, 640, 4.0, text("止まれ", 130, 320, size=205.0, vertical=True, weight=900, color="#dcdad2", opacity=.88, roughness=.35, height=.15))
+canvas("Hatch", 80, 80, 7.0, circle(40, 40, 38, color="#3a3a3c", metallic=.9, roughness=.35, height=.4), circle(40, 40, 33, color="#1f2022", stroke=2.5, metallic=.9, height=-.5),
+       *[circle(40 + r * math.cos(a), 40 + r * math.sin(a), 2.3, color="#5a5a5c", metallic=.9, roughness=.3, height=.7) for r, n in ((9, 6), (17, 12), (25, 18)) for a in (k * math.tau / n for k in range(n))])
+canvas("Plate", 34, 17, 10.0, text("新宿 500", 17, 4.5, size=4.6, weight=700, color="#1b5e34"), text("20-26", 17, 11.4, size=8.6, weight=900, color="#1b5e34"), background="#f2f5ee")
+canvas("TaxiTop", 60, 16, 8.0, text("TAXI", 30, 8, size=12.0, weight=900, color="#123a8c"), background="#fff4c8")
 
 
 class Scene:
-    def __init__(self, name, mirror=True):
-        self.name, self.mirror, self.items, self.lights, self.n, self.head = name, mirror, [], [], 0, ""
-        self.made, self.fills = {}, {}
+    def __init__(self, name, head):
+        self.name, self.out, self.n = name, [head.strip("\n")], 0
 
-    def raw(self, line):
-        self.items.append("    " + line)
+    def raw(self, s): self.out.append("    " + s)
 
-    def _put(self, kind, p, s, r, look):
+    def ob(self, kind, p, s, r=(0, 0, 0), extra="", **kw):
         self.n += 1
-        bits = [f"x: {p[0]:.3f} y: {p[1]:.3f} z: {p[2]:.3f} sx: {s[0]:.3f} sy: {s[1]:.3f} sz: {s[2]:.3f}"]
-        bits += [f"{k}: {v:.1f}" for k, v in zip(("rx", "ry", "rz"), r) if abs(v) > .05]
-        for k, v in look.items():
-            bits.append(f'{k}: "{v}"' if isinstance(v, str) and k not in ENUMS else f"{k}: {v}")
-        self.items.append(f'    object "o{self.n}" {kind} {{ {" ".join(bits)} }}')
-
-    def ob(self, kind, p, s, r=(0, 0, 0), m=True, **look):
-        """One object, and (m) its upside-down twin below the street."""
-        self._put(kind, p, s, r, look)
-        if m and self.mirror and p[1] > 0:
-            flip = (-r[0], r[1], -r[2])
-            if look.get("glow", 0) >= .1 and p[1] > .9:
-                self.smear(kind, p, s, flip, look)
-            else:
-                self._put(kind, (p[0], -p[1], p[2]), s, flip, look)
-
-    def smear(self, kind, p, s, r, look, k=5):
-        """Rough wet asphalt: a light's reflection spreads with its height, mostly up and down."""
-        soft = {a: b for a, b in look.items() if a in ("color", "glow", "material")}
-        tall = max(s[1] * (1 + .08 * p[1] / max(s[1], .4)), .135 * p[1])    # copies always overlap
-        dim = min(1, (s[1] / tall) ** .55)
-        if s[0] > 2 and p[1] > 2:       # wide signs: many thin veils, so no hard bands show
-            for i in range(16):
-                t = (i - 7.5) / 7.5
-                q = (p[0], -p[1] * (1 + .30 * t), p[2] + .01 * i)
-                self._put(kind, q, (s[0] * (1 - .05 * abs(t)), tall * .9, s[2]), r, {**soft, "opacity": round(.16 * dim * math.exp(-2.2 * t * t), 3)})
-            return
-        for i in range(k):
-            t = (i / (k - 1) - .5) * 2
-            w = 1 + .10 * (k // 2 - abs(i - k // 2))
-            q = (p[0] + .018 * p[1] * math.sin(9.1 * i + p[2]), -p[1] * (1 + .20 * t), p[2] + .01 * i)
-            self._put(kind, q, (s[0] * w, tall, s[2]), r, {**soft, "opacity": round(.30 * dim, 3)})
+        pos = dict(x=p[0], y=p[1], z=p[2], sx=s[0], sy=s[1], sz=s[2])
+        turn = {k: float(v) for k, v in zip(("rx", "ry", "rz"), r) if abs(v) > .01}
+        self.raw(f'object "o{self.n}" {kind} {{ {props({**{k: float(v) for k, v in pos.items()}, **turn, **kw})}{extra} }}')
 
     def cube(self, *a, **k): self.ob("cube", *a, **k)
-    def cyl(self, *a, **k): self.ob("cylinder", *a, **k)
-    def ball(self, *a, **k): self.ob("sphere", *a, **k)
 
-    def beam(self, a, b, t, m=True, **look):
+    def rod(self, a, b, r, **kw):
         d = [b[i] - a[i] for i in range(3)]
         n = math.dist(a, b)
-        self.cube([(a[i] + b[i]) / 2 for i in range(3)], (t, t, n),
-                  (math.degrees(-math.asin(d[1] / n)), math.degrees(math.atan2(d[0], d[2])), 0), m=m, **look)
+        self.ob("cylinder", [(a[i] + b[i]) / 2 for i in range(3)], (2 * r, n, 2 * r), (math.degrees(math.acos(d[1] / n)), math.degrees(math.atan2(d[0], d[2])), 0), **kw)
 
-    def rod(self, a, b, r, m=True, **look):
-        """A round limb from a to b."""
-        d = [b[i] - a[i] for i in range(3)]
-        n = math.dist(a, b)
-        self.cyl([(a[i] + b[i]) / 2 for i in range(3)], (2 * r, n, 2 * r), (math.degrees(math.acos(d[1] / n)), math.degrees(math.atan2(d[0], d[2])), 0), m=m, **look)
+    def wire(self, a, b, sag, r=.011, n=10):
+        pts = [[a[i] + (b[i] - a[i]) * t - (sag * 4 * t * (1 - t) if i == 1 else 0) for i in range(3)] for t in (k / n for k in range(n + 1))]
+        for p, q in zip(pts, pts[1:]):
+            self.rod(p, q, r, color="#0a0a0c", roughness=.6)
 
-    def put(self, asset, p, ry=0, scale=1.0, tall=0.0):
-        """Place an asset: p is the middle of its footprint, at its lowest point.
-        `render` scales about the asset's centre, so pass its unscaled height to keep it grounded.
-        (.glb export scales about the foot instead; there, scaled pieces sit slightly low or high.)"""
-        self.raw(f'place_asset "A{len(self.items)}" "{asset}" at {p[0]:.3f} {p[1] - tall * (1 - scale) / 2:.3f} {p[2]:.3f} {{ ry: {ry:.1f} scale: {scale:.4f} }}')
+    def shape(self, p, pts, thick, r=(0, 0, 0), make="standing", soft=.0, holes=(), **kw):
+        def corner(q, hole=None):
+            return f" {'corner' if hole is None else f'hole_corner {hole}'} {q[0]:.4f} {q[1]:.4f}" + (f" {{ round: {q[2]:.2f} }}" if len(q) > 2 else "")
+        extra = "".join(corner(q) for q in pts) + "".join(corner(q, i) for i, h in enumerate(holes) for q in h)
+        self.ob("outline", p, (1, 1, 1), r, extra, make=make, thickness=float(thick), soft=float(soft), **kw)
 
-    def letter(self, o, ry, cx, cy, dn, ch, size, turned, squash, color):
-        """A crisp extruded letter. Assets cannot glow, so this is for ink on a light box."""
-        g = glyph_shape(ch, turned, squash)
-        key = (ch, turned, squash, color)
-        if key not in self.made:
-            ink = "Ink" + color.lstrip("#")
-            name = f"G{len(self.made)}"
-            body = ""
-            for i, q in enumerate(solid_parts(g)):
-                b = q.bounds     # each part is re-centred by the engine: put it back
-                body += f'  part "g{i}" extrude {{ thick: 0.03 soft: 0.0 x: {(b[0] + b[2]) / 2:.4f} y: {(b[1] + b[3]) / 2:.4f} ' + " ".join(f"pt {x:.4f} {y:.4f}" for x, y in q.exterior.coords[:-1]) + " }\n"
-            text = f'asset {name} {{ quality: draft bake_size: 32 uv_atlas: 64 ao_samples: 1 auto_smooth: 30.0 material: "{ink}"\n{body}}}\n'
-            self.made[key] = name, ink, color, text
-        b = g.bounds
-        self.put(self.made[key][0], self.on(o, ry, cx + (b[0] + b[2]) / 2 * size, cy + b[1] * size, dn), ry, size, b[3] - b[1])
+    def person(self, who, x, z, ry, pose="walk", phase=0.0, umbrella=None, clear=None, scale=1.0):
+        self.n += 1
+        self.raw(f'place_character "p{self.n}" "{who}" at {x:.3f} 0.0 {z:.3f} {{ {props(dict(ry=float(ry), pose=pose, pose_phase=phase, umbrella=umbrella, umbrella_opacity=clear, scale=scale))} }}')
 
-    def tubes(self, o, ry, cx, cy, dn, ch, size, turned, squash, look):
-        """Glowing letters: blocky filling, then tubes along the true outline to hide the steps."""
-        g, t = glyph_shape(ch, turned, squash, .012), .034
-        key = ("fill", ch, turned, squash)
-        if key not in self.fills:
-            self.fills[key] = filling(stretch(g, 1 / squash, 1, origin=(0, 0)))
-        for x, y, w, h in self.fills[key]:
-            self._put("cube", self.on(o, ry, cx + x * size * squash, cy + y * size, dn), (w * size * squash, h * size, .02), (0, ry, 0), look)
-        for q in (g.geoms if g.geom_type != "Polygon" else [g]):
-            for ring in [q.buffer(-t / 2).exterior if q.buffer(-t / 2).geom_type == "Polygon" else q.exterior, *q.interiors]:
-                c = list(ring.coords)
-                for a, b in zip(c, c[1:]):
-                    n = math.dist(a, b)
-                    if n < .004:
-                        continue
-                    mid = self.on(o, ry, cx + (a[0] + b[0]) / 2 * size, cy + (a[1] + b[1]) / 2 * size, dn + .004)
-                    self._put("cube", mid, ((n + t * .7) * size, t * size, .02), (0, ry, math.degrees(math.atan2(b[1] - a[1], b[0] - a[0]))) if not ry else self.tilt(ry, math.degrees(math.atan2(b[1] - a[1], b[0] - a[0]))), look)
+    # ── the street: `side` is -1 for the left, 1 for the right ──
+    def sign(self, name, side, wall, y, z, k=1.0, glow=1.0, light=None, reach=7.0):
+        w, h, _ = ART[name]
+        w, h = w * k, h * k
+        x = side * (wall - w / 2 - .22)
+        self.cube((x, y, z), (w + .06, h + .06, .20), bevel=.02, color="#1a1b1e", roughness=.4, metallic=.6)
+        self.cube((x, y, z), (w, h, .22), canvas=name, canvas_face="front_back", color="#d8d8d8", glow=glow, roughness=.25, cast_light=light, cast_range=reach if light else None)
+        for dy in (-.32, .32):
+            self.rod((side * (wall + .05), y + dy * h, z), (side * (wall - .24), y + dy * h, z), .025, color="#22242a", metallic=.8, roughness=.5)
 
-    @staticmethod
-    def tilt(ry, a):
-        """Euler angles (engine order Rz*Ry*Rx) for: spin by a in the sign's own plane, then turn by ry."""
-        cy, sy, c, s = math.cos(math.radians(ry)), math.sin(math.radians(ry)), math.cos(math.radians(a)), math.sin(math.radians(a))
-        r00, r10, r20, r21, r22 = cy * c, s, -sy * c, sy * s, cy
-        if abs(r20) > .99999:
-            return (math.degrees(math.atan2(-r20 * 0 + (-cy * s), c)), 90 if r20 < 0 else -90, 0)
-        return (math.degrees(math.atan2(r21, r22)), math.degrees(-math.asin(r20)), math.degrees(math.atan2(r10, r00)))
+    def fascia(self, name, side, wall, y, z, w, glow=1.0, light=None):
+        a, b, _ = ART[name]
+        h = w * b / a
+        self.cube((side * (wall - .24), y, z), (.52, h, w), canvas=name, canvas_face="left" if side > 0 else "right", color="#26272b", glow=glow, cast_light=light, cast_range=8.0 if light else None)
 
-    def light(self, x, y, z, color, power, reach, shadows=False):
-        self.lights.append(f'    light "L{len(self.lights)}" point at {x:.2f} {y:.2f} {z:.2f} '
-                           f'{{ color: "{color}" intensity: {power} range: {reach} shadows: {str(shadows).lower()} }}')
+    def building(self, side, wall, z0, z1, floors, look, wins, shop=None, top=None, rnd=random, shop_glow=.8, light=6.0, rise=3.1, ground=3.6, rooms=False):
+        face = "left" if side > 0 else "right"
+        z, d = (z0 + z1) / 2, abs(z0 - z1)
+        high, deep = ground + floors * rise, 7.0
+        X = lambda out: side * (wall - out)
+        inside = shop if rooms else None
+        base = ground - .3 if inside else 0
+        self.cube((side * (wall + deep / 2), (high + base) / 2, z), (deep, high - base, d), color="#0d0d0f", roughness=.8)
+        # street level
+        if inside:
+            self.room(side, wall, z, d, inside, light)
+        elif shop:
+            self.cube((X(-.03), 1.27, z), (.12, 2.5, d - .5), canvas=shop, canvas_face=face, color="#101114", glow=shop_glow, roughness=.12, cast_light=light, cast_range=8.5)
+        else:
+            self.cube((X(-.02), 1.35, z), (.14, 2.7, d - .5), surface="roller_shutter", grime=.55, tint="#8a9096", texture_size=1024)
+        if top:
+            self.fascia(top, side, wall + .02, 2.98, z, min(d - .5, 5.2), glow=.8, light=light * .5)
+        self.cube((X(.02), ground - .16, z), (.30, .22, d), surface="concrete", grime=.6, wetness=.4)
+        for e in (z0, z1):
+            self.cube((X(.03), high / 2, e + (.16 if e == min(z0, z1) else -.16)), (.50, high, .36), texture_size=1024, **look)
+        for f in range(floors):
+            y = ground + f * rise
+            self.cube((X(.03), y + 1.62, z), (.10, 1.95, d - .6), canvas=wins, canvas_face=face, color="#17181b", glow=1.15, roughness=.1)
+            self.cube((X(.09), y + .30, z), (.30, .72, d - .3), **look)
+            self.cube((X(.09), y + rise - .24, z), (.30, .50, d - .3), **look)
+            self.cube((X(.20), y + .70, z), (.16, .07, d - .4), color="#6a6a68", roughness=.5, metallic=.3)
+            for k in range(rnd.choice((0, 1, 1, 2))):
+                self.ac(side, wall, y + .33, z + rnd.uniform(-.36, .36) * d)
+        self.cube((X(.08), high + .10, z), (.30, .34, d), surface="concrete", grime=.7)
+        px = z0 + (.55 if z1 > z0 else -.55)
+        self.rod((X(.40), 2.6, px), (X(.40), high, px), .045, color="#4c4a47", roughness=.5, metallic=.4)
 
-    # ── things on a surface that faces `ry` degrees from +z ──
-    def on(self, o, ry, dx, dy, dn):
-        a = math.radians(ry)
-        return (o[0] + dx * math.cos(a) + dn * math.sin(a), o[1] + dy, o[2] - dx * math.sin(a) + dn * math.cos(a))
-
-    def panel(self, o, ry, dx, dy, dn, w, h, t, m=True, **look):
-        self.cube(self.on(o, ry, dx, dy, dn), (w, h, t), (0, ry, 0), m=m, **look)
-
-    def text(self, o, ry, dn, text, size, vertical=True, res=18, m=True, squash=1.0, **look):
-        step = size * (1.04 if vertical else 1.0 * squash)
-        for i, ch in enumerate(text):
-            off = (i - (len(text) - 1) / 2) * step
-            cx, cy = (0, -off) if vertical else (off, 0)
-            smooth = res >= 20
-            if smooth:
-                (self.tubes if look.get("glow") else self.letter)(o, ry, cx, cy, dn, ch, size, vertical and ch == "ー", squash, look if look.get("glow") else look["color"])
-            for real in ((True, False) if m and self.mirror and o[1] < 2 else (True,)):
-                if smooth and real:
-                    continue
-                for x, y, w, h in glyph_rects(ch, res if real else max(9, res * 2 // 3)):
-                    if vertical and ch == "ー":
-                        x, y, w, h = -y, x, h, w
-                    p = self.on(o, ry, cx + x * size * squash, cy + y * size, dn)
-                    if not real:
-                        p = (p[0], -p[1], p[2])
-                    self._put("cube", p, (w * size * squash, h * size, .02), (0, ry, 0), look)
-
-    def sign(self, o, ry, text, size, bg, fg, vertical=True, gbg=.34, gfg=0.0, pad=.18, res=18, back=True, m=True, depth=.24, squash=1.0):
-        """A light box: dark case, glowing sheet, lettering. gfg > 0 makes the letters neon."""
-        n = len(text) * size * (1.04 if vertical else squash)
-        w, h = (size * squash + 2 * pad, n + 2 * pad) if vertical else (n + 2 * pad, size + 2 * pad)
-        self.panel(o, ry, 0, 0, 0, w + .07, h + .07, depth, m=False, color="#17181c", roughness=.35, metallic=.6)
-        self.panel(o, ry, 0, 0, depth / 2, w, h, .03, m=m, color=bg, roughness=.25, **({"glow": gbg} if gbg else {}))
-        if gbg:     # tubes inside: brighter towards the middle of the sheet
-            for k in (.72, .40):
-                self.panel(o, ry, 0, 0, depth / 2 + .012 + .004 * (1 - k), w * k, h * (.94 if vertical else .8), .02, m=False, color=bg, glow=round(gbg * 1.12, 2), opacity=.30, roughness=.3)
-        if gbg and res >= 26:
-            for dx, tall in ((-.37, .30), (.21, .16), (.41, .42)):
-                self.panel(o, ry, dx * w, h * (.5 - tall / 2), depth / 2 + .021, w * .05, h * tall, .006, m=False, color="#3a2c1c", opacity=.16, roughness=.8)
-            for dy in ((h / 6, -h / 6) if h > 1.4 and vertical else ()):
-                self.panel(o, ry, 0, dy, depth / 2 + .018, w, .012, .012, m=False, color="#4a4640", roughness=.6)
-        if back:    # sheets on both flanks, seen from the pavement
-            self.panel(o, ry, 0, 0, 0, w + .09, h * .985, depth * .62, m=False, color=bg, glow=round(gbg * .5, 2), roughness=.3)
-        self.text(o, ry, depth / 2 + .025, text, size, vertical, res, m, squash,
-                  color=fg, roughness=.4, **({"glow": gfg or .42} if gfg or int(fg[1:3], 16) > 200 else {}))
-        if gfg:
-            for dx, dy, a, b in ((0, h / 2 - .06, w - .1, .035), (0, -h / 2 + .06, w - .1, .035),
-                                 (w / 2 - .06, 0, .035, h - .1), (-w / 2 + .06, 0, .035, h - .1)):
-                self.panel(o, ry, dx, dy, depth / 2 + .03, a, b, .03, m=m and a > b, color=fg, glow=gfg)
-        return w, h
-
-    def dump(self, prelude=""):
-        inks = {ink: color for _, ink, color, _ in self.made.values()}
-        prelude += "".join(f'material {k} {{ preset: custom layer "ink" {{ color: "{c}" roughness: 0.4 metallic: 0.0 mask: full }} }}\n' for k, c in inks.items())
-        prelude += "".join(v[3] for v in self.made.values())
-        body = "\n".join(self.lights + self.items)
-        return f"{prelude}\nscene3d {self.name} {{\n{self.head}\n{body}\n}}\n"
-
-
-MATERIALS = '''
-material Asphalt { preset: custom bump_strength: 2.2
-  layer "Tar" { color: "#0b0c0e" roughness: 0.34 metallic: 0.0 color_variation: 0.35 variation_scale: 9.0 mask: full }
-  layer "Stone" { color: "#1b1c1f" roughness: 0.46 metallic: 0.0 height: 0.55 mask: triplanar_noise scale: 46.0 threshold: 0.54 sharpness: 9.0 }
-  layer "Wear" { color: "#121317" roughness: 0.20 metallic: 0.0 height: -0.2 mask: triplanar_noise scale: 4.0 threshold: 0.58 sharpness: 5.0 opacity: 0.8 }
-}
-material Concrete { preset: custom bump_strength: 1.0
-  layer "Base" { color: "#6d6a66" roughness: 0.78 metallic: 0.0 color_variation: 0.22 variation_scale: 7.0 mask: full }
-  layer "Stain" { color: "#2b2826" roughness: 0.6 metallic: 0.0 mask: triplanar_noise scale: 3.0 threshold: 0.56 sharpness: 3.5 opacity: 0.8 }
-  layer "Pit" { color: "#3a3836" roughness: 0.9 metallic: 0.0 height: -0.4 mask: triplanar_noise scale: 38.0 threshold: 0.64 sharpness: 9.0 }
-}
-material Plaster { preset: custom bump_strength: 0.8
-  layer "Base" { color: "#8a8174" roughness: 0.7 metallic: 0.0 color_variation: 0.18 variation_scale: 5.0 mask: full }
-  layer "Soot" { color: "#33302d" roughness: 0.7 metallic: 0.0 mask: triplanar_noise scale: 4.0 threshold: 0.52 sharpness: 3.0 opacity: 0.75 }
-}
-material Tile { preset: custom bump_strength: 1.4
-  layer "Grout" { color: "#1c1b1c" roughness: 0.8 metallic: 0.0 mask: full }
-  layer "Glaze" { color: "#50484a" roughness: 0.16 metallic: 0.0 height: 0.5 color_variation: 0.3 variation_scale: 12.0 mask: fabric_weave scale: 14.0 }
-}
-material Shelf { preset: custom
-  layer "Back" { color: "#f2ead8" roughness: 0.6 metallic: 0.0 mask: full }
-  layer "Red" { color: "#c8402c" roughness: 0.5 metallic: 0.0 mask: triplanar_noise scale: 13.0 threshold: 0.56 sharpness: 14.0 seed: 3 }
-  layer "Green" { color: "#2f8a58" roughness: 0.5 metallic: 0.0 mask: triplanar_noise scale: 15.0 threshold: 0.60 sharpness: 14.0 seed: 9 }
-  layer "Dark" { color: "#2a2320" roughness: 0.5 metallic: 0.0 mask: triplanar_noise scale: 11.0 threshold: 0.60 sharpness: 14.0 seed: 17 }
-}
-material CarPaint { preset: custom clearcoat: 1.0 clearcoat_roughness: 0.05
-  layer "Coat" { color: "#0d1420" roughness: 0.22 metallic: 0.2 mask: full } }
-material CarGlass { preset: custom clearcoat: 1.0 clearcoat_roughness: 0.04
-  layer "Glass" { color: "#050608" roughness: 0.06 metallic: 0.0 mask: full } }
-material Vinyl { preset: custom clearcoat: 0.6 clearcoat_roughness: 0.12
-  layer "Film" { color: "#14161c" roughness: 0.28 metallic: 0.0 mask: full } }
-'''
-
-
-MATERIALS += '''material TileM { preset: custom bump_strength: 1.4 clearcoat: 0.8 clearcoat_roughness: 0.10
-  layer "Glaze" { color: "#6f625b" roughness: 0.26 metallic: 0.0 color_variation: 0.5 variation_scale: 9.0 mask: full }
-  layer "Streak" { color: "#241f1c" roughness: 0.6 metallic: 0.0 mask: triplanar_noise scale: 3.0 threshold: 0.55 sharpness: 4.0 opacity: 0.6 } }
-material BrickM { preset: custom bump_strength: 1.8
-  layer "Clay" { color: "#74382a" roughness: 0.55 metallic: 0.0 color_variation: 0.6 variation_scale: 7.0 mask: full }
-  layer "Soot" { color: "#1f1613" roughness: 0.6 metallic: 0.0 mask: triplanar_noise scale: 4.0 threshold: 0.54 sharpness: 4.0 opacity: 0.75 }
-  layer "Wear" { color: "#a5715c" roughness: 0.8 metallic: 0.0 mask: chamfer_wear threshold: 0.5 sharpness: 6.0 opacity: 0.5 } }
-material ConcM { preset: custom bump_strength: 1.8
-  layer "Base" { color: "#77736c" roughness: 0.7 metallic: 0.0 color_variation: 0.25 variation_scale: 6.0 mask: full }
-  layer "Damp" { color: "#2b2826" roughness: 0.32 metallic: 0.0 mask: triplanar_noise scale: 1.8 threshold: 0.50 sharpness: 4.0 opacity: 0.8 }
-  layer "Pit" { color: "#2c2a28" roughness: 0.9 metallic: 0.0 height: -0.5 mask: triplanar_noise scale: 40.0 threshold: 0.66 sharpness: 10.0 } }
-material SteelM { preset: custom bump_strength: 1.0
-  layer "Paint" { color: "#7a828a" roughness: 0.36 metallic: 0.5 color_variation: 0.2 variation_scale: 3.0 mask: full }
-  layer "Rust" { color: "#5a2a14" roughness: 0.85 metallic: 0.1 mask: triplanar_noise scale: 5.0 threshold: 0.62 sharpness: 7.0 }
-  layer "Grime" { color: "#1a1716" roughness: 0.7 metallic: 0.0 mask: triplanar_noise scale: 2.0 threshold: 0.5 sharpness: 3.0 opacity: 0.6 } }
-material BeigeM { preset: custom bump_strength: 0.8
-  layer "Paint" { color: "#b4afa2" roughness: 0.45 metallic: 0.0 color_variation: 0.12 variation_scale: 3.0 mask: full }
-  layer "Grime" { color: "#3a322a" roughness: 0.7 metallic: 0.0 mask: triplanar_noise scale: 4.0 threshold: 0.54 sharpness: 4.0 opacity: 0.7 } }
-material WetM { preset: custom
-  layer "Water" { color: "#9fb0c8" roughness: 0.08 metallic: 0.6 mask: full } }
-'''
-
-
-def grid(name, mat, w, h, d, nx=1, ny=1, dx=0, dy=0, bevel=.01, bake=512):
-    """A bevelled block repeated in x and y. Asset boxes take HALF sizes, and an array's
-    offsets default to 0.5 rather than 0, so every axis is spelled out."""
-    rep = "".join(f" modifier linear_array {{ count: {n} dx: {a} dy: {b} dz: 0.0 }}" for n, a, b in ((nx, dx, 0.0), (ny, 0.0, dy)) if n > 1)
-    return (f'asset {name} {{ quality: standard bake_size: {bake} uv_atlas: {bake} ao_samples: 8 auto_smooth: 25.0 material: "{mat}"\n'
-            f'  poly box {{ sx: {w / 2:.4f} sy: {h / 2:.4f} sz: {d / 2:.4f} }} modifier bevel {{ width: {bevel} }}{rep}\n}}\n')
-
-
-BAY, RISE = 2.7, 3.15
-KIT = (grid("TileWall", "TileM", .217, .117, .04, 12, 25, .225, .126, .006) + grid("BrickA", "BrickM", .205, .062, .05, 12, 20, .225, .1575, .008)
-       + grid("BrickB", "BrickM", .205, .062, .05, 12, 20, .225, .1575, .008) + grid("ConcWall", "ConcM", BAY / 2 - .012, RISE / 2 - .012, .06, 2, 2, BAY / 2, RISE / 2, .01)
-       + grid("Shut2", "SteelM", 5.4 * .85, .088, .05, 1, 30, 0, .095, .018) + grid("Shut3", "SteelM", 8.1 * .85, .088, .05, 1, 30, 0, .095, .018)
-       + grid("ACBox", "BeigeM", .78, .56, .34, bevel=.03, bake=256) + grid("ACSlat", "BeigeM", .46, .012, .012, 1, 16, 0, .029, .003, 64)
-       + grid("Satchel", "Vinyl", .30, .34, .13, bevel=.045, bake=128))
-
-
-for _n, _c in (("White", "#dfe3e8"), ("Red", "#b01a22")):
-    MATERIALS += f'''material Vend{_n}M {{ preset: custom clearcoat: 0.9 clearcoat_roughness: 0.08
-  layer "Paint" {{ color: "{_c}" roughness: 0.30 metallic: 0.0 color_variation: 0.06 variation_scale: 2.0 mask: full }}
-  layer "Scuff" {{ color: "#4a4038" roughness: 0.7 metallic: 0.0 mask: triplanar_noise scale: 5.0 threshold: 0.60 sharpness: 5.0 opacity: 0.45 }} }}
-'''
-    KIT += grid("Vend" + _n, f"Vend{_n}M", 1.05, 1.86, .7, bevel=.03)
-
-
-def lathe(name, mat, pts, quality="standard"):
-    body = " ".join(f"pt {x} {y}" + (f" {{ round: {r} }}" if r else "") for x, y, r in pts)
-    return f'asset {name} {{ quality: {quality} material: "{mat}" auto_smooth: 45.0\n  poly lathe {{ {body} }}\n}}\n'
-
-
-def extrude(name, mat, pts, thick, soft):
-    body = " ".join(f"pt {x} {y}" + (f" {{ round: {r} }}" if r else "") for x, y, r in pts)
-    return f'asset {name} {{ quality: standard material: "{mat}" auto_smooth: 40.0\n  poly extrude {{ thick: {thick} soft: {soft} {body} }}\n}}\n'
-
-
-UMB = [(.004, .30, 0), (.16, .285, .7), (.36, .21, .7), (.52, .08, .5), (.56, 0, 0), (.55, 0, 0), (.5, .075, .5), (.35, .195, .7), (.16, .27, .7), (.004, .285, 0)]
-ASSETS = KIT + lathe("Umbrella", "Vinyl", UMB) + lathe("Ripple", "WetM", [(.93, 0, 0), (1.0, 0, 0), (.965, .03, 0)])
-COAT = [(.004, .02, 0), (.215, .02, 0), (.236, 0, 0), (.238, .02, 0), (.222, .20, .6), (.196, .40, .6), (.200, .415, 0), (.200, .455, 0), (.194, .47, 0), (.212, .66, .7),
-        (.214, .76, .7), (.168, .85, .7), (.088, .885, .5), (.094, .895, 0), (.082, .955, .3), (.070, .95, 0), (.060, .90, 0), (.004, .89, 0)]
-
-
-def coat(name, mat, k):
-    """An A-line coat turned on a lathe, then flattened front to back."""
-    pts = [(x, round(k * y, 3), r) for x, y, r in COAT][::k]
-    body = " ".join(f"pt {x} {y}" + (f" {{ round: {r} }}" if r else "") for x, y, r in pts)
-    return f'asset {name} {{ quality: standard bake_size: 512 ao_samples: 12 auto_smooth: 45.0 material: "{mat}"\n  part "c" lathe {{ scale_z: 0.64 {body} }}\n}}\n'
-
-
-COATS = {"Black": "#17181d", "Trench": "#7d6a50", "Navy": "#1b2438", "Red": "#6a1c22"}
-PEOPLE = "".join(f"""material Wool{c} {{ preset: custom bump_strength: 1.0 sheen_color: "#30343c" sheen_roughness: 0.6
-  layer "W" {{ color: "{h}" roughness: 0.62 metallic: 0.0 color_variation: 0.2 variation_scale: 20.0 mask: full }} }}
-""" + coat("Folk" + c, "Wool" + c, 1) + coat("Folk" + c + "R", "Wool" + c, -1) for c, h in COATS.items())
-
-
-def person(s, coat, x, z, ry, scale=1.0, hair="short", clear=False, umbrella=True, bag=False):
-    """Seen from behind at ry 0. Models are centred on their own box and dropped to the floor, hence the offsets."""
-    a = math.radians(ry)
-    def at(dx, y, dz):
-        return (x + scale * (dx * math.cos(a) + dz * math.sin(a)), y * scale, z + scale * (-dx * math.sin(a) + dz * math.cos(a)))
-    s.put(f"Folk{coat}", at(0, .62, 0), ry, scale, .955)
-    s.put(f"Folk{coat}R", at(0, -1.575, 0), ry, scale, .955)
-    cloth = {"material": "Wool" + coat}
-    def limb(pts, **look):
-        for (p, r), (q, r2) in zip(pts, pts[1:]):
-            s.rod(at(*p), at(*q), scale * (r + r2) / 2, **look)
-            s.ball(at(*q), [2 * scale * r2] * 3, **look)
-    def egg(p, r, **look):
-        s.ball(at(*p), [2 * scale * q for q in r], (0, ry, 0), **look)
-    egg((0, 1.55, -.015), (.052, .09, .052), color="#a87c60", roughness=.55)
-    egg((0, 1.655, -.045), (.076, .108, .080), color="#b0846a", roughness=.5)
-    egg((0, 1.685, .008), (.090, .108, .102), color="#0d0a09", roughness=.38)
-    if hair == "long":
-        egg((0, 1.55, .055), (.092, .17, .055), color="#120d0b", roughness=.35)
-    if hair == "bun":
-        egg((0, 1.74, .10), (.05, .05, .05), color="#0f0b0a", roughness=.35)
-    limb([((-.18, 1.40, 0), .062), ((-.235, 1.13, .02), .056), ((-.225, .90, -.06), .047)], **cloth)
-    limb([((.18, 1.40, 0), .062), ((.245, 1.15, -.06), .056), ((.175, 1.21, -.24), .046)], **cloth)
-    s.ball(at(-.17, 1.39, 0), [.135 * scale] * 3, **cloth)
-    s.ball(at(.17, 1.39, 0), [.135 * scale] * 3, **cloth)
-    dark = dict(color="#101116", roughness=.6)
-    limb([((-.085, .72, 0), .078), ((-.085, .42, -.09), .062), ((-.085, .10, -.14), .050)], **dark)
-    limb([((.085, .72, 0), .078), ((.085, .42, .03), .062), ((.085, .14, .17), .050)], **dark)
-    egg((-.085, .045, -.18), (.046, .045, .13), color="#0a0a0c", roughness=.18)
-    egg((.085, .085, .15), (.046, .05, .115), color="#0a0a0c", roughness=.18)
-    if bag:
-        s.put("Satchel", at(0, 1.0, .20), ry, scale)
-    egg((.165, 1.215, -.285), (.042, .05, .045), color="#b0846a", roughness=.5)
-    egg((-.232, .80, -.085), (.038, .06, .042), color="#b0846a", roughness=.5)
-    if not umbrella:
-        return
-    top = at(.10, 1.86, -.20)
-    low = at(.165, 1.08, -.285)
-    s.beam(low, top, .013, color="#b4b8c0", metallic=.9, roughness=.25)
-    if clear:
-        s.ball(top, (1.16, .56, 1.16), color="#8fa0b0", opacity=.10, roughness=.10)
-        for k in range(8):
-            t, rib = math.radians(45 * k + 10), None
-            for j in range(4):
-                u = j / 3 * 1.35
-                q = (top[0] + .57 * math.sin(u) * math.cos(t), top[1] + .28 * math.cos(u), top[2] + .57 * math.sin(u) * math.sin(t))
-                if rib:
-                    s.beam(rib, q, .007, m=False, color="#d8dde4", metallic=.8, roughness=.3)
-                rib = q
-    else:
-        s.raw(f'place_asset "U{len(s.items)}" "Umbrella" at {top[0]:.2f} {top[1] - .22:.2f} {top[2]:.2f} {{ ry: 0.0 }}')
-        s._put("sphere", (top[0], -top[1], top[2]), (1.1, .4, 1.1), (0, 0, 0), {"color": "#0c0d10", "roughness": .4})
-
-
-def lantern(s, x, y, z, text="酒", size=.42, color="#ff3a1c"):
-    s.ball((x, y, z), (size, size * 1.3, size), color="#e03a18", glow=.22, roughness=.7)
-    for k in (-1, 1):
-        s.cyl((x, y + k * size * .62, z), (size * .5, size * .1, size * .5), color="#0c0a09", roughness=.5)
-    for k in range(-3, 4):
-        r = math.sqrt(max(0, 1 - (k / 4.3) ** 2))
-        s.cyl((x, y + k * size * .155, z), (size * r * 1.02, .011, size * r * 1.02), color="#7a1408", glow=.12, m=False)
-    s.text((x, y, z), 0, size * .5, text, size * .5, res=30, m=False, color="#100605", roughness=.7)
-    s.cyl((x, y + size * .95, z), (.012, size * .6, .012), color="#0a0a0a", m=False)
-
-
-def vending(s, rng, x, z, ry, body="#e8ecf2"):
-    o = (x, 0, z)
-    s.put("Vend" + ("White" if body == "#e8ecf2" else "Red"), (x, .02, z), ry)
-    s._put("cube", (x, -.95, z), (1.05, 1.86, .7), (0, ry, 0), {"color": body, "roughness": .28})
-    s.panel(o, ry, 0, 1.32, .345, .93, .96, .03, color="#eef3fa", glow=.17, roughness=.2)
-    cans = ["#c81e24", "#1d4fa8", "#e8b021", "#1c7a44", "#eeeeee", "#5a2f1c", "#e06a1c", "#20242c", "#7ac0e0"]
-    for row in range(3):
-        y = 1.02 + row * .30
-        s.panel(o, ry, 0, y - .035, .39, .92, .022, .08, color="#aeb6c0", metallic=.7, roughness=.3)
-        s.panel(o, ry, 0, y - .055, .432, .92, .035, .012, color="#eaf2ff", glow=.26)
-        for c in range(9):
-            dx = -.41 + c * .1025
-            col = rng.choice(cans)
-            s.cyl(s.on(o, ry, dx, y + .075, .39), (.062, .165 if row else .195, .062), m=row == 0, color=col, roughness=.22, metallic=.35, glow=.06)
-            s.cyl(s.on(o, ry, dx, y + .08, .39), (.064, .05, .064), m=False, color="#f2f2f2", roughness=.3, glow=.06)
-            s.panel(o, ry, dx, y - .055, .441, .05, .017, .008, m=False, color=rng.choice(["#ff3a30", "#2a7dff"]), glow=.5)
-    s.panel(o, ry, 0, .42, .355, .70, .22, .02, color="#0a0b0d", roughness=.2)
-    s.panel(o, ry, .36, .74, .36, .16, .13, .02, color="#22262c", metallic=.7, roughness=.3)
-    s.panel(o, ry, .36, .77, .372, .10, .03, .01, color="#37ff9a", glow=.8)
-    s.panel(o, ry, -.14, .74, .355, .7, .12, .015, color="#d21f2a", glow=.18)
-    s.text(s.on(o, ry, -.14, .74, 0), ry, .37, "つめたい", .085, False, 14, m=False, color="#ffffff", glow=.4)
-
-
-def car(s, x, z, ry=-90):
-    """Nose toward +z. Body and cabin are extruded assets, flipped by hand for the reflection."""
-    for part, y, h, off in (("CarBody", .28, .67, -.01), ("CarCab", .93, .56, -.265)):
-        s.raw(f'place_asset "{part}1" "{part}" at {x} {y} {z + off} {{ ry: {ry} }}')
-        s.raw(f'place_asset "{part}2" "{part}R" at {x} {-(y + h):.2f} {z + off} {{ ry: {ry} }}')
-    for dx in (-.76, .76):
-        for dz in (-1.35, 1.42):
-            s.cyl((x + dx, .32, z + dz), (.64, .2, .64), (0, 0, 90), color="#08080a", roughness=.75)
-            s.cyl((x + dx * 1.14, .32, z + dz), (.40, .03, .40), (0, 0, 90), color="#9aa2ac", metallic=.9, roughness=.25)
-    f = z + 2.24
-    for dx in (-.62, .62):
-        s.cube((x + dx, .66, f - .06), (.36, .13, .10), color="#f4f8ff", glow=1.0)
-        s.ball((x + dx, .66, f), (.13, .13, .06), color="#ffffff", glow=1.0)
-        for r, a in ((.30, .10), (.38, .07), (.48, .055), (.60, .045), (.76, .035), (.96, .025), (1.2, .018), (1.5, .012)):
-            s._put("sphere", (x + dx, .66, f + .1), (r, r, r), (0, 0, 0), {"color": "#e6eeff", "glow": .8, "opacity": round(a * .8, 3)})
-        s.cube((x + dx, .43, f - .02), (.16, .06, .05), color="#ffb347", glow=.8)
-    s.cube((x, .60, f), (.78, .13, .03), color="#15171b", metallic=.8, roughness=.2)
-    s.cube((x, .40, f + .03), (.34, .17, .02), color="#d8efd8", roughness=.5, glow=.12)
-    s.cube((x, 1.56, z - .15), (.46, .16, .2), color="#ffd27a", glow=.55)
-    s.text((x, 1.56, z - .15), 0, .11, "TAXI", .13, False, 12, squash=.72, color="#1a1208")
-    s.cube((x - .3, 1.12, z + .92), (.24, .09, .03), color="#ff2a18", glow=.9)   # "for hire" lamp
-    s.light(x, .7, z + 3.6, "#dfeaff", 34.0, 13.0)
-
-
-CAR = ""
-_b = [(-2.2, .28, 0), (2.16, .28, 0), (2.24, .5, .4), (2.16, .76, .6), (1.15, .92, .5), (-1.5, .95, .5), (-2.18, .9, .5), (-2.26, .55, .4)]
-_c = [(-1.75, .0, 0), (1.22, .0, 0), (.42, .52, .6), (-1.1, .56, .6)]
-for sfx, k in (("", 1), ("R", -1)):
-    b = [(x, round(k * (y - .28), 3), r) for x, y, r in _b]
-    c = [(x, round(k * y, 3), r) for x, y, r in _c]
-    if k < 0:
-        b, c = b[::-1], c[::-1]
-    CAR += extrude("CarBody" + sfx, "CarPaint", b, 1.68, .14) + extrude("CarCab" + sfx, "CarGlass", c, 1.40, .16)
-
-
-# ─────────────────────────────── the street ────────────────────────────────
-
-LIT = ["#ffd9a0", "#ffe7c4", "#ffc987", "#dfeaff", "#eef4ff", "#ffdcae"]
-WALL = 4.3
-
-
-def facade(s, rng, side, z0, wide, floors, mat, ground=True, kind=None):
-    """One building on one side, its front at x = side * WALL, from z0 to z0 - wide."""
-    ry = -90 * side
-    zc, fh = z0 - wide / 2, 3.15
-    top = 3.6 + floors * fh
-    s.cube((side * (WALL + 4.05), top / 2, zc), (8, top, wide - .06), color="#1a1a1e", roughness=.85)
-    bays = max(1, round(wide / 2.8))
-    bw = wide / bays
-    o = (side * WALL, 0, zc)
-    near = z0 > -26
-    style = rng.choice(["ribbon", "punched", "punched", "balcony"])
-    for f in range(floors):
-        y = 3.6 + (f + .5) * fh
-        office = rng.random() < .45
-        for b in range(bays):
-            dx = (b + .5) * bw - wide / 2
-            if z0 > -16 and f < 4:      # modelled tiles and bricks where the lens can see them
-                foot = lambda ox, oy: s.on(o, ry, dx + ox, y - fh / 2 + oy, .03)
-                s.panel(o, ry, dx, y, -.045, bw - .02, fh - .02, .12, m=f < 2, color="#1b1918", roughness=.85)
-                if mat == "Tile":
-                    s.put("TileWall", foot(0, .01), ry)
-                elif mat == "Plaster":
-                    s.put("BrickA", foot(0, .01), ry)
-                    s.put("BrickB", foot(.1125 if b < bays - 1 else 0, .0888), ry)
-                else:
-                    s.put("ConcWall", foot(0, .01), ry)
+    def room(self, side, wall, z, d, kind, light):
+        """A shop that goes back from its window: walls, ceiling, and what stands in it."""
+        face, deep, w = ("left" if side > 0 else "right"), 2.7, d - .5
+        X = lambda out: side * (wall - out)
+        warm = kind in ("Eatery", "Cafe")
+        paint, lamp = ("#6b4326", "#ffbe78") if warm else ("#e9eae6", "#eef6ff") if kind == "Store" else ("#5a2a78", "#ff9ae6")
+        glow = {"Store": .50, "Eatery": .55, "Arcade": .55, "Cafe": .50}[kind]
+        self.cube((X(-deep), 1.5, z), (.1, 3.0, w), canvas=kind, canvas_face=face, color=paint, glow=glow, roughness=.5)
+        for e in (-1, 1):
+            if kind == "Store":
+                self.cube((X(-deep / 2), 1.5, z + e * w / 2), (deep, 3.0, .1), canvas="Store", canvas_face="front_back", color=paint, glow=.42)
             else:
-                s.panel(o, ry, dx, y, -.02, bw - .02, fh - .02, .12, m=f < 2, material=mat)
-            ww, wh = (bw * .94, 1.5) if style == "ribbon" else (bw * .62, 1.45)
-            lit = rng.random() < (.62 if office else .40)
-            s.panel(o, ry, dx, y + .1, .05, ww + .12, wh + .12, .08, m=False, color="#24262b", metallic=.7, roughness=.4)
-            if lit:
-                col = rng.choice(LIT[3:5] if office else LIT)
-                s.panel(o, ry, dx, y + .1, .08, ww, wh, .05, color=col, glow=round(rng.uniform(.05, .26), 2), roughness=.12)
-                if rng.random() < .6:
-                    k = rng.uniform(.25, .7)
-                    s.panel(o, ry, dx, y + .1 + wh * (1 - k) / 2, .11, ww, wh * k, .02, m=False, color="#cbb89a", glow=.05, roughness=.8)
-            else:
-                s.panel(o, ry, dx, y + .1, .08, ww, wh, .05, m=False, color="#0b1016", roughness=.06, metallic=.25, clearcoat=1.0)
-            for k in ((0,) if style != "ribbon" else (-.25, 0, .25)):
-                s.panel(o, ry, dx + k * ww, y + .1, .125, .05, wh, .03, m=False, color="#15161a", metallic=.6, roughness=.4)
-            if near and rng.random() < .42:       # air conditioner
-                p = s.on(o, ry, dx + rng.uniform(-.5, .5) * .5 * bw, y - .98, .30)
-                if z0 > -16:
-                    s.put("ACBox", (p[0], p[1] - .28, p[2]), ry)
-                    s.put("ACSlat", s.on(p, ry, -.12, -.225, .19), ry)
-                else:
-                    s.cube(p, (.78, .56, .34), (0, ry, 0), m=False, color="#b9b6ac", roughness=.55)
-                s.cyl(s.on(p, ry, -.12, 0, .175), (.42, .02, .42), (90, ry, 0), m=False, color="#2b2c2e", roughness=.6)
-                s.cube(s.on(p, ry, 0, -.34, -.02), (.9, .05, .4), (0, ry, 0), m=False, color="#4a4643", metallic=.6, roughness=.6)
-        s.panel(o, ry, 0, 3.6 + f * fh, .06, wide, .16, .22, m=f < 2, color="#3a3838", roughness=.7)
-        if style == "balcony" and near:
-            s.panel(o, ry, 0, y - .75, .42, wide * .96, .06, .06, m=False, color="#77777c", metallic=.8, roughness=.35)
-            for k in range(int(wide / .32)):
-                s.panel(o, ry, -wide * .47 + k * .32, y - 1.15, .42, .025, .8, .025, m=False, color="#5a5a60", metallic=.8, roughness=.4)
-    s.panel(o, ry, 0, top + .25, .0, wide, .6, .3, m=False, color="#2a292c", roughness=.8)
-    if near:
-        for k in (-.48, .47):
-            s.cyl(s.on(o, ry, k * wide, top / 2 + 1.5, .16), (.1, top - 3, .1), m=False, color="#5a5450", roughness=.5, metallic=.4)
-    if ground:
-        shop(s, rng, o, ry, wide, z0, kind)
-
-
-def shop(s, rng, o, ry, wide, z0, kind=None):
-    kind = kind or rng.choice(["store", "izakaya", "ramen", "shutter", "store"])
-    s.panel(o, ry, 0, 1.75, -.1, wide - .1, 3.5, .1, color="#121215", roughness=.7)
-    if kind == "store":
-        s.panel(o, ry, 0, 1.45, -.02, wide * .92, 2.6, .04, color="#f3f0e6", glow=.13, roughness=.6)
-        goods = ["#c9382c", "#e4b23a", "#2f7d52", "#2c56a0", "#f1ede2", "#d9772c", "#7a4a2c", "#e7dccb", "#a02c50", "#8fb8c8", "#20242a"]
-        for k in range(4 if z0 > -20 else 0):
-            y = .42 + k * .52
-            s.panel(o, ry, 0, y, .03, wide * .9, .035, .10, m=False, color="#d8dade", glow=.06, roughness=.4)
-            dx = -wide * .44
-            while dx < wide * .43:
-                tag = goods[(int(dx * 97) + k) % len(goods)]
-                c, n, w, h = rng.choice(goods), rng.randint(1, 4), rng.uniform(.10, .22), rng.uniform(.16, .40)
-                for j in range(n):
-                    if dx < wide * .43:
-                        s.panel(o, ry, dx + w / 2, y + .02 + h / 2, .03, w * .9, h, .06, m=False, color=c, glow=.09, roughness=.45)
-                        if z0 > -10:
-                            s.panel(o, ry, dx + w / 2, y + .02 + h * .62, .063, w * .72, h * .26, .004, m=False, color=tag, glow=.09, roughness=.4)
-                            s.panel(o, ry, dx + w / 2, y + .02 + h * .24, .063, w * .5, h * .07, .004, m=False, color=tag, glow=.07, roughness=.4)
-                    dx += w
-        n = max(2, int(wide / 1.3))
+                self.cube((X(-deep / 2), 1.5, z + e * w / 2), (deep, 3.0, .1), color=paint, roughness=.6, glow=.10)
+        self.cube((X(-deep / 2), 3.04, z), (deep, .08, w), color=paint, glow=.12)
+        self.cube((X(-deep / 2), .012, z), (deep, .024, w), surface="ceramic_tile", tint="#cfccc4" if not warm else "#6a4a34", tile=2.5, texture_size=512)
+        for k in range(2 if not warm else 0):
+            self.cube((X(-.7 - k * 1.2), 2.97, z), (.16, .05, w * .86), color=lamp, glow=3.2)
+        if kind == "Store":
+            for k in (-1, 0, 1):
+                self.cube((X(-1.35), .68, z + k * w * .27), (1.7, 1.3, .42), canvas="Gondola", canvas_face="front_back", color="#d8dad6", glow=.36, roughness=.4)
+            for k, (name, dz) in enumerate((("PosterA", -.36), ("PosterB", .37))):
+                self.cube((X(.035), 1.9, z + dz * w), (.012, .84, .60), canvas=name, canvas_face=face, color="#ffffff", glow=.35)
+        elif kind == "Arcade":
+            n = int(w / 1.02)
+            for k in range(n):
+                q = z + (k - (n - 1) / 2) * 1.02
+                self.cube((X(-.75), .98, q), (.86, 1.95, .92), bevel=.04, color=["#ff5a9e", "#3fc8ff", "#ffd23a", "#8a5cff"][k % 4], roughness=.2, clearcoat=.8)
+                self.cube((X(-.30), 1.08, q), (.02, 1.66, .82), canvas=f"Claw{k % 3}", canvas_face=face, color="#ffffff", glow=.85, roughness=.08)
+        else:
+            self.cube((X(-1.75), .52, z), (.5, 1.04, w * .9), surface="wood_planks", tile=1.0, texture_size=512)
+            self.cube((X(-1.70), 1.06, z), (.66, .05, w * .92), color="#7a4a26", roughness=.2, clearcoat=.6)
+            for k in range(n := max(3, int(w / 1.1))):
+                q = z + (k - (n - 1) / 2) * w / n
+                self.ob("cylinder", (X(-1.2), .66, q), (.34, .06, .34), color="#8a2018", roughness=.4)
+                self.rod((X(-1.2), 0, q), (X(-1.2), .64, q), .025, color="#8a8a8a", metallic=1.0, roughness=.3)
+                self.rod((X(-1.45), 2.25, q), (X(-1.45), 3.0, q), .008, color="#0c0a08")
+                self.shape((X(-1.45), 2.16, q), [(0, -.09), (.17, -.09), (.05, .09, .6), (0, .09)], .1, make="spun", color="#1a1410", roughness=.4)
+                self.ob("sphere", (X(-1.45), 2.06, q), (.13, .13, .13), color="#ffd9a0", glow=5.0)
+        # the front: frame, rail, and lattice where it is an old one
+        n = max(3, round(w / (1.35 if not warm else .95)))
+        steel = dict(color="#2a1a10", roughness=.45) if warm else dict(color="#b9bec2", metallic=.9, roughness=.3)
         for k in range(n + 1):
-            s.panel(o, ry, -wide * .45 + k * wide * .9 / n, 1.45, .12, .06, 2.6, .08, color="#1c1e22", metallic=.8, roughness=.3)
-        c = rng.choice(["#16a05a", "#1766d6", "#e8641a"])
-        s.panel(o, ry, 0, 3.1, .22, wide * .94, .62, .34, color="#f4f3ec", glow=.22)
-        s.panel(o, ry, 0, 3.22, .40, wide * .94, .10, .02, color=c, glow=.24)
-        s.panel(o, ry, 0, 2.98, .40, wide * .94, .14, .02, color=c, glow=.24)
-    elif kind in ("izakaya", "ramen"):
-        n = max(3, int(wide / .85))
-        for k in range(n):
-            for y, h, g in ((1.05, .82, .8), (1.86, .80, 1.2), (2.4, .28, .9)):
-                s.panel(o, ry, (k + .5) / n * wide * .84 - wide * .42, y, .0, wide * .84 / n, h, .06, m=y < 2, color=rng.choice(["#ffb464", "#ffc07a", "#f7a552"]), glow=round(g * rng.uniform(.055, .15), 3), roughness=.5)
-        for k in range(int(wide / 1.1) if z0 > -12 else 0):     # diners, soft shadows on the paper screens
-            dx = -wide * .36 + k * 1.05 + .25 * math.sin(7 * k + z0)
-            for grow, a in ((1.0, .34), (1.22, .20), (1.5, .12)):
-                for y, w, h in ((1.34, .21, .27), (.98, .46, .52)):
-                    s._put("sphere", s.on(o, ry, dx, y + .08 * math.sin(5 * k), .034), (w * grow, h * grow, .008), (0, ry, 0), {"color": "#2a1006", "roughness": .9, "opacity": a})
-        s.panel(o, ry, 0, .33, .04, wide * .86, .64, .08, color="#2b170c", roughness=.5)
-        for k in range(int(wide / .28)):
-            s.panel(o, ry, -wide * .41 + k * .28, 1.4, .05, .045, 2.3, .05, m=k % 2 == 0, color="#2a1509", roughness=.6)
-        for k in (.25, 1.15, 2.05, 2.5):
-            s.panel(o, ry, 0, k, .06, wide * .84, .06, .06, color="#24120a", roughness=.6)
-        cols = 4
-        for k in range(cols):
-            s.panel(o, ry, -wide * .15 + k * .52, 2.2, .34, .49, .62, .02, color="#1a2c66" if kind == "ramen" else "#7c1717", roughness=.9)
-        s.text(s.on(o, ry, -wide * .15 + 1.5 * .52, 2.2, 0), ry, .36, "らーめん" if kind == "ramen" else "やきとり", .34, False, 30 if z0 > -8 else 12, squash=1.53, color="#f0e8d8", glow=.05)
-        s.panel(o, ry, 0, 3.05, .2, wide * .92, .7, .3, color="#3a1d0e", roughness=.55)
-        s.text(s.on(o, ry, 0, 3.05, 0), ry, .37, rng.choice(["味自慢本店", "大衆酒場", "炭火串焼"]), .5, False, 34 if z0 > -8 else 14, squash=1.3, color="#ffe2a8", glow=.32)
-        for k in range(int(wide / .75)):
-            p = s.on(o, ry, -wide * .43 + k * .75, 2.55, .62)
-            s.ball(p, (.30, .40, .30), color="#e03a18", glow=.20)
-            for j in ((-2, -1, 0, 1, 2) if z0 > -8 else ()):
-                r = .30 * math.sqrt(1 - (j / 2.9) ** 2) * 1.03
-                s.cyl((p[0], p[1] + j * .069, p[2]), (r, .009, r), m=False, color="#7a1408", glow=.10)
-            s.cyl((p[0], p[1] + .21, p[2]), (.15, .035, .15), m=False, color="#0b0908")
-            s.cyl((p[0], p[1] - .21, p[2]), (.15, .035, .15), m=False, color="#0b0908")
-    else:
-        s.put("Shut2" if wide < 7 else "Shut3", s.on(o, ry, 0, .06, .06), ry)
-        for k in range(16):
-            s.panel(o, ry, 0, .2 + k * .17, .03 + .015 * (k % 2), wide * .85, .16, .04, m=k % 2 == 0, color="#7b8088", metallic=.6, roughness=.45)
+            self.cube((X(-.02), 1.28, z + (k / n - .5) * w), (.07, 2.56, .055), **steel)
+        for y, h in ((.07, .14), (2.10 if warm else 2.2, .06), (2.54, .10)):
+            self.cube((X(-.02), y, z), (.075, h, w), **steel)
+        if warm:
+            self.cube((X(-.02), .42, z), (.05, .62, w), surface="wood_planks", tile=.8, texture_size=512)
+            for k in range(n * 5):
+                if k % 5:
+                    self.cube((X(-.02), 1.42, z + (k / n / 5 - .5) * w), (.022, 1.36, .016), **steel)
+            self.cube((X(-.02), 1.42, z), (.022, .016, w), **steel)
+        else:
+            self.cube((X(-.02), 1.2, z), (.012, 2.1, w), color="#cfe6ee", opacity=.045, roughness=.05)
+        if light:
+            self.n += 1
+            self.raw(f'light "s{self.n}" area at {X(-.15):.3f} 2.3 {z:.3f} {{ {props(dict(color=lamp, intensity=light * 1.5, range=9.0, width=w, height=.7, dx=-side * 1.0, dy=-.55))} }}')
+
+    def ac(self, side, wall, y, z):
+        x = side * (wall - .42)
+        self.cube((x, y, z), (.30, .60, .80), bevel=.02, canvas="Fan", canvas_face="left" if side > 0 else "right", color="#aaa698", roughness=.5)
+        self.cube((x, y - .33, z), (.36, .04, .74), color="#3a3a3a", metallic=.8, roughness=.5)
+        self.rod((x + side * .16, y + .1, z + .44), (x + side * .16, y + 1.6, z + .44), .018, color="#c0bcae", roughness=.6)
+
+    def lantern(self, x, y, z, k=1.0, light=None):
+        pts = [(0, -.28), (.10, -.28), (.17, -.22, .8), (.20, 0, 1.0), (.17, .22, .8), (.10, .28), (0, .28)]
+        self.shape((x, y, z), [tuple(c * k if i < 2 else c for i, c in enumerate(q)) for q in pts], .1, make="spun", canvas="Lantern", canvas_face="front", color="#ff4020", glow=1.1, cast_light=light, cast_range=4.0 if light else None)
+        for s in (-1, 1):
+            self.ob("cylinder", (x, y + s * .29 * k, z), (.20 * k, .05, .20 * k), color="#0c0a09", roughness=.4)
+
+    def vending(self, x, z, ry, color="#d8dde0", light=5.0):
+        self.cube((x, .95, z), (1.02, 1.86, .74), (0, ry, 0), bevel=.03, color=color, roughness=.3, clearcoat=.6)
+        a = math.radians(ry)
+        self.cube((x + .372 * math.sin(a), .95, z + .372 * math.cos(a)), (.98, 1.80, .02), (0, ry, 0), canvas="Vending", color="#e9edf0", glow=.55, roughness=.12, cast_light=light, cast_range=5.0)
+
+    def pole(self, x, z, h=9.5):
+        self.rod((x, 0, z), (x, h, z), .15, surface="concrete", grime=.5)
+        self.cube((x, 1.4, z), (.33, .9, .33), canvas="Hazard", canvas_face="sides", color="#d8a800", roughness=.5)
+        for y in (h - .5, h - 1.1):
+            self.cube((x, y, z), (1.7, .09, .09), color="#5a5c5e", metallic=.8, roughness=.5)
+            for d in (-.7, -.35, .35, .7):
+                self.ob("cylinder", (x + d, y + .11, z), (.07, .14, .07), color="#d8d4c8", roughness=.2)
+        self.ob("cylinder", (x + .38, h - 2.4, z), (.52, .95, .52), color="#7d8285", metallic=.5, roughness=.45)
+
+    def cone(self, x, z):
+        self.shape((x, .35, z), [(0, -.34), (.14, -.34), (.035, .34), (0, .34)], .1, make="spun", color="#ff4a12", roughness=.4)
+        self.cube((x, .02, z), (.36, .04, .36), color="#d23a0c", roughness=.6)
+        self.ob("cylinder", (x, .42, z), (.175, .10, .175), color="#f4f4f4", roughness=.3, glow=.05)
+
+    def bike(self, x, z, ry, color="#7a1c22"):
+        a = math.radians(ry)
+        at = lambda u, y, v=0.0: (x + u * math.cos(a) + v * math.sin(a), y, z - u * math.sin(a) + v * math.cos(a))
+        steel = dict(color="#9a9da0", metallic=1.0, roughness=.25)
+        ring = lambda r: [(-r, -r, 1.0), (r, -r, 1.0), (r, r, 1.0), (-r, r, 1.0)]
+        for u in (-.52, .52):
+            self.shape(at(u, .33), ring(.33), .035, (0, ry, 0), soft=.6, holes=[ring(.295)], color="#0c0c0d", roughness=.7)
+            self.shape(at(u, .33), ring(.292), .022, (0, ry, 0), holes=[ring(.278)], **steel)
+            for k in range(8):
+                t = k * math.pi / 8
+                self.rod(at(u - .28 * math.cos(t), .33 - .28 * math.sin(t)), at(u + .28 * math.cos(t), .33 + .28 * math.sin(t)), .0016, **steel)
+            self.shape(at(u, .35), [(-.36, .02, .6), (-.27, .27, .9), (0, .36, 1.0), (.27, .27, .9), (.36, .02, .6), (.34, .02), (.25, .25, .9), (0, .34, 1.0), (-.25, .25, .9), (-.34, .02)], .05, (0, ry, 0), **steel)
+        paint = dict(color=color, roughness=.25, clearcoat=.8)
+        for p, q in (((-.52, .33), (-.08, .28)), ((-.08, .28), (.36, .62)), ((-.08, .28), (-.20, .78)), ((-.52, .33), (-.18, .66)), ((.38, .78), (.52, .33))):
+            self.rod(at(*p), at(*q), .016, **paint)
+        self.rod(at(.38, .74), at(.34, 1.0), .014, **steel)
+        self.rod(at(.30, 1.0, -.27), at(.30, 1.0, .27), .013, **steel)
+        self.rod(at(-.20, .78), at(-.22, .90), .013, **steel)
+        self.cube(at(-.24, .92), (.26, .06, .17), (0, ry, 0), bevel=.025, color="#141416", roughness=.5)
+        for dy in (0, .07, .14, .21):       # a basket of wire
+            for v in (-.17, .17):
+                self.rod(at(.46, .80 + dy, v), at(.78, .80 + dy, v), .004, **steel)
+            for u in (.46, .78):
+                self.rod(at(u, .80 + dy, -.17), at(u, .80 + dy, .17), .004, **steel)
+        for k in range(5):
+            for v in (-.17, .17):
+                self.rod(at(.46 + k * .08, .80, v), at(.46 + k * .08, 1.01, v), .003, **steel)
+
+    def taxi(self, x, z, ry=0, body="#0e1420", light=9.0):
+        """Coming towards +z when `ry` is 0."""
+        a = math.radians(ry)
+        at = lambda u, y, v: (x + u * math.cos(a) + v * math.sin(a), y, z - u * math.sin(a) + v * math.cos(a))
+        turn = lambda yaw=0: (0, ry + yaw, 0)
+        paint = dict(color=body, roughness=.22, clearcoat=1.0, metallic=.25)
+        low = [(-2.2, -.28, .5), (2.18, -.28, .5), (2.24, .02, .6), (2.12, .20, .7), (1.15, .32, .6), (-1.75, .32, .5), (-2.18, .26, .6), (-2.26, .0, .6)]
+        self.shape(at(0, .60, 0), low, 1.72, turn(-90), soft=.35, **paint)
+        cab = [(-1.78, -.02, .4), (1.22, -.02, .3), (.42, .60, .6), (-1.02, .63, .7), (-1.55, .42, .7)]
+        self.shape(at(0, .92, 0), cab, 1.46, turn(-90), soft=.5, color="#07090c", roughness=.06, clearcoat=1.0)
+        roof = [(-1.02, 0, .6), (.40, 0, .6), (.32, .05, .8), (-.95, .05, .8)]
+        self.shape(at(0, 1.52, 0), roof, 1.36, turn(-90), soft=.6, **paint)
+        for u in (-.76, .76):
+            for v in (-1.38, 1.36):
+                self.rod(at(u - .11, .32, v), at(u + .11, .32, v), .32, color="#0a0a0b", roughness=.8)
+                self.rod(at(u - .115, .32, v), at(u + .115, .32, v), .20, color="#a8abae", metallic=1.0, roughness=.25)
+            self.cube(at(u * .87, .70, 2.12), (.36, .13, .16), turn(), bevel=.04, color="#fff4dc", glow=7.0, cast_light=light, cast_range=16.0)
+            self.cube(at(u * .87, .47, 2.20), (.30, .06, .06), turn(), color="#ffb347", glow=.8)
+            self.cube(at(u * .9, .78, -2.18), (.34, .16, .08), turn(), color="#ff1408", glow=2.0)
+            self.cube(at(u * 1.27, 1.02, .95), (.20, .14, .10), turn(), bevel=.03, **paint)
+        self.cube(at(0, .66, 2.20), (.86, .13, .08), turn(), color="#16181b", metallic=.9, roughness=.2)
+        self.cube(at(0, .44, 2.245), (.34, .17, .02), turn(), canvas="Plate", color="#ffffff")
+        self.cube(at(0, 1.66, -.2), (.60, .16, .22), turn(), bevel=.03, canvas="TaxiTop", canvas_face="front_back", color="#fff4c8", glow=1.3)
+        self.cube(at(.34, 1.05, .92), (.20, .07, .02), turn(), color="#ff2a14", glow=2.0)
+
+    def text(self): return f"scene3d {self.name} {{\n" + "\n".join(self.out) + "\n}\n"
 
 
-TENANTS = ["居酒屋", "焼肉", "麻雀", "カラオケ", "寿司", "占い", "喫茶", "酒場", "餃子", "歯科", "漫画", "鍋", "生ビール", "質", "ホテル", "バー", "整体", "薬"]
-PAL = [("#f4efe2", "#b3141a"), ("#f1ead8", "#1a1614"), ("#f6f4ee", "#17306a"), ("#e9b32c", "#17120c"), ("#b3161c", "#f7efe2"), ("#f4efe2", "#b3141a"),
-       ("#183f94", "#eef2f8"), ("#0f6b40", "#f2f4ec"), ("#f1ead8", "#3a1a10"), ("#d9641c", "#fff4e4"), ("#f6f4ee", "#0e6a4a"), ("#8c1f58", "#f8ecf2")]
-NEON = ["#ff2a3a", "#ff5a2a", "#4ac8ff", "#ff4aa0", "#ffb648", "#ff2a3a"]
+PEOPLE = '''
+character Haruka { preset: real man: 0.0 tall: 0.42 age: 0.35 weight: 0.4 asian: 1.0 european: 0.0 african: 0.0 hair: long hair_color: "#120d0b"
+    wear turtleneck wool "#c9bfae" wear blazer wool "#8f7650" { length: 0.6 loose: 0.4 } wear skirt wool "#22242c" wear leggings cloth "#101114" wear boots leather "#17100c" }
+character Kenji { preset: real man: 1.0 tall: 0.55 age: 0.5 asian: 1.0 european: 0.0 african: 0.0 hair: swept hair_color: "#0f0c0b"
+    wear shirt cloth "#e8e8ea" wear tie silk "#5a1420" wear blazer wool "#15171d" { length: 0.8 loose: 0.4 } wear trousers wool "#15171d" wear shoes leather "#0c0a09" }
+character Yuta { preset: real man: 1.0 tall: 0.5 age: 0.3 weight: 0.4 asian: 1.0 european: 0.0 african: 0.0 hair: short hair_color: "#1a120d"
+    wear hoodie cloth "#3c4a44" { loose: 0.7 } wear trousers denim "#1c2740" wear shoes cloth "#d8d8d4" }
+character Mei { preset: real man: 0.0 tall: 0.38 age: 0.3 asian: 1.0 european: 0.0 african: 0.0 hair: bob hair_color: "#1c100c"
+    wear jacket leather "#121215" { loose: 0.4 } wear trousers denim "#20283a" wear boots leather "#0d0b0a" }
+character Sato { preset: real man: 1.0 tall: 0.48 age: 0.7 weight: 0.6 asian: 1.0 european: 0.0 african: 0.0 hair: buzz hair_color: "#2c2a29"
+    wear jacket cloth "#2a3344" { loose: 0.6 length: 0.8 } wear trousers wool "#33312e" wear shoes leather "#15100c" }
+'''
+
+GRADE = '''    sky: night
+    floor: none
+    tonemap: aces
+    ao: 0.9
+    taa { enabled: true }
+'''
 
 
-def ground(s, rng, z_near, z_far, half=WALL, clear=(.66, .74)):
-    """Wet asphalt: a see-through textured skin over the mirrored world, with drier streaks between."""
-    z = z_near
-    while z > z_far:
-        d = z_near - z
-        t = 1.0 if d < 12 else 2.0 if d < 36 else 4.0
-        n = math.ceil(2 * half / t)
-        for i in range(n):
-            x = -n * t / 2 + (i + .5) * t
-            s._put("plane", (x, 0, z - t / 2), (t, 1, t), (0, 90 * rng.randrange(4), 0), {"material": "Asphalt", "opacity": clear[0]})
-        z -= t
-    # Drier asphalt just below: scanline strips that leave puddle-shaped gaps.
-    puddles = [(rng.uniform(-half, half), rng.uniform(z_far * .55, z_near), rng.uniform(.5, 1.5), rng.uniform(.5, 2.2), rng.uniform(0, 9)) for _ in range(34)]
-    puddles += [(-.9, 1.6, 1.25, 1.5, 1.), (1.9, -.6, 1.3, 1.4, 4.), (-.4, -5.5, 1.7, 2.4, 2.), (1.4, -10.5, 1.6, 3., 6.)]
-    z, step = z_near, .05
-    while z > z_far * .55:
-        cuts = []
-        for px, pz, a, b, ph in puddles:
-            v = (z - pz) / b
-            if abs(v) < 1:
-                w = a * math.sqrt(1 - v * v) * (1 + .22 * math.sin(3.1 * z + ph) + .12 * math.sin(8.3 * z + 2 * ph))
-                sh = .22 * math.sin(2.1 * z + ph)
-                cuts.append((px - w + sh, px + w + sh))
-        x = -half
-        for a, b in sorted(cuts) + [(half, half)]:
-            if a > x + .02:
-                e, u = min(a, half), x
-                while u < e - .01:
-                    v = e if step > .12 else min(e, u + rng.uniform(.35, 1.9))
-                    s._put("plane", ((u + v) / 2, -.03, z - step / 2), (v - u, 1, step * 1.02), (0, 0, 0),
-                           {"color": "#0b0b0d", "opacity": round(min(.94, clear[1] * rng.uniform(.80, 1.15)), 2), "roughness": .9})
-                    u = v
-            x = max(x, b)
-            if x >= half:
-                break
-        z -= step
-        step = .05 if z_near - z < 9 else min(.8, step * 1.045)
-
-
-def street(name="ShinjukuRain", eye=(-.35, 1.45, 6.2), at=(.15, 3.35, -14), fov=47, dof=(11.0, .10, 5.0)):
-    rng = random.Random(11)
-    s = Scene(name)
-    # buildings down both sides
-    plan = {-1: ["izakaya", "ramen", "store", "shutter"], 1: ["ramen", "izakaya", "shutter", "store"]}
-    for side in (-1, 1):
-        z = 9.0
-        while z > -74:
-            wide = BAY * rng.choice([2, 2, 3])     # whole bays, so wall tiles line up
-            facade(s, rng, side, z, wide, rng.randint(2, 6) if z > -40 else rng.randint(4, 8), rng.choice(["Concrete", "Plaster", "Tile", "Concrete"]), ground=z > -46, kind=plan[side].pop(0) if plan[side] else None)
-            z -= wide
-    # projecting signs
-    for side in (-1, 1):
-        z = 2.0
-        while z > -66:
-            far = z < -24
-            y = rng.uniform(3.9, 4.6)
-            x = side * (WALL - rng.uniform(.62, .95))
-            for _ in range(rng.choice([1, 2, 2, 3])):
-                txt = rng.choice(TENANTS)
-                size = rng.uniform(.40, .78)
-                h = len(txt) * size * 1.04 + .36
-                if y + h > 17:
-                    break
-                res = 10 if far else 46 if z > -7 else 22
-                if rng.random() < .22:
-                    s.sign((x, y + h / 2, z), 0, txt, size, "#0b0b10", rng.choice(NEON), gbg=0.0, gfg=.7, res=res, back=False)
-                else:
-                    bg, fg = rng.choice(PAL)
-                    s.sign((x, y + h / 2, z), 0, txt, size, bg, fg, gbg=round(rng.uniform(.13, .30), 2), res=res)
-                s.beam((x, y + h / 2, z), (side * WALL, y + h / 2, z), .06, m=False, color="#33353a", metallic=.7, roughness=.5)
-                y += h + rng.uniform(.12, .5)
-            z -= rng.uniform(1.9, 3.4) if not far else rng.uniform(3, 5.5)
-    # tenant ladders, one small box per floor
-    for x, z in ((-3.25, -1.2), (3.3, -7.8), (-3.3, -13.5), (3.35, -19)):
-        for k, name in enumerate(rng.sample(["焼肉", "麻雀", "寿司", "占い", "喫茶", "酒場", "餃子", "歯科", "漫画", "整体"], 7)):
-            bg, fg = rng.choice(PAL)
-            s.sign((x, 5.0 + k * .62, z), 0, name, .44, bg, fg, False, gbg=.22, res=26 if z > -10 else 13, pad=.07, back=False)
-    gate(s, -17.0)
-    # hero pieces around the lens
-    vending(s, rng, -3.72, .9, 62)
-    vending(s, rng, -3.80, -.35, 62, "#c8202a")
-    for i, z in enumerate((-.6, -1.4, -2.2, -3.0)):
-        lantern(s, 3.35, 2.72, z, "酒処肴酒"[i], .44)
-    s.sign((2.95, .62, -1.9), -14, "本日営業", .235, "#fff3d6", "#b01016", gbg=.22, res=40, pad=.12)
-    person(s, "Trench", .75, -3.4, 8, .96, "long")
-    person(s, "Black", -1.25, -5.6, -6, 1.03, bag=True)
-    person(s, "Navy", -.55, -5.9, 10, .97, "bun", clear=True)
-    person(s, "Black", 2.1, -9.4, 172, 1.0)
-    person(s, "Red", -2.3, -10.5, 14, .95, "long", clear=True)
-    person(s, "Navy", -.75, -13.2, -4, 1.02)
-    person(s, "Black", 2.6, -15.4, 168, 1.0, clear=True)
-    person(s, "Trench", -1.6, -19.0, 5, 1.0)
-    car(s, 1.0, -21.6)
-    clutter(s, rng)
-    for x, z in ((-3.75, -4.6), (3.75, -13), (-3.75, -24)):
-        pole(s, x, z)
-    wires(s, rng)
-    road_marks(s)
-    for _ in range(70):     # raindrop rings
-        s.put('Ripple', (rng.uniform(-3.2, 3.2), .004, rng.uniform(-7, 4.2)), 0, rng.uniform(.025, .10))
-    towers(s, rng)
-    ground(s, rng, 6.0, -74)
-    rain(s, rng, eye, 420)
-    # coloured spill from the signage
-    glow = ["#ff4a6a", "#ffd9a0", "#38c8ff", "#ff9a3a", "#ff3ac0", "#eaf2ff", "#ffcf70", "#5a7cff"]
-    for i in range(20):
-        side = -1 if i % 2 else 1
-        s.light(side * 2.7, 3.1 + (i % 3) * 1.6, 3.0 - i * 2.35, glow[(i * 5) % 8], 14.0 + (i % 4) * 5, 11.0)
-    s.light(-2.6, 1.25, 1.9, "#dfeaff", 7.0, 6.0, True)
-    s.light(2.7, 2.5, -1.8, "#ff5a28", 13.0, 8.0, True)
-    s.light(0, 5.4, -14.6, "#ff2a3a", 34.0, 15.0, True)
-    s.head = camera(eye, at, fov) + LOOK % dof + STREET
+def street(name="ShinjukuRain", lens="yaw: 0.06 pitch: -0.085 distance: 6.0 fov: 42.0 tx: 0.25 ty: 2.05 tz: 1.6", post=""):
+    rnd = random.Random(8)
+    s = Scene(name, GRADE + '''    exposure: 0.55
+    sun { dx: 0.2 dy: -1.0 dz: -0.35 color: "#8f9cff" intensity: 0.12 ambient: 0.60 }
+    camera { LENS }
+    fog { density: 0.019 height_falloff: 0.04 inscattering: 0.35 color: "#40385f" }
+    post_fx { vignette: 0.28 film_grain: 0.018 contrast: 1.06 saturation: 1.05 POST }
+    mirror { strength: 2.4 ripples: 0.30 samples: 48 }
+    rain { drops: 3600 width: 9.0 height: 8.0 depth: 26.0 z: -4.0 slant: 4.0 splashes: 420 opacity: 0.35 }
+'''.replace("LENS", lens).replace("POST ", post))
+    W = 4.3
+    for i in range(9):      # the road, 8 m at a time, and what is painted on it
+        z = 4 - i * 8
+        s.cube((0, -.05, z), (5.6, .1, 8), surface="asphalt", wetness=.92 if i % 2 else .86, texture_size=2048 if i < 4 else 1024)
+        for side in (-1, 1):
+            s.cube((side * 3.62, -.05, z), (1.44, .1, 8), surface="pavers", wetness=.65, grime=.35, texture_size=1024)
+            s.cube((side * 2.86, -.045, z), (.12, .1, 8), surface="concrete", wetness=.5, grime=.4)
+            s.cube((side * 2.55, -.0485, z), (.11, .1, 8), color="#b8b6ae", roughness=.35)
+    s.cube((.9, -.0480, -3.2), (1.5, .1, 3.7), canvas="Stop", canvas_face="top", surface="asphalt", wetness=.92)
+    s.cube((-1.2, -.0475, .8), (.72, .1, .72), canvas="Hatch", canvas_face="top", surface="asphalt", wetness=.86)
+    tile = lambda tint, g=.5: dict(surface="ceramic_tile", tint=tint, grime=g, wetness=.35)
+    wall = lambda kind, tint, g=.6: dict(surface=kind, tint=tint, grime=g, wetness=.3)
+    left = [(6.2, 0.6, 5, tile("#b9a892"), "Win0", "Eatery", "RamenTop"), (0.4, -5.4, 7, wall("concrete", "#a8a49c"), "Win1", "Arcade", "GameTop"), (-5.6, -10.6, 4, tile("#7d4a3c"), "Win3", "Eatery", "IzakayaTop"),
+            (-10.8, -17.6, 8, wall("plaster", "#9c9a94"), "Office", "Store", "DrugTop"), (-17.8, -24.0, 6, tile("#8c9296"), "Win2", "Cafe", "CafeTop"), (-24.2, -32, 9, wall("concrete", "#8e8a84"), "Win1", "Arcade", "GameTop"), (-32.2, -41, 7, tile("#a08a74"), "Win0", "Eatery", "RamenTop")]
+    right = [(6.2, 1.2, 4, wall("plaster", "#a39a8a"), "Win3", None, None), (1.0, -5.0, 6, tile("#c4bdb0"), "Win2", "Store", "Konbini"), (-5.2, -11.2, 8, wall("concrete", "#94918a"), "Office", "Cafe", "CafeTop"),
+             (-11.4, -16.8, 5, tile("#5c6a72"), "Win0", "Eatery", "IzakayaTop"), (-17, -24.4, 9, wall("plaster", "#8d8880"), "Win1", "Arcade", "GameTop"), (-24.6, -31, 6, tile("#a89684"), "Win3", "Store", "DrugTop"), (-31.2, -41, 8, wall("concrete", "#8a8782"), "Office", "Eatery", "RamenTop")]
+    for side, lots in ((-1, left), (1, right)):
+        for i, (a, b, floors, look, wins, shop, top) in enumerate(lots):
+            s.building(side, W, a, b, floors, look, wins, shop, top, rnd, light=4.5 if i < 4 else 0.0, rooms=i < 4)
+    for name, side, y, z, k, glow, light in (
+            ("Ramen", -1, 5.6, 1.2, .82, 1.0, 7.0), ("Karaoke", -1, 7.9, -1.7, 1.05, 1.5, 8.0), ("Directory", -1, 4.75, -4.6, .8, .75, 3.0), ("Bar", -1, 5.1, -7.2, .9, 1.7, 5.0), ("Pachinko", -1, 9.4, -10.2, 1.4, 1.4, 9.0),
+            ("Izakaya", -1, 5.5, -12.6, 1.0, 1.1, 5.0), ("Hotel", -1, 10.8, -16.6, 1.5, 1.4, 6.0), ("Curry", -1, 5.6, -18.8, 1.0, 1.0, 0), ("Manga", -1, 8.4, -23.0, 1.3, 1.0, 0), ("Soba", -1, 5.4, -27.0, 1.1, 1.0, 0), ("Pharmacy", -1, 11.5, -31, 1.7, 1.0, 0),
+            ("Yakitori", 1, 5.0, -.4, .9, .95, 5.0), ("Hotel", 1, 8.8, -3.6, 1.1, 1.4, 7.0), ("Directory", 1, 5.0, -5.6, .85, .75, 0), ("Izakaya", 1, 6.2, -8.4, 1.1, 1.1, 6.0), ("Massage", 1, 9.6, -11.0, 1.1, 1.6, 6.0),
+            ("Sushi", 1, 5.4, -13.4, 1.0, .9, 4.0), ("Karaoke", 1, 9.6, -17.2, 1.5, 1.5, 7.0), ("Dentist", 1, 5.6, -19.6, 1.1, .9, 0), ("Ramen", 1, 8.0, -24.0, 1.3, 1.0, 0), ("Bar", 1, 5.4, -27.6, 1.2, 1.7, 0), ("Pachinko", 1, 12.0, -31, 1.8, 1.4, 0)):
+        s.sign(name, side, W, y, z, k, glow, light or None)
+    # where the street ends: a wide screen over a crossing
+    s.cube((1.0, 13, -52), (22, 26, 6), surface="concrete", tint="#77767a", grime=.5, canvas=None)
+    s.cube((.4, 11.5, -48.85), (9.6, 5.4, .3), canvas="Lcd", color="#0a0a0c", glow=1.3, cast_light=40.0, cast_range=26.0)
+    for f in range(3):
+        s.cube((.4, 3.4 + f * 1.5, -48.9), (11, 1.1, .3), canvas="Office", color="#0a0a0c", glow=.6)
+    for k in range(26):
+        s.cube(((k % 13 - 6) * .8, .02, -44 - 2 * (k // 13)), (.45, .01, 1.7), color="#c8c6be", roughness=.4)
+    # things on the pavement
+    s.vending(3.72, 1.95, -90, "#c61e26")
+    s.vending(3.72, 3.05, -90, "#dfe4e8", light=3.0)
+    s.bike(2.95, .35, 78)
+    s.bike(3.05, -.5, 84, "#2c4c6a")
+    for z, l in ((4.4, 2.0), (3.5, None), (2.6, 2.0), (1.7, None)):
+        s.lantern(-3.88, 2.42, z, 1.0, l)
+    for z in (-7.0, -8.2, -9.4):
+        s.lantern(-3.88, 2.42, z, 1.0)
+    s.cube((-3.93, 2.02, 3.3), (.02, .46, 2.3), canvas="Noren", canvas_face="left_right", color="#1c2f66", roughness=.9)
+    s.cube((-2.95, .52, 2.0), (.62, 1.02, .05), (-9, 28, 0), canvas="Menu", color="#4a2e18", glow=.25, roughness=.7)
+    s.cone(2.3, -5.9); s.cone(2.3, -7.1)
+    s.pole(-3.1, -5.5); s.pole(3.2, -14.5, 10); s.pole(-3.1, -25, 10)
+    for dx in (-.7, -.35, .35, .7):
+        for h in (9.1, 8.5):
+            s.wire((-3.1 + dx, h, -5.5), (3.2 + dx, h + .5, -14.5), .55)
+            s.wire((3.2 + dx, h + .5, -14.5), (-3.1 + dx, h + .5, -25), .6)
+            s.wire((-3.1 + dx, h, -5.5), (-2.6 + dx, h + .8, 9), .5)
+    for y0, y1, z0, z1 in ((6.6, 7.3, -2.5, -3.6), (7.7, 7.0, -8.8, -7.4), (6.2, 6.6, 1.5, .2)):
+        s.wire((-W, y0, z0), (W, y1, z1), .4, .014)
+    s.taxi(-1.25, -13.0, 3)
+    # and who is out tonight
+    s.person("Haruka", -.75, .55, 176, "walk", .10, "#e6f0f6", .26)
+    s.person("Kenji", 1.55, -2.2, -8, "walk", .55, "#0c0d10")
+    s.person("Mei", -2.75, -2.6, 12, "walk", .30, "#b01226")
+    s.person("Yuta", 3.1, -4.0, -120, "idle", .4)
+    s.person("Sato", 2.35, -8.6, 175, "walk", .8, "#15233f")
+    s.person("Kenji", -2.3, -8.4, 178, "walk", .2, "#101216")
+    s.person("Haruka", .9, -11.5, 5, "walk", .7, "#e6eef4", .28)
+    s.person("Mei", 2.9, -13.0, 10, "walk", .05, "#7a1a4a")
+    s.person("Sato", 1.3, -19.0, 176, "walk", .35, "#0d0e12")
+    s.raw('emitter "Vent" steam at -2.7 0.02 -3.9 { extent: 0.25 opacity: 0.9 rate: 40.0 }')
+    s.raw('emitter "Kitchen" steam at -3.7 2.7 -8.0 { extent: 0.3 dx: 0.5 dy: 0.8 opacity: 0.8 }')
+    s.raw('emitter "Grate" steam at 2.4 0.02 -10.5 { extent: 0.4 size: 1.4 opacity: 0.9 rate: 40.0 }')
     return s
+
+
+BLOCKS = 9
+for i in range(BLOCKS):
+    c, r, lit, warm = ((8, 24, .55, .1), (6, 18, .38, .85), (10, 30, .62, .05), (7, 22, .34, .7), (5, 16, .45, .9), (12, 26, .5, .2), (9, 34, .58, .3), (6, 20, .3, .95), (11, 28, .66, .0))[i]
+    canvas(f"Block{i}", c * 30, r * 34, 1.6, f'windows {c} {r} {{ lit: {lit} warmth: {warm} seed: {40 + i} fill_x: {.94 if warm < .4 else .62} fill_y: {.66 if warm < .4 else .5} frame_color: "#15171d" }}', background="#1a1c24", roughness=.35)
 
 
 def bay():
     """Tokyo Bay from the water, at 1 unit = 10 m so the city fits the 200-unit far plane."""
     rng = random.Random(5)
-    s = Scene("TokyoBay")
-    # city: near blocks low, far blocks tall, a gap for the tower
-    blocks = []
-    for row, (z, n, lo, hi) in enumerate(((-44, 30, 1.6, 4.6), (-54, 26, 3.5, 9.5), (-68, 24, 6, 15.5), (-86, 22, 9, 21))):
-        span = 74 + row * 22
+    s = Scene("TokyoBay", GRADE + '''    exposure: 0.45
+    sun { dx: 0.2 dy: -1.0 dz: -0.4 color: "#8f9cff" intensity: 0.10 ambient: 0.35 }
+    camera { yaw: 0.07 pitch: -0.105 distance: 56.4 fov: 33.0 tx: -1.2 ty: 7.6 tz: -50.0 }
+    fog { density: 0.0065 height_falloff: 0.03 inscattering: 0.3 color: "#4a3448" }
+    post_fx { vignette: 0.30 film_grain: 0.015 contrast: 1.05 saturation: 1.06 }
+    mirror { strength: 1.6 ripples: 1.0 samples: 96 }
+''')
+    s.cube((0, -.05, -20), (170, .1, 60), color="#05080e", roughness=.05)
+    s.cube((0, .16, -51), (170, .32, 3), color="#15161a", roughness=.8)
+    for row, (z, n, lo, hi) in enumerate(((-54, 30, 1.6, 4.6), (-62, 27, 3.5, 9.5), (-74, 25, 6, 15.5), (-90, 23, 9, 21))):
+        span = 78 + row * 20
         for i in range(n):
-            w = rng.uniform(1.7, 3.3) * (1 + row * .16)
+            w = rng.uniform(1.9, 3.4) * (1 + row * .16)
             x = -span / 2 + span * (i + rng.uniform(.2, .8)) / n
-            if abs(x + 9) < 4.2 and row < 3:
+            if abs(x + 9) < 4.6 and row < 3:
                 continue
-            blocks.append((x, z + rng.uniform(-3, 3), w, rng.uniform(lo, hi), row))
-    for x, z, w, h, row in blocks:
-        tint = rng.choice(["#1b1e2a", "#20222c", "#171b26", "#252430"])
-        s.cube((x, h / 2, z), (w, h, w * .8), color=tint, roughness=.35, metallic=.3)
-        if rng.random() < .5:
-            s.cube((x + w * .1, h + .15, z), (w * .4, .5, w * .3), m=False, color=tint, roughness=.6)
-        fl = (.27, .30, .36, .44)[row]
-        cols, rows = max(4, int(w / .22)), int(h / fl)
-        kind = rng.choice(["home", "office", "office", "hotel"])
-        for r in range(1, rows):
-            if kind == "office" and rng.random() < .30:
-                continue
-            c = 0
-            while c < cols:
-                n = min(cols - c, rng.randint(3, 9) if kind == "office" else rng.choice([1, 1, 2]))
-                if rng.random() < {"home": .30, "office": .50, "hotel": .40}[kind]:
-                    col = rng.choice(LIT[3:5] + LIT[:1]) if kind == "office" else rng.choice(LIT[:3])
-                    s.cube((x - w / 2 + (c + n / 2) * w / cols, r * fl, z + w * .4 + .02), (n * w / cols - .07, fl * .42, .03), m=False, color=col, glow=round(rng.uniform(.05, 1) ** 2 * .60 + .03, 2))
-                c += n
-        # its windows melt into a few upright streaks in the water
-        for _ in range(int(w * (1.6 if row < 2 else .8)) + 1):
-            ln = rng.uniform(.4, 1.0) * h * 1.1 + 1
-            s._put("cube", (x + rng.uniform(-.5, .5) * w, -ln / 2 - rng.uniform(0, .8), -40.4), (rng.uniform(.05, .22), ln, .02), (0, 0, 0),
-                   {"color": rng.choice(["#ffc98a", "#ffd9a8", "#d4e2ff"]), "glow": .35, "opacity": round(rng.uniform(.05, .22), 2)})
-        if h > 8:
-            for dx in (-.42, .42):
-                s.ball((x + dx * w, h + .12, z + w * .4), (.17, .17, .17), m=False, color="#ff2a18", glow=1.0)
-    tower(s, -9, -58)
-    bridge(s, rng)
-    # quay, lamps and their streaks
-    s.cube((0, .16, -41), (150, .32, 1.6), color="#15161a", roughness=.8)
+            h, q = rng.uniform(lo, hi), z + rng.uniform(-2, 2)
+            s.cube((x, h / 2, q), (w, h, w * .8), canvas=f"Block{rng.randrange(BLOCKS)}", canvas_face="sides", color="#1a1c24", glow=round(rng.uniform(.7, 1.5), 2), roughness=.35)
+            s.cube((x + w * .1, h + .2, q), (w * .4, .5, w * .3), color="#1b1d25", roughness=.6)
+            if h > 8:
+                for dx in (-.42, .42):
+                    s.ob("sphere", (x + dx * w, h + .12, q + w * .4), (.18, .18, .18), color="#ff2a18", glow=5.0)
     for i in range(64):
-        x = -63 + i * 2
-        c = "#ffc37a" if i % 5 else "#dfeaff"
-        s.ball((x, .62, -40.1), (.13, .13, .13), m=False, color=c, glow=1.0)
-        for k, (ln, wd, a) in enumerate(((.8, .10, .55), (2.2, .16, .22), (4.6, .24, .10))):
-            s._put("cube", (x, -.35 - ln / 2, -40.05 + k * .01), (wd, ln, .02), (0, 0, 0), {"color": c, "glow": .8, "opacity": a})
-    for x, z, n in ((1.2, -18, 12), (-15.5, -27, 9)):
-        boat(s, x, z, n)
-    # the bay: long see-through dashes, darker and calmer far away
-    z, step = 4.0, .05
-    while z > -41:
-        x, reach = -(6 + abs(z - 6) * .62) + 1, (6 + abs(z - 6) * .62) + 1
-        while x < reach:
-            wide = rng.uniform(.25, 1.9) * (.35 + abs(z - 6) * .11)
-            s._put("plane", (x + wide / 2, -.01, z - step / 2), (wide, 1, step * 1.05), (0, 0, 0),
-                   {"color": rng.choice(["#0a0e18", "#0c111d", "#080b13"]), "opacity": round(rng.uniform(.50, .88), 2), "roughness": .3})
-            x += wide
-        z -= step
-        step = min(.62, step * 1.045)
-    s.light(-9, 9, -52, "#ff7a30", 120.0, 26.0)
-    s.head = camera((3.0, 1.9, 6.0), (-1.6, 8.0, -50), 35) + LOOK % (56.0, .02, 2.0)
-    s.head = s.head.replace("sky: night", "sky: day").replace("fog: 0.27", "fog: 0.24").replace("#43303f", "#4a3440").replace("#0a0b14", "#0b0c16").replace("ambient: 0.09", "ambient: 0.22").replace("ao: 1.0", "ao: 0.5")
-    return s
-
-
-def tower(s, x, z):
-    """A 330 m lattice tower in floodlit orange and white."""
-    def half(y): return 3.9 * (1 - y / 27) ** 2.3 + .28
+        s.ob("sphere", (-63 + i * 2, .70, -49.6), (.14, .14, .14), color="#ffc37a" if i % 5 else "#dfeaff", glow=5.0)
+    x, z = -9, -62      # a 330 m lattice tower, floodlit
+    half = lambda y: 3.9 * (1 - y / 27) ** 2.3 + .28
     levels = [0, 1.5, 2.9, 4.2, 5.4, 6.5, 7.5, 8.5, 9.4, 10.3, 11.2, 12.0, 12.8, 13.6, 14.3, 15.0, 15.7, 16.4, 17.0, 17.6, 18.2, 18.8, 19.4, 20.0, 20.6, 21.2, 21.8, 22.4, 23.0, 23.6]
     for i, (a, b) in enumerate(zip(levels, levels[1:])):
-        col = "#fff0dc" if i in (11, 12, 13, 18, 19, 24, 25) else "#ff6a1a"
-        p, q, g = half(a), half(b), .30 - .16 * math.sin(min(a, 11) / 11 * 3.1) if a < 11 else .34
-        near = {"color": col, "glow": g, "roughness": .5}
-        t = .17 - i * .0035
-        for sx, sz in ((-1, 1), (1, 1), (-1, -1), (1, -1)):
-            s.beam((x + sx * p, a, z + sz * p), (x + sx * q, b, z + sz * q), t, m=False, **near)
-        for u, v in (((-1, 1), (1, 1)), ((1, 1), (1, -1)), ((-1, 1), (-1, -1))):
-            s.beam((x + u[0] * q, b, z + u[1] * q), (x + v[0] * q, b, z + v[1] * q), t * .55, m=False, **near)
+        look = dict(color="#fff0dc" if i in (11, 12, 13, 18, 19, 24, 25) else "#ff5a14", glow=round(.85 - .4 * math.sin(min(a, 11) / 11 * 3.1), 2), roughness=.5)
+        p, q, t = half(a), half(b), .085 - i * .0017
+        for u in ((-1, 1), (1, 1), (-1, -1), (1, -1)):
+            s.rod((x + u[0] * p, a, z + u[1] * p), (x + u[0] * q, b, z + u[1] * q), t, **look)
+        for u, v in (((-1, 1), (1, 1)), ((1, 1), (1, -1)), ((-1, 1), (-1, -1)), ((-1, -1), (1, -1))):
+            s.rod((x + u[0] * q, b, z + u[1] * q), (x + v[0] * q, b, z + v[1] * q), t * .55, **look)
             if i:
-                s.beam((x + u[0] * p, a, z + u[1] * p), (x + v[0] * q, b, z + v[1] * q), t * .42, m=False, **near)
-                s.beam((x + v[0] * p, a, z + v[1] * p), (x + u[0] * q, b, z + u[1] * q), t * .42, m=False, **near)
+                s.rod((x + u[0] * p, a, z + u[1] * p), (x + v[0] * q, b, z + v[1] * q), t * .42, **look)
+                s.rod((x + v[0] * p, a, z + v[1] * p), (x + u[0] * q, b, z + u[1] * q), t * .42, **look)
     for y, w, h in ((11.2, 3.0, 1.0), (19.2, 1.35, .55)):
-        s.cube((x, y, z), (w, h, w), m=False, color="#f2ede4", glow=.10, roughness=.5)
+        s.cube((x, y, z), (w, h, w), color="#f2ede4", glow=.25)
         for k in (-.22, .22):
-            s.cube((x, y + k * h, z), (w + .05, h * .22, w + .05), m=False, color="#ffe2b0", glow=.85)
+            s.cube((x, y + k * h, z), (w + .05, h * .2, w + .05), color="#ffe2b0", glow=2.2)
     for k in range(6):
-        s.cyl((x, 24.2 + k * 1.05, z), (.34 - k * .045, 1.05, .34 - k * .045), m=False, color="#fff0dc" if k % 2 else "#ff6a1a", glow=.5)
-    s.ball((x, 30.6, z), (.3, .3, .3), m=False, color="#ff2010", glow=1.0)
-    for i in range(46):      # its long streak in the water
-        u = random.Random(i).gauss(0, 1.5)
-        s._put("cube", (x * .82 + u, -(13 + i % 9) / 2 - .15 - i % 3 * .5, -40.2), (.10 + .05 * (i % 5), 13 + i % 9, .02), (0, 0, 0), {"color": "#ff7424", "glow": .5, "opacity": round(.20 * math.exp(-u * u / 5) + .02, 3)})
-
-
-def bridge(s, rng):
-    z0, z1, y = -36.0, -30.0, 3.1
-    def at(t): return (4 + t * 44, z0 + (z1 - z0) * t)
+        s.ob("cylinder", (x, 24.2 + k * 1.05, z), (.34 - k * .045, 1.05, .34 - k * .045), color="#fff0dc" if k % 2 else "#ff5a14", glow=.9)
+    s.ob("sphere", (x, 30.6, z), (.3, .3, .3), color="#ff2010", glow=6.0)
+    y = 3.1             # the bridge
+    at = lambda t: (4 + t * 44, -40 + 6 * t)
     for t in (.20, .72):
-        x, z = at(t)
+        bx, bz = at(t)
         for dz in (-.8, .8):
-            for j in range(12):
-                s.cube((x, .38 + j * .77, z + dz), (.34, .77, .30), m=j < 9, color="#e4eaf4", glow=round(.10 + .07 * math.cos(j / 11 * 6.28), 3), roughness=.5)
+            s.cube((bx, 4.8, bz + dz), (.34, 9.4, .30), color="#e4eaf4", glow=.38, roughness=.5)
         for yy in (4.4, 6.8, 9.0):
-            s.cube((x, yy, z), (.30, .28, 1.9), m=False, color="#e9eef6", glow=.14)
-        s.ball((x, 9.5, z), (.2, .2, .2), m=False, color="#ff2a18", glow=1.0)
-    for lv, c, g in ((0, "#8d98ab", .06), (.55, "#aab4c6", .10)):
+            s.cube((bx, yy, bz), (.30, .28, 1.9), color="#e9eef6", glow=.45)
+        s.ob("sphere", (bx, 9.7, bz), (.2, .2, .2), color="#ff2a18", glow=5.0)
+    for lv, c, g in ((0, "#8d98ab", .16), (.55, "#aab4c6", .28)):
         a, b = at(-.1), at(1.1)
-        s.beam((a[0], y + lv, a[1]), (b[0], y + lv, b[1]), .20, color=c, glow=g)
+        s.rod((a[0], y + lv, a[1]), (b[0], y + lv, b[1]), .10, color=c, glow=g)
     marks = [(-.1, 3.9), (.20, 9.1), (.72, 9.1), (1.1, 3.9)]
     for (ta, ya), (tb, yb) in zip(marks, marks[1:]):
         last, n = None, 22
         for i in range(n + 1):
             u = i / n
             sag = 20.0 * (tb - ta) * u * (1 - u) * (1 if yb == ya else .35)
-            x, z = at(ta + (tb - ta) * u)
-            p = (x, ya + (yb - ya) * u - sag * 1.02, z + .8)
+            bx, bz = at(ta + (tb - ta) * u)
+            p = (bx, ya + (yb - ya) * u - sag * 1.02, bz + .8)
             if last:
-                s.beam(last, p, .07, m=False, color="#dfe8f6", glow=.30)
-                s.cube((p[0], (p[1] + y + .55) / 2, p[2]), (.022, max(.05, p[1] - y - .55), .022), m=False, color="#aebbd0", glow=.16)
-                s.ball(p, (.12, .12, .12), m=False, color=["#9fe8c8", "#ffffff", "#ffd2e4"][i % 3], glow=1.0)
+                s.rod(last, p, .03, color="#dfe8f6", glow=.7)
+                s.cube((p[0], (p[1] + y + .55) / 2, p[2]), (.022, max(.05, p[1] - y - .55), .022), color="#aebbd0", glow=.4)
+                s.ob("sphere", p, (.12, .12, .12), color=["#9fe8c8", "#ffffff", "#ffd2e4"][i % 3], glow=3.5)
             last = p
-    for i in range(70):         # traffic
-        x, z = at(rng.uniform(-.1, 1.1))
-        s.ball((x, y + .74, z + (.95 if i % 2 else .6)), (.10, .08, .10), m=i % 4 == 0, color="#ff3018" if i % 2 else "#fff2dc", glow=1.0)
+    for i in range(70):
+        bx, bz = at(rng.uniform(-.1, 1.1))
+        s.ob("sphere", (bx, y + .74, bz + (.95 if i % 2 else .6)), (.10, .08, .10), color="#ff3018" if i % 2 else "#fff2dc", glow=4.0)
+    for bx, bz, n in ((1.2, -18, 12), (-15.5, -27, 9)):     # low boats with paper lanterns
+        s.shape((bx, .15, bz), [(-1.5, .16), (-1.2, -.15), (1.2, -.15), (1.55, .20)], .62, color="#1a1310", roughness=.5)
+        s.cube((bx, .44, bz), (2.0, .30, .50), color="#ffb25a", glow=.8)
+        s.shape((bx, .66, bz), [(-1.2, -.04), (1.2, -.04), (1.05, .07), (-1.05, .07)], .70, color="#2a1a12", roughness=.6)
+        for i in range(n + 1):
+            s.cube((bx - 1 + i * 2 / n, .44, bz + .26), (.03, .30, .02), color="#23140c")
+            s.ob("sphere", (bx - 1.05 + i * 2.1 / n, .57, bz + .36), (.085, .11, .085), color="#ff4a1c", glow=2.6)
+    s.raw('light "Flood" point at -9.0 9.0 -54.0 { color: "#ff7a30" intensity: 90.0 range: 26.0 shadows: false }')
+    return s
 
 
-def boat(s, x, z, n):
-    """A low yakatabune with paper lanterns along the eaves."""
-    s.cube((x, .16, z), (2.6, .30, .62), color="#1a1310", roughness=.6)
-    s.cube((x, .44, z), (2.0, .30, .50), color="#ffb25a", glow=.28)
-    s.cube((x, .64, z), (2.25, .08, .66), color="#2a1a12", roughness=.6)
-    for i in range(n + 1):
-        s.cube((x - 1 + i * 2 / n, .44, z + .26), (.03, .30, .02), m=False, color="#23140c")
-        s.ball((x - 1.05 + i * 2.1 / n, .57, z + .36), (.085, .11, .085), color="#ff4a1c", glow=.8)
-    for k in range(9):
-        s._put("cube", (x - .95 + k * .235, -1.0 - .2 * (k % 3), z + .4), (.13, 1.1 + .3 * (k % 2), .02), (0, 0, 0), {"color": "#ff8a3a", "glow": .5, "opacity": .16})
-
-
-def camera(eye, at, fov, extra=""):
-    d = [eye[i] - at[i] for i in range(3)]
-    n = math.dist(eye, at)
-    return (f"    camera {{ yaw: {math.atan2(d[0], d[2]):.5f} pitch: {math.asin(d[1] / n):.5f} distance: {n:.4f} "
-            f"fov: {fov} tx: {at[0]} ty: {at[1]} tz: {at[2]} }}\n")
-
-
-LOOK = '''    sky: night floor: none ssr: 0.0 ao: 1.0 exposure: 0.32 tonemap: agx contact_shadow: 0.7 shadow_resolution: 2048 soft_penumbra: 1.4
-    sun { dx: 0.15 dy: 0.95 dz: 0.35 color: "#a9b6ff" intensity: 0.03 ambient: 0.09 softness: 0.05 }
-    sky_palette { top: "#0a0b14" horizon: "#43303f" fog: 0.27 }
-    post_fx { vignette: 0.32 contrast: 1.12 saturation: 0.94 dof_focus_distance: %s dof_aperture: %s dof_max_blur: %s }
-    taa { enabled: true }'''
-
-
-# Wet haze, film grain, and faint coloured fill standing in for light bounced off the signs.
-STREET = "\n    post: cinematic\n    fog { density: 0.012 height_falloff: 0.05 base_height: 0.0 inscattering: 0.35 color: \"#3a2636\" }" + "".join(
-    f'\n    probe "bounce{i}" interior_box {{ x: 0.0 y: 5.0 z: {z} sx: 6.0 sy: 9.0 sz: 9.0 intensity: 0.055 specular_intensity: 0.28 sky_color: "{a}" ground_color: "{b}" horizon_color: "{c}" }}'
-    for i, (z, a, b, c) in enumerate(((2.0, "#2a3a7a", "#ff8a50", "#c86a90"), (-13.0, "#3a2a6a", "#ff3a50", "#ff6a90"), (-29.0, "#2a3a7a", "#ff8a50", "#c86a90"))))
-
-
-def gate(s, z):
-    red, top = "#ff1c2c", 6.6
-    for x in (-3.75, 3.75):
-        s.cyl((x, 3.3, z), (.26, 6.6, .26), color="#8a1016", roughness=.3, clearcoat=.8)
-        s.cyl((x, 3.0, z + .15), (.05, 5.4, .05), color=red, glow=.9)
-    s.cube((0, 6.0, z), (7.9, 1.55, .5), color="#16080a", roughness=.3, metallic=.3)
-    s.text((0, 6.0, z), 0, .30, "夢見町一番街", 1.02, False, 40, squash=.98, color="#fff4ee", glow=.62)
-    for dy in (.72, -.72, .62, -.62):
-        s.cube((0, 6.0 + dy, z + .28), (7.7, .045, .05), m=dy == -.72, color=red, glow=1.0)
-    for dx in (-3.84, 3.84):
-        s.cube((dx, 6.0, z + .28), (.05, 1.45, .05), color=red, glow=1.0)
-    for i in range(33):
-        for dy in (.86, -.86):
-            s.ball((-3.84 + i * .24, 6.0 + dy, z + .2), (.1, .1, .1), color="#ffd890", glow=.9, m=False)
-    # rays that fan above the gate
-    for i in range(-6, 7):
-        a = math.radians(i * 13)
-        s.beam((math.sin(a) * .6, 6.9 + .1 * math.cos(a), z + .1), (math.sin(a) * 2.5, 6.9 + math.cos(a) * 1.45, z + .1), .05, color=NEON[abs(i) % 2 * 3], glow=.9)
-
-
-def pole(s, x, z):
-    s.cyl((x, 5.5, z), (.30, 11, .30), color="#77736c", roughness=.8)
-    for y in (8.6, 9.5, 10.3):
-        s.cube((x, y, z), (1.9, .09, .09), m=False, color="#4c4a48", metallic=.6, roughness=.6)
-        for k in (-.85, -.45, .45, .85):
-            s.cyl((x + k, y + .12, z), (.08, .17, .08), m=False, color="#c8c4ba", roughness=.3)
-    s.cyl((x - math.copysign(.42, x), 7.6, z), (.52, .95, .52), m=False, color="#8c8c88", roughness=.5, metallic=.3)
-    s.cube((x - math.copysign(.02, x), 1.7, z + .16), (.26, .7, .02), color="#f0f2f4", roughness=.6)
-    s.cube((x, 1.0, z), (.32, .5, .32), color="#d8b400", roughness=.6)
-
-
-def wires(s, rng):
-    spans = [((-3.75, 6), (-3.75, -4.6)), ((-3.75, -4.6), (3.75, -13)), ((3.75, -13), (-3.75, -24)), ((3.75, 6), (3.75, -13)), ((-3.75, -4.6), (-3.75, -24))]
-    for (x0, z0), (x1, z1) in spans:
-        for k, y in ((-.85, 8.75), (-.45, 9.65), (.45, 8.75), (.85, 10.4)):
-            sag, n, last = rng.uniform(.35, .8), 7, None
-            for i in range(n + 1):
-                t = i / n
-                p = (x0 + (x1 - x0) * t + k, y - sag * 4 * t * (1 - t), z0 + (z1 - z0) * t)
-                if last:
-                    s.beam(last, p, .026, m=False, color="#050506", roughness=.7)
-                last = p
-
-
-def road_marks(s):
-    for x in (-3.05, 3.05):
-        for k in range(38):
-            z = 5 - k * 1.25
-            s._put("cube", (x, .004, z), (.11, .006, 1.17), (0, 0, 0), {"color": "#a9a9a2", "roughness": .5, "opacity": round(.20 + .22 * abs(math.sin(k * 2.7 + x)), 2)})
-    for x, z in ((-1.7, 2.3), (1.2, -7.5)):
-        s._put("cylinder", (x, .003, z), (.66, .012, .66), (0, 0, 0), {"color": "#3c3a38", "metallic": .85, "roughness": .32})
-        for k in range(-3, 4):
-            r = math.sqrt(1 - (k / 4) ** 2)
-            s._put("cube", (x, .012, z + k * .085), (.62 * r, .008, .028), (0, 0, 0), {"color": "#6a665f", "metallic": .9, "roughness": .28})
-
-
-def clutter(s, rng):
-    for i, (x, y, z, c) in enumerate(((3.72, 0, -3.3, "#c79a16"), (3.70, .33, -3.32, "#c79a16"), (3.74, .66, -3.28, "#a81c1c"), (3.35, 0, -3.5, "#a81c1c"), (3.76, 0, -3.75, "#c79a16"))):
-        r = rng.uniform(-9, 9)
-        s.cube((x, y + .155, z), (.44, .30, .34), (0, r, 0), color=c, roughness=.45)
-        for k in (.08, .20):
-            s.cube((x, y + k, z), (.36, .07, .355), (0, r, 0), m=False, color="#120d08", roughness=.8)
-            s.cube((x, y + k, z), (.455, .07, .26), (0, r, 0), m=False, color="#120d08", roughness=.8)
-        for k in range(12):
-            s.cyl((x - .15 + (k % 4) * .1, y + .32, z - .1 + (k // 4) * .1), (.055, .06, .055), m=False, color="#2a1808", roughness=.15, clearcoat=1.0)
-    for x, z, r in ((-3.55, -5.25, .30), (-3.25, -5.5, .26), (-3.7, -5.65, .28), (-3.42, -5.35, .22)):     # rubbish bags
-        for k in range(5):
-            s.ball((x + rng.uniform(-.09, .09), r * .72 + rng.uniform(-.03, .07), z + rng.uniform(-.09, .09)), (r * rng.uniform(1.2, 1.8), r * 1.45, r * rng.uniform(1.2, 1.8)), (0, 0, rng.uniform(-20, 20)), m=k < 2, color="#101215", roughness=.22, clearcoat=.7)
-        s.cyl((x, r * 1.5, z), (.05, .12, .05), color="#101215", roughness=.3)
-    for x, z in ((-3.62, -2.05), (-3.60, -2.55), (3.72, 1.0)):       # potted shrubs
-        s.cyl((x, .16, z), (.32, .32, .32), color="#5a2f1e", roughness=.75)
-        for _ in range(26):
-            a, u, v = rng.uniform(0, 6.28), rng.uniform(0, .24), rng.uniform(.34, .86)
-            s.ball((x + u * math.cos(a), v, z + u * math.sin(a)), (.15, .035, .07), (rng.uniform(-50, 50), rng.uniform(0, 360), rng.uniform(-50, 50)), m=False, color=rng.choice(["#1c3a1e", "#28502a", "#16301c"]), roughness=.35)
-        s._put("sphere", (x, -.58, z), (.5, .5, .5), (0, 0, 0), {"color": "#10200f", "roughness": .8})
-    for x, z in ((2.75, -5.8), (-2.85, -8.2)):      # cones
-        s.cube((x, .02, z), (.36, .04, .36), (0, 14, 0), color="#c4401a", roughness=.5)
-        for k in range(12):
-            r = .25 - k * .0175
-            s.cyl((x, .06 + k * .05, z), (r, .052, r), color="#e8e4dc" if k in (5, 6, 7) else "#c8421a", roughness=.45)
-
-
-def towers(s, rng):
-    for x, z, w, h, d in ((-5.5, -98, 13, 58, 10), (6.5, -112, 15, 92, 12), (-8, -140, 18, 128, 12)):
-        s.cube((x, h / 2, z), (w, h, d), color="#20222b", roughness=.35, metallic=.3)
-        cols, rows = int(w / 1.5), int(h / 3.4)
-        for r in range(6, rows):
-            c, tone = 0, rng.choice(LIT)
-            full = rng.random() < .22
-            while c < cols:
-                n = min(rng.randint(1, 3), cols - c)
-                if full or rng.random() < .42:
-                    s.cube((x - w / 2 + (c + n / 2) * w / cols, r * 3.4, z + d / 2 + .05), (n * w / cols - .35, 1.25, .1), m=False, color=tone if full else rng.choice(LIT), glow=round(rng.uniform(.16, .55), 2))
-                c += n
-        for dx in (-.46, .46):
-            s.ball((x + dx * w, h + .4, z + d / 2), (.8, .8, .8), m=False, color="#ff2418", glow=1.0)
-
-
-def rain(s, rng, eye, count):
-    for _ in range(count):
-        d = rng.uniform(1.6, 13) ** 1.0
-        x = eye[0] + rng.uniform(-.75, .75) * d
-        y = eye[1] + rng.uniform(-.42, .62) * d
-        if y < .1:
-            continue
-        s._put("cube", (x, y, eye[2] - d), (.0016 + .0006 * d, rng.uniform(.16, .42), .003), (0, 0, 5.0),
-               {"color": "#cfdcf2", "opacity": round(rng.uniform(.08, .24), 2), "glow": .13})
-    for _ in range(170):
-        z = rng.uniform(-9, 3.6)
-        x = rng.uniform(-3.4, 3.4)
-        for k in range(2):
-            a = rng.uniform(0, 6.28)
-            s._put("sphere", (x + .022 * math.cos(a), rng.uniform(.012, .05), z + .022 * math.sin(a)), (.009, .013, .009), (0, 0, 0), {"color": "#dfe8f6", "roughness": .1, "glow": .10, "opacity": .55})
+def write(path, scene, note):
+    body = scene.text()
+    art = "".join(t for n, (_, _, t) in ART.items() if f'canvas: "{n}"' in body)
+    folk = "\n".join(c for c in PEOPLE.strip().split("\ncharacter ") for c in ["character " + c.removeprefix("character ")] if f'"{c.split()[1]}"' in body)
+    path.write_text(f"// {note}\n// Written by generate.py. Render it with:\n//   rndr-script render {path.name} --width 1920 --height 1080 --supersample 2\n\n{art}\n{folk}\n\n{body}")
+    print(path, scene.n, "objects")
 
 
 if __name__ == "__main__":
-    out = Path(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).parent)
-    out.mkdir(parents=True, exist_ok=True)
-    scenes = (("shinjuku_rain", street()),
-              ("shinjuku_closeup", street("ShinjukuCloseup", (1.0, 1.50, 1.5), (2.5, 2.05, -3.0), 40, (4.6, .7, 13.0))))
-    scenes += (("tokyo_bay", bay()),)
-    for name, sc in scenes:
-        text = "// Generated by generate.py. Every line below is plain rndr-script.\n" + sc.dump("" if name == "tokyo_bay" else MATERIALS + ASSETS + CAR + PEOPLE)
-        (out / f"{name}.gr").write_text(text)
-        print(name, sc.n, "objects", len(text) // 1024, "KiB", len(sc.lights), "lights")
+    out = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).parent
+    write(out / "shinjuku_rain.gr", street(), "A Shinjuku side street in the rain.")
+    close = street("ShinjukuCloseup", "yaw: 0.30 pitch: 0.035 distance: 2.9 fov: 33.0 tx: -0.42 ty: 1.62 tz: 0.40", "dof_focus_distance: 2.95 dof_aperture: 1.0 dof_max_blur: 13.0 ")
+    write(out / "tokyo_bay.gr", bay(), "Tokyo Bay from the water, at 1 unit = 10 m.")
+    write(out / "shinjuku_closeup.gr", close, "The same street through a long lens, wide open.")

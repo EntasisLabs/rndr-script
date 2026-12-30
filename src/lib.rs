@@ -3,8 +3,11 @@
 
 pub mod glb_export;
 pub mod helpers;
+pub mod lint;
 pub mod lower;
 pub mod play;
+#[cfg(feature = "render")]
+pub mod render;
 
 use anyhow::{Result, ensure};
 use grapheme_artifact::MirExtension;
