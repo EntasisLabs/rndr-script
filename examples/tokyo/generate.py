@@ -4,33 +4,25 @@
 .gr has no loops, so repetitive geometry (windows, kanji strokes, rain) is
 unrolled here. Everything the renderer sees is ordinary rndr-script syntax.
 
-Usage: python3 generate.py [out_dir]     (needs Pillow, numpy, Noto Sans CJK)
+Usage: python3 generate.py [out_dir]     (needs Pillow, numpy, fonttools, shapely, Noto Sans CJK)
 """
 import math, random, sys
 from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
+from fontTools.pens.recordingPen import DecomposingRecordingPen
+from fontTools.ttLib import TTCollection
+from shapely.affinity import rotate, scale as stretch
+from shapely.geometry import Polygon, box as rect
+from shapely.ops import unary_union
 
 FONT = "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc"
 ENUMS = {"surface"}
 
 
-def glyph_rects(ch, res, cache={}):
-    """Cover a glyph bitmap with as few (overlapping) rectangles as possible."""
-    if (ch, res) in cache:
-        return cache[ch, res]
-    big = res * 8
-    font = ImageFont.truetype(FONT, big, index=0)
-    im = Image.new("L", (big * 2, big * 2))
-    ImageDraw.Draw(im).text((big // 2, big // 4), ch, font=font, fill=255)
-    box = im.getbbox()
-    if not box:
-        return []
-    cx, cy = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
-    if ch in "ー、。・":
-        cx, cy = big, big * 0.98
-    im = im.crop((int(cx - big / 2), int(cy - big / 2), int(cx + big / 2), int(cy + big / 2)))
-    ink = np.asarray(im.resize((res, res), Image.BOX)) > 118
+def cover(ink):
+    """Greedy largest-rectangle cover of a square bitmap, in units of its side."""
+    res = len(ink)
     todo, out = ink.copy(), []
     while todo.any():
         best, top = 0, None
@@ -58,13 +50,99 @@ def glyph_rects(ch, res, cache={}):
         todo[r0:r1, c0:c1] = False
         # x, y centre from the middle of the em box, then width and height, in ems
         out.append((((c0 + c1) / 2) / res - .5, .5 - ((r0 + r1) / 2) / res, (c1 - c0) / res, (r1 - r0) / res))
+    return out
+
+
+def glyph_rects(ch, res, cache={}):
+    """Cover a glyph bitmap with as few (overlapping) rectangles as possible."""
+    if (ch, res) in cache:
+        return cache[ch, res]
+    big = res * 8
+    font = ImageFont.truetype(FONT, big, index=0)
+    im = Image.new("L", (big * 2, big * 2))
+    ImageDraw.Draw(im).text((big // 2, big // 4), ch, font=font, fill=255)
+    box = im.getbbox()
+    if not box:
+        return []
+    cx, cy = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
+    if ch in "ー、。・":
+        cx, cy = big, big * 0.98
+    im = im.crop((int(cx - big / 2), int(cy - big / 2), int(cx + big / 2), int(cy + big / 2)))
+    ink = np.asarray(im.resize((res, res), Image.BOX)) > 118
+    out = cover(ink)
     cache[ch, res] = out
     return out
+
+
+def glyph_shape(ch, turned=False, squash=1.0, tol=.007, cache={}):
+    """The font's own outline as a shapely shape, in ems, centred on the em box."""
+    key = (ch, turned, squash, tol)
+    if key in cache:
+        return cache[key]
+    if "font" not in cache:
+        f = TTCollection(FONT).fonts[0]
+        cache["font"] = f.getBestCmap(), f.getGlyphSet()
+    names, glyphs = cache["font"]
+    pen, rings, cur = DecomposingRecordingPen(glyphs), [], []
+    glyphs[names[ord(ch)]].draw(pen)
+    for op, a in pen.value:
+        if op == "moveTo":
+            cur = [a[0]]
+        elif op == "lineTo":
+            cur.append(a[0])
+        elif op == "curveTo":
+            q = [cur[-1], *a]
+            cur += [tuple(sum(c * v[k] for c, v in zip(((1 - t) ** 3, 3 * (1 - t) ** 2 * t, 3 * (1 - t) * t * t, t ** 3), q)) for k in (0, 1)) for t in (i / 6 for i in range(1, 7))]
+        elif op == "closePath":
+            rings.append(cur)
+    wound = [(sum(r[i - 1][0] * r[i][1] - r[i][0] * r[i - 1][1] for i in range(len(r))), Polygon(r).buffer(0)) for r in rings]
+    big = max(wound, key=lambda w: abs(w[0]))[0]
+    g = unary_union([q for a, q in wound if a * big > 0]).difference(unary_union([q for a, q in wound if a * big < 0]))
+    g = stretch(g.simplify(tol * 1000), .001, .001, origin=(0, 0))
+    b = g.bounds
+    g = Polygon() if g.is_empty else unary_union([g]).buffer(0)
+    from shapely.affinity import translate
+    g = translate(g, -.5, -.38) if ch not in "ー、。・" else translate(g, -(b[0] + b[2]) / 2, -(b[1] + b[3]) / 2)
+    if turned:
+        g = rotate(g, -90, origin=(0, 0))
+    cache[key] = stretch(g, squash, 1, origin=(0, 0))
+    return cache[key]
+
+
+def solid_parts(g):
+    """Extruded parts cannot have holes, so slice through each hole until none are left."""
+    if g.is_empty:
+        return []
+    if g.geom_type != "Polygon":
+        return [q for h in g.geoms for q in solid_parts(h)]
+    if g.area < 2e-4:
+        return []
+    if not g.interiors:     # pull corners that merely touch apart: the engine rejects them
+        g = g.buffer(-.0015, join_style=2).simplify(.003)
+        if g.geom_type != "Polygon":
+            return [q for h in g.geoms for q in solid_parts(h)]
+        g = Polygon([(round(x, 4), round(y, 4)) for x, y in g.exterior.coords])
+        return [g] if g.is_valid and g.area > 2e-4 else []
+    c, b = Polygon(g.interiors[0]).representative_point().x, g.bounds
+    return solid_parts(g.intersection(rect(b[0] - 1, b[1] - 1, c, b[3] + 1))) + solid_parts(g.intersection(rect(c, b[1] - 1, b[2] + 1, b[3] + 1)))
+
+
+def filling(g, res=44, k=6):
+    """Rectangles that stay strictly inside a glowing letter's outline tubes."""
+    im = Image.new("L", (res * k, res * k))
+    draw, px = ImageDraw.Draw(im), lambda c: [((x / 1.1 + .5) * res * k, (.5 - y / 1.1) * res * k) for x, y in c]
+    g = g.buffer(-.012)
+    for q in ([] if g.is_empty else g.geoms if g.geom_type != "Polygon" else [g]):
+        draw.polygon(px(q.exterior.coords), fill=255)
+        for h in q.interiors:
+            draw.polygon(px(h.coords), fill=0)
+    return [tuple(1.1 * v for v in r) for r in cover(np.asarray(im.resize((res, res), Image.BOX)) > 250)]
 
 
 class Scene:
     def __init__(self, name, mirror=True):
         self.name, self.mirror, self.items, self.lights, self.n, self.head = name, mirror, [], [], 0, ""
+        self.made, self.fills = {}, {}
 
     def raw(self, line):
         self.items.append("    " + line)
@@ -92,6 +170,12 @@ class Scene:
         soft = {a: b for a, b in look.items() if a in ("color", "glow", "material")}
         tall = max(s[1] * (1 + .08 * p[1] / max(s[1], .4)), .135 * p[1])    # copies always overlap
         dim = min(1, (s[1] / tall) ** .55)
+        if s[0] > 2 and p[1] > 2:       # wide signs: many thin veils, so no hard bands show
+            for i in range(16):
+                t = (i - 7.5) / 7.5
+                q = (p[0], -p[1] * (1 + .30 * t), p[2] + .01 * i)
+                self._put(kind, q, (s[0] * (1 - .05 * abs(t)), tall * .9, s[2]), r, {**soft, "opacity": round(.16 * dim * math.exp(-2.2 * t * t), 3)})
+            return
         for i in range(k):
             t = (i / (k - 1) - .5) * 2
             w = 1 + .10 * (k // 2 - abs(i - k // 2))
@@ -107,6 +191,61 @@ class Scene:
         n = math.dist(a, b)
         self.cube([(a[i] + b[i]) / 2 for i in range(3)], (t, t, n),
                   (math.degrees(-math.asin(d[1] / n)), math.degrees(math.atan2(d[0], d[2])), 0), m=m, **look)
+
+    def rod(self, a, b, r, m=True, **look):
+        """A round limb from a to b."""
+        d = [b[i] - a[i] for i in range(3)]
+        n = math.dist(a, b)
+        self.cyl([(a[i] + b[i]) / 2 for i in range(3)], (2 * r, n, 2 * r), (math.degrees(math.acos(d[1] / n)), math.degrees(math.atan2(d[0], d[2])), 0), m=m, **look)
+
+    def put(self, asset, p, ry=0, scale=1.0, tall=0.0):
+        """Place an asset: p is the middle of its footprint, at its lowest point.
+        `render` scales about the asset's centre, so pass its unscaled height to keep it grounded.
+        (.glb export scales about the foot instead; there, scaled pieces sit slightly low or high.)"""
+        self.raw(f'place_asset "A{len(self.items)}" "{asset}" at {p[0]:.3f} {p[1] - tall * (1 - scale) / 2:.3f} {p[2]:.3f} {{ ry: {ry:.1f} scale: {scale:.4f} }}')
+
+    def letter(self, o, ry, cx, cy, dn, ch, size, turned, squash, color):
+        """A crisp extruded letter. Assets cannot glow, so this is for ink on a light box."""
+        g = glyph_shape(ch, turned, squash)
+        key = (ch, turned, squash, color)
+        if key not in self.made:
+            ink = "Ink" + color.lstrip("#")
+            name = f"G{len(self.made)}"
+            body = ""
+            for i, q in enumerate(solid_parts(g)):
+                b = q.bounds     # each part is re-centred by the engine: put it back
+                body += f'  part "g{i}" extrude {{ thick: 0.03 soft: 0.0 x: {(b[0] + b[2]) / 2:.4f} y: {(b[1] + b[3]) / 2:.4f} ' + " ".join(f"pt {x:.4f} {y:.4f}" for x, y in q.exterior.coords[:-1]) + " }\n"
+            text = f'asset {name} {{ quality: draft bake_size: 32 uv_atlas: 64 ao_samples: 1 auto_smooth: 30.0 material: "{ink}"\n{body}}}\n'
+            self.made[key] = name, ink, color, text
+        b = g.bounds
+        self.put(self.made[key][0], self.on(o, ry, cx + (b[0] + b[2]) / 2 * size, cy + b[1] * size, dn), ry, size, b[3] - b[1])
+
+    def tubes(self, o, ry, cx, cy, dn, ch, size, turned, squash, look):
+        """Glowing letters: blocky filling, then tubes along the true outline to hide the steps."""
+        g, t = glyph_shape(ch, turned, squash, .012), .034
+        key = ("fill", ch, turned, squash)
+        if key not in self.fills:
+            self.fills[key] = filling(stretch(g, 1 / squash, 1, origin=(0, 0)))
+        for x, y, w, h in self.fills[key]:
+            self._put("cube", self.on(o, ry, cx + x * size * squash, cy + y * size, dn), (w * size * squash, h * size, .02), (0, ry, 0), look)
+        for q in (g.geoms if g.geom_type != "Polygon" else [g]):
+            for ring in [q.buffer(-t / 2).exterior if q.buffer(-t / 2).geom_type == "Polygon" else q.exterior, *q.interiors]:
+                c = list(ring.coords)
+                for a, b in zip(c, c[1:]):
+                    n = math.dist(a, b)
+                    if n < .004:
+                        continue
+                    mid = self.on(o, ry, cx + (a[0] + b[0]) / 2 * size, cy + (a[1] + b[1]) / 2 * size, dn + .004)
+                    self._put("cube", mid, ((n + t * .7) * size, t * size, .02), (0, ry, math.degrees(math.atan2(b[1] - a[1], b[0] - a[0]))) if not ry else self.tilt(ry, math.degrees(math.atan2(b[1] - a[1], b[0] - a[0]))), look)
+
+    @staticmethod
+    def tilt(ry, a):
+        """Euler angles (engine order Rz*Ry*Rx) for: spin by a in the sign's own plane, then turn by ry."""
+        cy, sy, c, s = math.cos(math.radians(ry)), math.sin(math.radians(ry)), math.cos(math.radians(a)), math.sin(math.radians(a))
+        r00, r10, r20, r21, r22 = cy * c, s, -sy * c, sy * s, cy
+        if abs(r20) > .99999:
+            return (math.degrees(math.atan2(-r20 * 0 + (-cy * s), c)), 90 if r20 < 0 else -90, 0)
+        return (math.degrees(math.atan2(r21, r22)), math.degrees(-math.asin(r20)), math.degrees(math.atan2(r10, r00)))
 
     def light(self, x, y, z, color, power, reach, shadows=False):
         self.lights.append(f'    light "L{len(self.lights)}" point at {x:.2f} {y:.2f} {z:.2f} '
@@ -125,7 +264,12 @@ class Scene:
         for i, ch in enumerate(text):
             off = (i - (len(text) - 1) / 2) * step
             cx, cy = (0, -off) if vertical else (off, 0)
+            smooth = res >= 20
+            if smooth:
+                (self.tubes if look.get("glow") else self.letter)(o, ry, cx, cy, dn, ch, size, vertical and ch == "ー", squash, look if look.get("glow") else look["color"])
             for real in ((True, False) if m and self.mirror and o[1] < 2 else (True,)):
+                if smooth and real:
+                    continue
                 for x, y, w, h in glyph_rects(ch, res if real else max(9, res * 2 // 3)):
                     if vertical and ch == "ー":
                         x, y, w, h = -y, x, h, w
@@ -151,7 +295,7 @@ class Scene:
         if back:    # sheets on both flanks, seen from the pavement
             self.panel(o, ry, 0, 0, 0, w + .09, h * .985, depth * .62, m=False, color=bg, glow=round(gbg * .5, 2), roughness=.3)
         self.text(o, ry, depth / 2 + .025, text, size, vertical, res, m, squash,
-                  color=fg, roughness=.4, **({"glow": gfg} if gfg else {}))
+                  color=fg, roughness=.4, **({"glow": gfg or .42} if gfg or int(fg[1:3], 16) > 200 else {}))
         if gfg:
             for dx, dy, a, b in ((0, h / 2 - .06, w - .1, .035), (0, -h / 2 + .06, w - .1, .035),
                                  (w / 2 - .06, 0, .035, h - .1), (-w / 2 + .06, 0, .035, h - .1)):
@@ -159,6 +303,9 @@ class Scene:
         return w, h
 
     def dump(self, prelude=""):
+        inks = {ink: color for _, ink, color, _ in self.made.values()}
+        prelude += "".join(f'material {k} {{ preset: custom layer "ink" {{ color: "{c}" roughness: 0.4 metallic: 0.0 mask: full }} }}\n' for k, c in inks.items())
+        prelude += "".join(v[3] for v in self.made.values())
         body = "\n".join(self.lights + self.items)
         return f"{prelude}\nscene3d {self.name} {{\n{self.head}\n{body}\n}}\n"
 
@@ -197,6 +344,53 @@ material Vinyl { preset: custom clearcoat: 0.6 clearcoat_roughness: 0.12
 '''
 
 
+MATERIALS += '''material TileM { preset: custom bump_strength: 1.4 clearcoat: 0.8 clearcoat_roughness: 0.10
+  layer "Glaze" { color: "#6f625b" roughness: 0.26 metallic: 0.0 color_variation: 0.5 variation_scale: 9.0 mask: full }
+  layer "Streak" { color: "#241f1c" roughness: 0.6 metallic: 0.0 mask: triplanar_noise scale: 3.0 threshold: 0.55 sharpness: 4.0 opacity: 0.6 } }
+material BrickM { preset: custom bump_strength: 1.8
+  layer "Clay" { color: "#74382a" roughness: 0.55 metallic: 0.0 color_variation: 0.6 variation_scale: 7.0 mask: full }
+  layer "Soot" { color: "#1f1613" roughness: 0.6 metallic: 0.0 mask: triplanar_noise scale: 4.0 threshold: 0.54 sharpness: 4.0 opacity: 0.75 }
+  layer "Wear" { color: "#a5715c" roughness: 0.8 metallic: 0.0 mask: chamfer_wear threshold: 0.5 sharpness: 6.0 opacity: 0.5 } }
+material ConcM { preset: custom bump_strength: 1.8
+  layer "Base" { color: "#77736c" roughness: 0.7 metallic: 0.0 color_variation: 0.25 variation_scale: 6.0 mask: full }
+  layer "Damp" { color: "#2b2826" roughness: 0.32 metallic: 0.0 mask: triplanar_noise scale: 1.8 threshold: 0.50 sharpness: 4.0 opacity: 0.8 }
+  layer "Pit" { color: "#2c2a28" roughness: 0.9 metallic: 0.0 height: -0.5 mask: triplanar_noise scale: 40.0 threshold: 0.66 sharpness: 10.0 } }
+material SteelM { preset: custom bump_strength: 1.0
+  layer "Paint" { color: "#7a828a" roughness: 0.36 metallic: 0.5 color_variation: 0.2 variation_scale: 3.0 mask: full }
+  layer "Rust" { color: "#5a2a14" roughness: 0.85 metallic: 0.1 mask: triplanar_noise scale: 5.0 threshold: 0.62 sharpness: 7.0 }
+  layer "Grime" { color: "#1a1716" roughness: 0.7 metallic: 0.0 mask: triplanar_noise scale: 2.0 threshold: 0.5 sharpness: 3.0 opacity: 0.6 } }
+material BeigeM { preset: custom bump_strength: 0.8
+  layer "Paint" { color: "#b4afa2" roughness: 0.45 metallic: 0.0 color_variation: 0.12 variation_scale: 3.0 mask: full }
+  layer "Grime" { color: "#3a322a" roughness: 0.7 metallic: 0.0 mask: triplanar_noise scale: 4.0 threshold: 0.54 sharpness: 4.0 opacity: 0.7 } }
+material WetM { preset: custom
+  layer "Water" { color: "#9fb0c8" roughness: 0.08 metallic: 0.6 mask: full } }
+'''
+
+
+def grid(name, mat, w, h, d, nx=1, ny=1, dx=0, dy=0, bevel=.01, bake=512):
+    """A bevelled block repeated in x and y. Asset boxes take HALF sizes, and an array's
+    offsets default to 0.5 rather than 0, so every axis is spelled out."""
+    rep = "".join(f" modifier linear_array {{ count: {n} dx: {a} dy: {b} dz: 0.0 }}" for n, a, b in ((nx, dx, 0.0), (ny, 0.0, dy)) if n > 1)
+    return (f'asset {name} {{ quality: standard bake_size: {bake} uv_atlas: {bake} ao_samples: 8 auto_smooth: 25.0 material: "{mat}"\n'
+            f'  poly box {{ sx: {w / 2:.4f} sy: {h / 2:.4f} sz: {d / 2:.4f} }} modifier bevel {{ width: {bevel} }}{rep}\n}}\n')
+
+
+BAY, RISE = 2.7, 3.15
+KIT = (grid("TileWall", "TileM", .217, .117, .04, 12, 25, .225, .126, .006) + grid("BrickA", "BrickM", .205, .062, .05, 12, 20, .225, .1575, .008)
+       + grid("BrickB", "BrickM", .205, .062, .05, 12, 20, .225, .1575, .008) + grid("ConcWall", "ConcM", BAY / 2 - .012, RISE / 2 - .012, .06, 2, 2, BAY / 2, RISE / 2, .01)
+       + grid("Shut2", "SteelM", 5.4 * .85, .088, .05, 1, 30, 0, .095, .018) + grid("Shut3", "SteelM", 8.1 * .85, .088, .05, 1, 30, 0, .095, .018)
+       + grid("ACBox", "BeigeM", .78, .56, .34, bevel=.03, bake=256) + grid("ACSlat", "BeigeM", .46, .012, .012, 1, 16, 0, .029, .003, 64)
+       + grid("Satchel", "Vinyl", .30, .34, .13, bevel=.045, bake=128))
+
+
+for _n, _c in (("White", "#dfe3e8"), ("Red", "#b01a22")):
+    MATERIALS += f'''material Vend{_n}M {{ preset: custom clearcoat: 0.9 clearcoat_roughness: 0.08
+  layer "Paint" {{ color: "{_c}" roughness: 0.30 metallic: 0.0 color_variation: 0.06 variation_scale: 2.0 mask: full }}
+  layer "Scuff" {{ color: "#4a4038" roughness: 0.7 metallic: 0.0 mask: triplanar_noise scale: 5.0 threshold: 0.60 sharpness: 5.0 opacity: 0.45 }} }}
+'''
+    KIT += grid("Vend" + _n, f"Vend{_n}M", 1.05, 1.86, .7, bevel=.03)
+
+
 def lathe(name, mat, pts, quality="standard"):
     body = " ".join(f"pt {x} {y}" + (f" {{ round: {r} }}" if r else "") for x, y, r in pts)
     return f'asset {name} {{ quality: {quality} material: "{mat}" auto_smooth: 45.0\n  poly lathe {{ {body} }}\n}}\n'
@@ -208,44 +402,36 @@ def extrude(name, mat, pts, thick, soft):
 
 
 UMB = [(.004, .30, 0), (.16, .285, .7), (.36, .21, .7), (.52, .08, .5), (.56, 0, 0), (.55, 0, 0), (.5, .075, .5), (.35, .195, .7), (.16, .27, .7), (.004, .285, 0)]
-ASSETS = lathe("Umbrella", "Vinyl", UMB)
-FOLK = [  # one stride, right hand up at the umbrella
-    ("ell", (0, 1.30, 0), (.205, .17, .125)), ("ell", (0, 1.05, 0), (.175, .26, .125)),
-    ("limb", (-.06, 1.0, 0), (-.085, .60, .01, .13, .135)), ("limb", (.06, 1.0, 0), (.085, .60, -.01, .13, .135)),
-    ("limb", (-.19, 1.37, 0), (-.245, 1.08, -.02, .068, .056)), ("limb", (-.245, 1.08, -.02), (-.235, .85, -.07, .054, .043)),
-    ("limb", (.19, 1.37, 0), (.255, 1.12, -.05, .068, .056)), ("limb", (.255, 1.12, -.05), (.17, 1.20, -.25, .054, .043)),
-    ("limb", (0, 1.40, 0), (0, 1.49, -.01, .085, .062)),
-    ("limb", (-.085, .60, 0), (-.09, .40, -.07, .078, .062)), ("limb", (-.09, .40, -.07), (-.095, .08, -.13, .060, .048)),
-    ("limb", (.085, .60, 0), (.09, .40, .0, .078, .062)), ("limb", (.09, .40, .0), (.095, .12, .16, .060, .048)),
-    ("ell", (-.095, .045, -.18), (.048, .045, .13)), ("ell", (.095, .085, .15), (.048, .05, .115))]
+ASSETS = KIT + lathe("Umbrella", "Vinyl", UMB) + lathe("Ripple", "WetM", [(.93, 0, 0), (1.0, 0, 0), (.965, .03, 0)])
+COAT = [(.004, .02, 0), (.215, .02, 0), (.236, 0, 0), (.238, .02, 0), (.222, .20, .6), (.196, .40, .6), (.200, .415, 0), (.200, .455, 0), (.194, .47, 0), (.212, .66, .7),
+        (.214, .76, .7), (.168, .85, .7), (.088, .885, .5), (.094, .895, 0), (.082, .955, .3), (.070, .95, 0), (.060, .90, 0), (.004, .89, 0)]
 
 
-def folk(name, mat, k):
-    out = [f'asset {name} {{ quality: standard voxel_size: 0.026 retopo_triangles: 7000 bake_size: 256 ao_samples: 8 smooth_iterations: 2 auto_smooth: 60.0 material: "{mat}"']
-    for i, (kind, (x, y, z), v) in enumerate(FOLK):
-        q = f"x: {x} y: {round(k * y, 3)} z: {z}"
-        if kind == "ell":
-            q, kind = q + f" sx: {v[0]} sy: {v[1]} sz: {v[2]}", "ellipsoid"
-        else:
-            q, kind = q + f" ex: {v[0]} ey: {round(k * v[1], 3)} ez: {v[2]} thickness: {v[3]} tip_thickness: {v[4]}", "tapered_limb"
-        out.append(f"  sdf {'smooth_union' if i else 'union'} {kind} {{ {q}{' blend: 0.05' if i else ''} }}")
-    return "\n".join(out) + "\n}\n"
+def coat(name, mat, k):
+    """An A-line coat turned on a lathe, then flattened front to back."""
+    pts = [(x, round(k * y, 3), r) for x, y, r in COAT][::k]
+    body = " ".join(f"pt {x} {y}" + (f" {{ round: {r} }}" if r else "") for x, y, r in pts)
+    return f'asset {name} {{ quality: standard bake_size: 512 ao_samples: 12 auto_smooth: 45.0 material: "{mat}"\n  part "c" lathe {{ scale_z: 0.64 {body} }}\n}}\n'
 
 
 COATS = {"Black": "#17181d", "Trench": "#7d6a50", "Navy": "#1b2438", "Red": "#6a1c22"}
 PEOPLE = "".join(f"""material Wool{c} {{ preset: custom bump_strength: 1.0 sheen_color: "#30343c" sheen_roughness: 0.6
   layer "W" {{ color: "{h}" roughness: 0.62 metallic: 0.0 color_variation: 0.2 variation_scale: 20.0 mask: full }} }}
-""" + folk("Folk" + c, "Wool" + c, 1) + folk("Folk" + c + "R", "Wool" + c, -1) for c, h in COATS.items())
+""" + coat("Folk" + c, "Wool" + c, 1) + coat("Folk" + c + "R", "Wool" + c, -1) for c, h in COATS.items())
 
 
-def person(s, coat, x, z, ry, scale=1.0, hair="short", clear=False, umbrella=True):
+def person(s, coat, x, z, ry, scale=1.0, hair="short", clear=False, umbrella=True, bag=False):
     """Seen from behind at ry 0. Models are centred on their own box and dropped to the floor, hence the offsets."""
     a = math.radians(ry)
     def at(dx, y, dz):
         return (x + scale * (dx * math.cos(a) + dz * math.sin(a)), y * scale, z + scale * (-dx * math.sin(a) + dz * math.cos(a)))
-    cx, _, cz = at(.005, 0, -.022)
-    s.raw(f'place_asset "P{len(s.items)}" "Folk{coat}" at {cx:.3f} 0.0 {cz:.3f} {{ ry: {ry} scale: {scale} }}')
-    s.raw(f'place_asset "P{len(s.items)}" "Folk{coat}R" at {cx:.3f} {-1.555 * scale:.3f} {cz:.3f} {{ ry: {ry} scale: {scale} }}')
+    s.put(f"Folk{coat}", at(0, .62, 0), ry, scale, .955)
+    s.put(f"Folk{coat}R", at(0, -1.575, 0), ry, scale, .955)
+    cloth = {"material": "Wool" + coat}
+    def limb(pts, **look):
+        for (p, r), (q, r2) in zip(pts, pts[1:]):
+            s.rod(at(*p), at(*q), scale * (r + r2) / 2, **look)
+            s.ball(at(*q), [2 * scale * r2] * 3, **look)
     def egg(p, r, **look):
         s.ball(at(*p), [2 * scale * q for q in r], (0, ry, 0), **look)
     egg((0, 1.55, -.015), (.052, .09, .052), color="#a87c60", roughness=.55)
@@ -255,6 +441,17 @@ def person(s, coat, x, z, ry, scale=1.0, hair="short", clear=False, umbrella=Tru
         egg((0, 1.55, .055), (.092, .17, .055), color="#120d0b", roughness=.35)
     if hair == "bun":
         egg((0, 1.74, .10), (.05, .05, .05), color="#0f0b0a", roughness=.35)
+    limb([((-.18, 1.40, 0), .062), ((-.235, 1.13, .02), .056), ((-.225, .90, -.06), .047)], **cloth)
+    limb([((.18, 1.40, 0), .062), ((.245, 1.15, -.06), .056), ((.175, 1.21, -.24), .046)], **cloth)
+    s.ball(at(-.17, 1.39, 0), [.135 * scale] * 3, **cloth)
+    s.ball(at(.17, 1.39, 0), [.135 * scale] * 3, **cloth)
+    dark = dict(color="#101116", roughness=.6)
+    limb([((-.085, .72, 0), .078), ((-.085, .42, -.09), .062), ((-.085, .10, -.14), .050)], **dark)
+    limb([((.085, .72, 0), .078), ((.085, .42, .03), .062), ((.085, .14, .17), .050)], **dark)
+    egg((-.085, .045, -.18), (.046, .045, .13), color="#0a0a0c", roughness=.18)
+    egg((.085, .085, .15), (.046, .05, .115), color="#0a0a0c", roughness=.18)
+    if bag:
+        s.put("Satchel", at(0, 1.0, .20), ry, scale)
     egg((.165, 1.215, -.285), (.042, .05, .045), color="#b0846a", roughness=.5)
     egg((-.232, .80, -.085), (.038, .06, .042), color="#b0846a", roughness=.5)
     if not umbrella:
@@ -290,7 +487,8 @@ def lantern(s, x, y, z, text="酒", size=.42, color="#ff3a1c"):
 
 def vending(s, rng, x, z, ry, body="#e8ecf2"):
     o = (x, 0, z)
-    s.panel(o, ry, 0, .95, 0, 1.05, 1.86, .7, color=body, roughness=.28, clearcoat=.6)
+    s.put("Vend" + ("White" if body == "#e8ecf2" else "Red"), (x, .02, z), ry)
+    s._put("cube", (x, -.95, z), (1.05, 1.86, .7), (0, ry, 0), {"color": body, "roughness": .28})
     s.panel(o, ry, 0, 1.32, .345, .93, .96, .03, color="#eef3fa", glow=.17, roughness=.2)
     cans = ["#c81e24", "#1d4fa8", "#e8b021", "#1c7a44", "#eeeeee", "#5a2f1c", "#e06a1c", "#20242c", "#7ac0e0"]
     for row in range(3):
@@ -367,7 +565,18 @@ def facade(s, rng, side, z0, wide, floors, mat, ground=True, kind=None):
         office = rng.random() < .45
         for b in range(bays):
             dx = (b + .5) * bw - wide / 2
-            s.panel(o, ry, dx, y, -.02, bw - .02, fh - .02, .12, m=f < 2, material=mat)
+            if z0 > -16 and f < 4:      # modelled tiles and bricks where the lens can see them
+                foot = lambda ox, oy: s.on(o, ry, dx + ox, y - fh / 2 + oy, .03)
+                s.panel(o, ry, dx, y, -.045, bw - .02, fh - .02, .12, m=f < 2, color="#1b1918", roughness=.85)
+                if mat == "Tile":
+                    s.put("TileWall", foot(0, .01), ry)
+                elif mat == "Plaster":
+                    s.put("BrickA", foot(0, .01), ry)
+                    s.put("BrickB", foot(.1125 if b < bays - 1 else 0, .0888), ry)
+                else:
+                    s.put("ConcWall", foot(0, .01), ry)
+            else:
+                s.panel(o, ry, dx, y, -.02, bw - .02, fh - .02, .12, m=f < 2, material=mat)
             ww, wh = (bw * .94, 1.5) if style == "ribbon" else (bw * .62, 1.45)
             lit = rng.random() < (.62 if office else .40)
             s.panel(o, ry, dx, y + .1, .05, ww + .12, wh + .12, .08, m=False, color="#24262b", metallic=.7, roughness=.4)
@@ -383,7 +592,11 @@ def facade(s, rng, side, z0, wide, floors, mat, ground=True, kind=None):
                 s.panel(o, ry, dx + k * ww, y + .1, .125, .05, wh, .03, m=False, color="#15161a", metallic=.6, roughness=.4)
             if near and rng.random() < .42:       # air conditioner
                 p = s.on(o, ry, dx + rng.uniform(-.5, .5) * .5 * bw, y - .98, .30)
-                s.cube(p, (.78, .56, .34), (0, ry, 0), m=False, color="#b9b6ac", roughness=.55)
+                if z0 > -16:
+                    s.put("ACBox", (p[0], p[1] - .28, p[2]), ry)
+                    s.put("ACSlat", s.on(p, ry, -.12, -.225, .19), ry)
+                else:
+                    s.cube(p, (.78, .56, .34), (0, ry, 0), m=False, color="#b9b6ac", roughness=.55)
                 s.cyl(s.on(p, ry, -.12, 0, .175), (.42, .02, .42), (90, ry, 0), m=False, color="#2b2c2e", roughness=.6)
                 s.cube(s.on(p, ry, 0, -.34, -.02), (.9, .05, .4), (0, ry, 0), m=False, color="#4a4643", metallic=.6, roughness=.6)
         s.panel(o, ry, 0, 3.6 + f * fh, .06, wide, .16, .22, m=f < 2, color="#3a3838", roughness=.7)
@@ -410,10 +623,14 @@ def shop(s, rng, o, ry, wide, z0, kind=None):
             s.panel(o, ry, 0, y, .03, wide * .9, .035, .10, m=False, color="#d8dade", glow=.06, roughness=.4)
             dx = -wide * .44
             while dx < wide * .43:
+                tag = goods[(int(dx * 97) + k) % len(goods)]
                 c, n, w, h = rng.choice(goods), rng.randint(1, 4), rng.uniform(.10, .22), rng.uniform(.16, .40)
                 for j in range(n):
                     if dx < wide * .43:
                         s.panel(o, ry, dx + w / 2, y + .02 + h / 2, .03, w * .9, h, .06, m=False, color=c, glow=.09, roughness=.45)
+                        if z0 > -10:
+                            s.panel(o, ry, dx + w / 2, y + .02 + h * .62, .063, w * .72, h * .26, .004, m=False, color=tag, glow=.09, roughness=.4)
+                            s.panel(o, ry, dx + w / 2, y + .02 + h * .24, .063, w * .5, h * .07, .004, m=False, color=tag, glow=.07, roughness=.4)
                     dx += w
         n = max(2, int(wide / 1.3))
         for k in range(n + 1):
@@ -427,6 +644,11 @@ def shop(s, rng, o, ry, wide, z0, kind=None):
         for k in range(n):
             for y, h, g in ((1.05, .82, .8), (1.86, .80, 1.2), (2.4, .28, .9)):
                 s.panel(o, ry, (k + .5) / n * wide * .84 - wide * .42, y, .0, wide * .84 / n, h, .06, m=y < 2, color=rng.choice(["#ffb464", "#ffc07a", "#f7a552"]), glow=round(g * rng.uniform(.055, .15), 3), roughness=.5)
+        for k in range(int(wide / 1.1) if z0 > -12 else 0):     # diners, soft shadows on the paper screens
+            dx = -wide * .36 + k * 1.05 + .25 * math.sin(7 * k + z0)
+            for grow, a in ((1.0, .34), (1.22, .20), (1.5, .12)):
+                for y, w, h in ((1.34, .21, .27), (.98, .46, .52)):
+                    s._put("sphere", s.on(o, ry, dx, y + .08 * math.sin(5 * k), .034), (w * grow, h * grow, .008), (0, ry, 0), {"color": "#2a1006", "roughness": .9, "opacity": a})
         s.panel(o, ry, 0, .33, .04, wide * .86, .64, .08, color="#2b170c", roughness=.5)
         for k in range(int(wide / .28)):
             s.panel(o, ry, -wide * .41 + k * .28, 1.4, .05, .045, 2.3, .05, m=k % 2 == 0, color="#2a1509", roughness=.6)
@@ -447,6 +669,7 @@ def shop(s, rng, o, ry, wide, z0, kind=None):
             s.cyl((p[0], p[1] + .21, p[2]), (.15, .035, .15), m=False, color="#0b0908")
             s.cyl((p[0], p[1] - .21, p[2]), (.15, .035, .15), m=False, color="#0b0908")
     else:
+        s.put("Shut2" if wide < 7 else "Shut3", s.on(o, ry, 0, .06, .06), ry)
         for k in range(16):
             s.panel(o, ry, 0, .2 + k * .17, .03 + .015 * (k % 2), wide * .85, .16, .04, m=k % 2 == 0, color="#7b8088", metallic=.6, roughness=.45)
 
@@ -504,7 +727,7 @@ def street(name="ShinjukuRain", eye=(-.35, 1.45, 6.2), at=(.15, 3.35, -14), fov=
     for side in (-1, 1):
         z = 9.0
         while z > -74:
-            wide = rng.uniform(5.2, 8.2)
+            wide = BAY * rng.choice([2, 2, 3])     # whole bays, so wall tiles line up
             facade(s, rng, side, z, wide, rng.randint(2, 6) if z > -40 else rng.randint(4, 8), rng.choice(["Concrete", "Plaster", "Tile", "Concrete"]), ground=z > -46, kind=plan[side].pop(0) if plan[side] else None)
             z -= wide
     # projecting signs
@@ -542,7 +765,7 @@ def street(name="ShinjukuRain", eye=(-.35, 1.45, 6.2), at=(.15, 3.35, -14), fov=
         lantern(s, 3.35, 2.72, z, "酒処肴酒"[i], .44)
     s.sign((2.95, .62, -1.9), -14, "本日営業", .235, "#fff3d6", "#b01016", gbg=.22, res=40, pad=.12)
     person(s, "Trench", .75, -3.4, 8, .96, "long")
-    person(s, "Black", -1.25, -5.6, -6, 1.03)
+    person(s, "Black", -1.25, -5.6, -6, 1.03, bag=True)
     person(s, "Navy", -.55, -5.9, 10, .97, "bun", clear=True)
     person(s, "Black", 2.1, -9.4, 172, 1.0)
     person(s, "Red", -2.3, -10.5, 14, .95, "long", clear=True)
@@ -555,6 +778,8 @@ def street(name="ShinjukuRain", eye=(-.35, 1.45, 6.2), at=(.15, 3.35, -14), fov=
         pole(s, x, z)
     wires(s, rng)
     road_marks(s)
+    for _ in range(70):     # raindrop rings
+        s.put('Ripple', (rng.uniform(-3.2, 3.2), .004, rng.uniform(-7, 4.2)), 0, rng.uniform(.025, .10))
     towers(s, rng)
     ground(s, rng, 6.0, -74)
     rain(s, rng, eye, 420)
@@ -566,7 +791,7 @@ def street(name="ShinjukuRain", eye=(-.35, 1.45, 6.2), at=(.15, 3.35, -14), fov=
     s.light(-2.6, 1.25, 1.9, "#dfeaff", 7.0, 6.0, True)
     s.light(2.7, 2.5, -1.8, "#ff5a28", 13.0, 8.0, True)
     s.light(0, 5.4, -14.6, "#ff2a3a", 34.0, 15.0, True)
-    s.head = camera(eye, at, fov) + LOOK % dof
+    s.head = camera(eye, at, fov) + LOOK % dof + STREET
     return s
 
 
@@ -723,6 +948,12 @@ LOOK = '''    sky: night floor: none ssr: 0.0 ao: 1.0 exposure: 0.32 tonemap: ag
     sky_palette { top: "#0a0b14" horizon: "#43303f" fog: 0.27 }
     post_fx { vignette: 0.32 contrast: 1.12 saturation: 0.94 dof_focus_distance: %s dof_aperture: %s dof_max_blur: %s }
     taa { enabled: true }'''
+
+
+# Wet haze, film grain, and faint coloured fill standing in for light bounced off the signs.
+STREET = "\n    post: cinematic\n    fog { density: 0.012 height_falloff: 0.05 base_height: 0.0 inscattering: 0.35 color: \"#3a2636\" }" + "".join(
+    f'\n    probe "bounce{i}" interior_box {{ x: 0.0 y: 5.0 z: {z} sx: 6.0 sy: 9.0 sz: 9.0 intensity: 0.055 specular_intensity: 0.28 sky_color: "{a}" ground_color: "{b}" horizon_color: "{c}" }}'
+    for i, (z, a, b, c) in enumerate(((2.0, "#2a3a7a", "#ff8a50", "#c86a90"), (-13.0, "#3a2a6a", "#ff3a50", "#ff6a90"), (-29.0, "#2a3a7a", "#ff8a50", "#c86a90"))))
 
 
 def gate(s, z):
