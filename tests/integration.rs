@@ -291,3 +291,31 @@ fn rejects_duplicate_vertex_ids_via_unique_constraint() {
     "#;
     assert!(rndr_script::compile_source(bad).is_err());
 }
+
+#[test]
+fn compiles_isle_of_embers_six_scene_demo() {
+    let src = include_str!("../examples/isle_of_embers.gr");
+    let bundle = rndr_script::compile_source(src).expect("isle_of_embers.gr should compile");
+
+    assert_eq!(bundle.scenes3d.len(), 6);
+    assert_eq!(bundle.characters.len(), 5);
+    assert_eq!(bundle.materials.len(), 3);
+    assert_eq!(bundle.huds.len(), 1);
+    assert_eq!(bundle.worlds.len(), 1);
+    assert_eq!(bundle.apps.len(), 1);
+
+    assert!(bundle.scenes3d["S01_StairwayApproach"].fog.is_some());
+    let courtyard = &bundle.scenes3d["S02_SanctuaryCourtyard"];
+    assert!(courtyard.terrain.is_some());
+    assert!(courtyard.lights.len() >= 3);
+    assert!(courtyard.emitters.len() >= 2);
+    assert_eq!(courtyard.placed_models.len(), 4);
+
+    let scene = courtyard
+        .build_render_scene(0.0, &bundle.materials, &bundle.characters, &bundle.assets)
+        .expect("render scene should build");
+    assert!(!scene.skins.is_empty());
+    assert!(!scene.cubes.is_empty());
+    assert!(scene.terrain.is_some());
+    assert!(scene.lights.len() >= 3);
+}

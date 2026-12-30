@@ -225,9 +225,19 @@ syntax scene3d {
     prop fps: Int(1..=120)?
     prop frames: Int(1..=100000)?
     prop sky: day | sunset | night | space?
+    prop ssr: Float?
+    prop ao: Float?
+    prop exposure: Float?
+    prop soft_penumbra: Float?
+    prop post: neutral | cinematic | vintage?
+    prop floor: none | plain | grid?
 
     clause camera block Camera3d
     at_most_one camera
+    clause terrain block SceneTerrainSpec
+    at_most_one terrain
+    clause fog block FogSpec
+    at_most_one fog
     clause taa block TaaSpec?
     at_most_one taa
     clause clouds block CloudsSpec?
@@ -235,8 +245,78 @@ syntax scene3d {
     clause mist block MistSpec?
     at_most_one mist
     clause probe <name: String> <kind: sky_ground | interior_box> block ProbeSpec
+    clause light <name: String> <kind: point | spot> at <x: Float> <y: Float> <z: Float> block LightSpec
+    clause emitter <name: String> <kind: fire | sparks> at <x: Float> <y: Float> <z: Float> block EmitterSpec?
+    clause place_character <name: String> <character: String> at <x: Float> <y: Float> <z: Float> block PlaceModelSpec?
+    clause place_asset <name: String> <asset: String> at <x: Float> <y: Float> <z: Float> block PlaceModelSpec?
     clause object <name: String> <kind: cube | sphere | cylinder | plane> block Object3d
     unique (name)
+}
+
+block SceneTerrainSpec {
+    prop size: Float?
+    prop resolution: Int(2..=512)?
+    prop height_scale: Float?
+    prop seed: Int(0..=9999999)?
+    prop octaves: Int(1..=8)?
+    prop frequency: Float?
+    prop grass_color: String?
+    prop rock_color: String?
+    prop snow_color: String?
+    prop snow_height: Float?
+    prop rock_slope: Float?
+
+    clause foliage block FoliageSpec?
+    at_most_one foliage
+    clause sculpt <kind: raise | flatten> at <x: Float> <z: Float> block SculptSpec
+}
+
+block FoliageSpec {
+    prop density: Float?
+    prop blade_height: Float?
+    prop wind_strength: Float?
+    prop seed: Int(0..=9999999)?
+    prop color_base: String?
+    prop color_tip: String?
+}
+
+block SculptSpec {
+    prop radius: Float?
+    prop height: Float?
+    prop strength: Float?
+}
+
+block FogSpec {
+    prop density: Float?
+    prop height_falloff: Float?
+    prop base_height: Float?
+    prop inscattering: Float?
+    prop shafts: Float?
+    prop color: String?
+}
+
+block LightSpec {
+    prop color: String?
+    prop intensity: Float?
+    prop range: Float?
+    prop shadows: Bool?
+    prop dx: Float?
+    prop dy: Float?
+    prop dz: Float?
+    prop inner_cone: Float?
+    prop outer_cone: Float?
+}
+
+block EmitterSpec {
+    prop rate: Float?
+    prop steps: Int(1..=600)?
+}
+
+block PlaceModelSpec {
+    prop ry: Float?
+    prop scale: Float?
+    prop ring_color: String?
+    prop ring_radius: Float?
 }
 
 block TaaSpec {
@@ -287,6 +367,9 @@ block Camera3d {
     prop pitch: Float?
     prop distance: Float?
     prop fov: Float?
+    prop tx: Float?
+    prop ty: Float?
+    prop tz: Float?
 }
 
 block Object3d {
@@ -294,10 +377,20 @@ block Object3d {
     prop y: Float?
     prop z: Float?
     prop scale: Float?
+    prop sx: Float?
+    prop sy: Float?
+    prop sz: Float?
+    prop rx: Float?
+    prop ry: Float?
+    prop rz: Float?
     prop color: String?
+    prop surface: cobblestone | wood_planks | brick_wall | rusted_iron | brushed_metal?
+    prop material: String?
     prop metallic: Float?
     prop roughness: Float?
     prop glow: Float?
+    prop shine: Float?
+    prop clearcoat: Float?
     prop role: solid | scenery | loose | coin | danger | goal | checkpoint | door | enemy | hero?
 
     clause keyframe <frame: Int(0..=100000)> <x: Float> <y: Float> <z: Float>

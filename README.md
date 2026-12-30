@@ -230,7 +230,7 @@ app RndrStudioApp {
 }
 ```
 
-For a complete file exercising all 17 capabilities together, see [`examples/studio.gr`](examples/studio.gr).
+For a complete file exercising all 17 capabilities together, see [`examples/studio.gr`](examples/studio.gr). For a 6-scene isometric CRPG island showcase rendered directly from pure `.gr` declarations, see [`examples/isle_of_embers.gr`](examples/isle_of_embers.gr).
 
 ---
 
@@ -268,6 +268,9 @@ cargo run -- check <file.gr>
 
 # Compile and export all artifacts to an output directory
 cargo run -- build <file.gr> --out <dir>
+
+# Render every `scene3d` in a `.gr` file headlessly to PNG (requires `--features render`)
+cargo run --features render -- render examples/isle_of_embers.gr --out ./renders --width 960 --height 640
 
 # Print the verified intermediate representation as JSON
 cargo run -- ir <file.gr>

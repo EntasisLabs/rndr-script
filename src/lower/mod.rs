@@ -262,6 +262,33 @@ pub fn lower_extensions(extensions: &[MirExtension]) -> Result<Bundle> {
         }
     }
 
+    for sc in bundle.scenes3d.values() {
+        for (_, surf) in &sc.object_surfaces {
+            if let scene3d::ObjectSurface::Material(mat) = surf
+                && !bundle.materials.contains_key(mat)
+            {
+                bail!("scene3d '{}' references unknown material '{mat}'", sc.name);
+            }
+        }
+        for placed in &sc.placed_models {
+            if placed.is_character {
+                if !bundle.characters.contains_key(&placed.target) {
+                    bail!(
+                        "scene3d '{}' places unknown character '{}'",
+                        sc.name,
+                        placed.target
+                    );
+                }
+            } else if !bundle.assets.contains_key(&placed.target) {
+                bail!(
+                    "scene3d '{}' places unknown asset '{}'",
+                    sc.name,
+                    placed.target
+                );
+            }
+        }
+    }
+
     for cs in bundle.cutscenes.values() {
         for actor in &cs.actors {
             let exists = bundle.characters.contains_key(&actor.rig)

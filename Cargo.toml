@@ -30,10 +30,13 @@ rndr_motion = { git = "https://github.com/EntasisLabs/rndr.git", rev = "aa94978c
 rndr_animation = { git = "https://github.com/EntasisLabs/rndr.git", rev = "aa94978c28e8cad28a62a3d47bafddbb13784c7a", default-features = false, features = ["scene3d"] }
 rndr_character = { git = "https://github.com/EntasisLabs/rndr.git", rev = "aa94978c28e8cad28a62a3d47bafddbb13784c7a" }
 rndr_pipeline = { git = "https://github.com/EntasisLabs/rndr.git", rev = "aa94978c28e8cad28a62a3d47bafddbb13784c7a" }
+rndr_render = { git = "https://github.com/EntasisLabs/rndr.git", rev = "aa94978c28e8cad28a62a3d47bafddbb13784c7a", optional = true }
 rndr_game = { git = "https://github.com/EntasisLabs/rndr.git", rev = "aa94978c28e8cad28a62a3d47bafddbb13784c7a", optional = true }
 
 [features]
 default = []
+# Enable headless wgpu PNG rendering of `scene3d` declarations (`rndr-script render`).
+render = ["rndr_motion/viewport", "dep:rndr_render"]
 # Enable direct `rndr_game::Level` runtime integration (requires ALSA/udev headers on Linux).
 game-runtime = ["dep:rndr_game"]
 
