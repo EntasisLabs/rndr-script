@@ -567,3 +567,58 @@ fn exports_env_kit_glbs_readable_by_rndr_model() {
         });
     }
 }
+
+#[test]
+fn agent_skill_manifest_and_cheatsheet_examples_are_valid() {
+    let skill_md = include_str!("../.agents/skills/rndr-script/SKILL.md");
+    let cheatsheet_md = include_str!("../.agents/skills/rndr-script/references/dsl-cheatsheet.md");
+    let agents_md = include_str!("../AGENTS.md");
+
+    // 1. Validate Agent Skill YAML frontmatter and progressive-disclosure link.
+    assert!(
+        skill_md.starts_with("---\n"),
+        "SKILL.md must begin with YAML frontmatter"
+    );
+    let frontmatter_end = skill_md[4..]
+        .find("\n---\n")
+        .expect("SKILL.md must close YAML frontmatter with '---'");
+    let frontmatter = &skill_md[4..4 + frontmatter_end];
+    assert!(
+        frontmatter.contains("name: rndr-script"),
+        "SKILL.md frontmatter must declare `name: rndr-script`"
+    );
+    assert!(
+        frontmatter.contains("description:"),
+        "SKILL.md frontmatter must declare `description:`"
+    );
+    assert!(
+        skill_md.contains("./references/dsl-cheatsheet.md"),
+        "SKILL.md should link to ./references/dsl-cheatsheet.md"
+    );
+    assert!(
+        agents_md.contains(".agents/skills/rndr-script/SKILL.md"),
+        "AGENTS.md must point agents to .agents/skills/rndr-script/SKILL.md"
+    );
+
+    // 2. Compile every ```grapheme snippet in the DSL cheatsheet so agents never copy stale syntax.
+    let mut snippets = Vec::new();
+    let mut rest = cheatsheet_md;
+    while let Some(start) = rest.find("```grapheme\n") {
+        let after_fence = &rest[start + "```grapheme\n".len()..];
+        let end = after_fence
+            .find("\n```")
+            .expect("unclosed ```grapheme fence in dsl-cheatsheet.md");
+        snippets.push(&after_fence[..end]);
+        rest = &after_fence[end + "\n```".len()..];
+    }
+    assert!(
+        snippets.len() >= 2,
+        "expected at least 2 ```grapheme examples in dsl-cheatsheet.md, found {}",
+        snippets.len()
+    );
+    for (idx, snippet) in snippets.iter().enumerate() {
+        rndr_script::compile_source(snippet).unwrap_or_else(|e| {
+            panic!("dsl-cheatsheet.md ```grapheme snippet #{idx} failed to compile:\n{e}");
+        });
+    }
+}
