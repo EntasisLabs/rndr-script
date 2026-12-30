@@ -1,22 +1,30 @@
 {
   "$schema": "grapheme.capability/v1",
-  "id": "rndr",
-  "version": "0.3.0",
+  "id": "rndr-script",
+  "version": "0.4.0",
   "grapheme_version": ">=0.16.0",
   "runtime": {
-    "kind": "gr",
-    "entry_gr": "entry.gr"
+    "kind": "native",
+    "native_bin": "bin/rndr-script"
   },
   "cli": {
-    "command": "rndr",
-    "summary": "Unified end-to-end declarative DSL for all 17 rndr capabilities",
-    "entry": "rndr"
+    "command": "rndr-script",
+    "summary": "Declarative 3D worlds, procedural assets, characters, and playable CRPG scenes for rndr",
+    "interactive": true
   },
   "compiler": {
     "syntax_source": "syntax.gr",
+    "syntax_catalog": "syntax.catalog.json",
     "modules": []
   },
   "grants": {
-    "requires": []
-  }
+    "requires": ["exec.native"]
+  },
+  "templates": [
+    {
+      "id": "starter",
+      "summary": "Playable 3D coastal shrine scene with click-to-move party, PBR terrain, and water",
+      "dir": "templates/starter"
+    }
+  ]
 }

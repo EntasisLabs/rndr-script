@@ -3240,7 +3240,7 @@ dependencies = [
 
 [[package]]
 name = "rndr-script"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "anyhow",
  "grapheme-artifact",
@@ -3267,7 +3267,7 @@ dependencies = [
 [[package]]
 name = "rndr_animation"
 version = "0.9.1"
-source = "git+https://github.com/EntasisLabs/rndr.git?rev=aa94978c28e8cad28a62a3d47bafddbb13784c7a#aa94978c28e8cad28a62a3d47bafddbb13784c7a"
+source = "git+https://github.com/EntasisLabs/rndr.git?rev=1df891b8cf9574fd1e51f6aa2cafa46c4289665c#1df891b8cf9574fd1e51f6aa2cafa46c4289665c"
 dependencies = [
  "rndr_character",
  "rndr_core",
@@ -3280,7 +3280,7 @@ dependencies = [
 [[package]]
 name = "rndr_canvas"
 version = "0.9.1"
-source = "git+https://github.com/EntasisLabs/rndr.git?rev=aa94978c28e8cad28a62a3d47bafddbb13784c7a#aa94978c28e8cad28a62a3d47bafddbb13784c7a"
+source = "git+https://github.com/EntasisLabs/rndr.git?rev=1df891b8cf9574fd1e51f6aa2cafa46c4289665c#1df891b8cf9574fd1e51f6aa2cafa46c4289665c"
 dependencies = [
  "serde",
  "serde_json",
@@ -3290,7 +3290,7 @@ dependencies = [
 [[package]]
 name = "rndr_character"
 version = "0.9.1"
-source = "git+https://github.com/EntasisLabs/rndr.git?rev=aa94978c28e8cad28a62a3d47bafddbb13784c7a#aa94978c28e8cad28a62a3d47bafddbb13784c7a"
+source = "git+https://github.com/EntasisLabs/rndr.git?rev=1df891b8cf9574fd1e51f6aa2cafa46c4289665c#1df891b8cf9574fd1e51f6aa2cafa46c4289665c"
 dependencies = [
  "base64",
  "glam 0.30.10",
@@ -3306,7 +3306,7 @@ dependencies = [
 [[package]]
 name = "rndr_chart"
 version = "0.9.1"
-source = "git+https://github.com/EntasisLabs/rndr.git?rev=aa94978c28e8cad28a62a3d47bafddbb13784c7a#aa94978c28e8cad28a62a3d47bafddbb13784c7a"
+source = "git+https://github.com/EntasisLabs/rndr.git?rev=1df891b8cf9574fd1e51f6aa2cafa46c4289665c#1df891b8cf9574fd1e51f6aa2cafa46c4289665c"
 dependencies = [
  "rndr_core",
  "rndr_paint",
@@ -3315,7 +3315,7 @@ dependencies = [
 [[package]]
 name = "rndr_core"
 version = "0.9.1"
-source = "git+https://github.com/EntasisLabs/rndr.git?rev=aa94978c28e8cad28a62a3d47bafddbb13784c7a#aa94978c28e8cad28a62a3d47bafddbb13784c7a"
+source = "git+https://github.com/EntasisLabs/rndr.git?rev=1df891b8cf9574fd1e51f6aa2cafa46c4289665c#1df891b8cf9574fd1e51f6aa2cafa46c4289665c"
 dependencies = [
  "pulldown-cmark",
  "unicode-segmentation",
@@ -3325,7 +3325,7 @@ dependencies = [
 [[package]]
 name = "rndr_game"
 version = "0.9.1"
-source = "git+https://github.com/EntasisLabs/rndr.git?rev=aa94978c28e8cad28a62a3d47bafddbb13784c7a#aa94978c28e8cad28a62a3d47bafddbb13784c7a"
+source = "git+https://github.com/EntasisLabs/rndr.git?rev=1df891b8cf9574fd1e51f6aa2cafa46c4289665c#1df891b8cf9574fd1e51f6aa2cafa46c4289665c"
 dependencies = [
  "rapier3d",
  "rndr_core",
@@ -3336,7 +3336,7 @@ dependencies = [
 [[package]]
 name = "rndr_graph"
 version = "0.9.1"
-source = "git+https://github.com/EntasisLabs/rndr.git?rev=aa94978c28e8cad28a62a3d47bafddbb13784c7a#aa94978c28e8cad28a62a3d47bafddbb13784c7a"
+source = "git+https://github.com/EntasisLabs/rndr.git?rev=1df891b8cf9574fd1e51f6aa2cafa46c4289665c#1df891b8cf9574fd1e51f6aa2cafa46c4289665c"
 dependencies = [
  "rndr_core",
  "rndr_paint",
@@ -3345,7 +3345,7 @@ dependencies = [
 [[package]]
 name = "rndr_kit"
 version = "0.9.1"
-source = "git+https://github.com/EntasisLabs/rndr.git?rev=aa94978c28e8cad28a62a3d47bafddbb13784c7a#aa94978c28e8cad28a62a3d47bafddbb13784c7a"
+source = "git+https://github.com/EntasisLabs/rndr.git?rev=1df891b8cf9574fd1e51f6aa2cafa46c4289665c#1df891b8cf9574fd1e51f6aa2cafa46c4289665c"
 dependencies = [
  "rndr_core",
  "rndr_kit_macros",
@@ -3357,7 +3357,7 @@ dependencies = [
 [[package]]
 name = "rndr_kit_macros"
 version = "0.9.1"
-source = "git+https://github.com/EntasisLabs/rndr.git?rev=aa94978c28e8cad28a62a3d47bafddbb13784c7a#aa94978c28e8cad28a62a3d47bafddbb13784c7a"
+source = "git+https://github.com/EntasisLabs/rndr.git?rev=1df891b8cf9574fd1e51f6aa2cafa46c4289665c#1df891b8cf9574fd1e51f6aa2cafa46c4289665c"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -3367,7 +3367,7 @@ dependencies = [
 [[package]]
 name = "rndr_liquid"
 version = "0.9.1"
-source = "git+https://github.com/EntasisLabs/rndr.git?rev=aa94978c28e8cad28a62a3d47bafddbb13784c7a#aa94978c28e8cad28a62a3d47bafddbb13784c7a"
+source = "git+https://github.com/EntasisLabs/rndr.git?rev=1df891b8cf9574fd1e51f6aa2cafa46c4289665c#1df891b8cf9574fd1e51f6aa2cafa46c4289665c"
 dependencies = [
  "regex",
  "serde",
@@ -3376,7 +3376,7 @@ dependencies = [
 [[package]]
 name = "rndr_motion"
 version = "0.9.1"
-source = "git+https://github.com/EntasisLabs/rndr.git?rev=aa94978c28e8cad28a62a3d47bafddbb13784c7a#aa94978c28e8cad28a62a3d47bafddbb13784c7a"
+source = "git+https://github.com/EntasisLabs/rndr.git?rev=1df891b8cf9574fd1e51f6aa2cafa46c4289665c#1df891b8cf9574fd1e51f6aa2cafa46c4289665c"
 dependencies = [
  "base64",
  "earcut",
@@ -3395,7 +3395,7 @@ dependencies = [
 [[package]]
 name = "rndr_motion_ui"
 version = "0.9.1"
-source = "git+https://github.com/EntasisLabs/rndr.git?rev=aa94978c28e8cad28a62a3d47bafddbb13784c7a#aa94978c28e8cad28a62a3d47bafddbb13784c7a"
+source = "git+https://github.com/EntasisLabs/rndr.git?rev=1df891b8cf9574fd1e51f6aa2cafa46c4289665c#1df891b8cf9574fd1e51f6aa2cafa46c4289665c"
 dependencies = [
  "base64",
  "cpal",
@@ -3414,7 +3414,7 @@ dependencies = [
 [[package]]
 name = "rndr_paint"
 version = "0.9.1"
-source = "git+https://github.com/EntasisLabs/rndr.git?rev=aa94978c28e8cad28a62a3d47bafddbb13784c7a#aa94978c28e8cad28a62a3d47bafddbb13784c7a"
+source = "git+https://github.com/EntasisLabs/rndr.git?rev=1df891b8cf9574fd1e51f6aa2cafa46c4289665c#1df891b8cf9574fd1e51f6aa2cafa46c4289665c"
 dependencies = [
  "lyon",
  "rndr_core",
@@ -3423,7 +3423,7 @@ dependencies = [
 [[package]]
 name = "rndr_pipeline"
 version = "0.9.1"
-source = "git+https://github.com/EntasisLabs/rndr.git?rev=aa94978c28e8cad28a62a3d47bafddbb13784c7a#aa94978c28e8cad28a62a3d47bafddbb13784c7a"
+source = "git+https://github.com/EntasisLabs/rndr.git?rev=1df891b8cf9574fd1e51f6aa2cafa46c4289665c#1df891b8cf9574fd1e51f6aa2cafa46c4289665c"
 dependencies = [
  "glam 0.30.10",
  "png 0.18.1",
@@ -3437,7 +3437,7 @@ dependencies = [
 [[package]]
 name = "rndr_render"
 version = "0.9.1"
-source = "git+https://github.com/EntasisLabs/rndr.git?rev=aa94978c28e8cad28a62a3d47bafddbb13784c7a#aa94978c28e8cad28a62a3d47bafddbb13784c7a"
+source = "git+https://github.com/EntasisLabs/rndr.git?rev=1df891b8cf9574fd1e51f6aa2cafa46c4289665c#1df891b8cf9574fd1e51f6aa2cafa46c4289665c"
 dependencies = [
  "accesskit",
  "accesskit_macos",
@@ -3481,7 +3481,7 @@ dependencies = [
 [[package]]
 name = "rndr_space"
 version = "0.9.1"
-source = "git+https://github.com/EntasisLabs/rndr.git?rev=aa94978c28e8cad28a62a3d47bafddbb13784c7a#aa94978c28e8cad28a62a3d47bafddbb13784c7a"
+source = "git+https://github.com/EntasisLabs/rndr.git?rev=1df891b8cf9574fd1e51f6aa2cafa46c4289665c#1df891b8cf9574fd1e51f6aa2cafa46c4289665c"
 dependencies = [
  "rndr_core",
  "rndr_paint",
@@ -3490,7 +3490,7 @@ dependencies = [
 [[package]]
 name = "rndr_ui"
 version = "0.9.1"
-source = "git+https://github.com/EntasisLabs/rndr.git?rev=aa94978c28e8cad28a62a3d47bafddbb13784c7a#aa94978c28e8cad28a62a3d47bafddbb13784c7a"
+source = "git+https://github.com/EntasisLabs/rndr.git?rev=1df891b8cf9574fd1e51f6aa2cafa46c4289665c#1df891b8cf9574fd1e51f6aa2cafa46c4289665c"
 dependencies = [
  "rndr_core",
  "unicode-normalization",
@@ -3499,7 +3499,7 @@ dependencies = [
 [[package]]
 name = "rndr_view"
 version = "0.9.1"
-source = "git+https://github.com/EntasisLabs/rndr.git?rev=aa94978c28e8cad28a62a3d47bafddbb13784c7a#aa94978c28e8cad28a62a3d47bafddbb13784c7a"
+source = "git+https://github.com/EntasisLabs/rndr.git?rev=1df891b8cf9574fd1e51f6aa2cafa46c4289665c#1df891b8cf9574fd1e51f6aa2cafa46c4289665c"
 dependencies = [
  "rndr_core",
  "rndr_ui",

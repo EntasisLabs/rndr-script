@@ -1,0 +1,5 @@
+[project]
+name = "rndr-starter"
+
+[capabilities.rndr-script]
+allow = ["exec.native"]

@@ -48,6 +48,8 @@ fn main() -> Result<()> {
             let mut width: u32 = 960;
             let mut height: u32 = 640;
             let mut frame: f32 = 0.0;
+            let mut scene_filter: Option<String> = None;
+            let mut sheet_path: Option<PathBuf> = None;
             while let Some(flag) = args.next() {
                 match flag.as_str() {
                     "--out" => {
@@ -74,14 +76,69 @@ fn main() -> Result<()> {
                             .ok_or_else(|| anyhow::anyhow!("--frame requires a number"))?
                             .parse()?;
                     }
+                    "--scene" => {
+                        scene_filter = Some(
+                            args.next()
+                                .ok_or_else(|| anyhow::anyhow!("--scene requires a scene name"))?,
+                        );
+                    }
+                    "--sheet" => {
+                        sheet_path =
+                            Some(PathBuf::from(args.next().ok_or_else(|| {
+                                anyhow::anyhow!("--sheet requires a PNG path")
+                            })?));
+                    }
                     other => bail!("unknown render flag '{other}'"),
                 }
             }
-            render_scenes(&path, &out_dir, width, height, frame)?;
+            render_scenes(
+                &path,
+                &out_dir,
+                width,
+                height,
+                frame,
+                scene_filter.as_deref(),
+                sheet_path.as_deref(),
+            )?;
+        }
+        "run" | "play" => {
+            let path = required_arg(&mut args, "file.gr")?;
+            let mut width: u32 = 1280;
+            let mut height: u32 = 720;
+            let mut scene_filter: Option<String> = None;
+            while let Some(flag) = args.next() {
+                match flag.as_str() {
+                    "--width" => {
+                        width = args
+                            .next()
+                            .ok_or_else(|| anyhow::anyhow!("--width requires a number"))?
+                            .parse()?;
+                    }
+                    "--height" => {
+                        height = args
+                            .next()
+                            .ok_or_else(|| anyhow::anyhow!("--height requires a number"))?
+                            .parse()?;
+                    }
+                    "--scene" => {
+                        scene_filter = Some(
+                            args.next()
+                                .ok_or_else(|| anyhow::anyhow!("--scene requires a scene name"))?,
+                        );
+                    }
+                    other => bail!("unknown {cmd} flag '{other}'"),
+                }
+            }
+            run_interactive(&path, scene_filter.as_deref(), width, height)?;
+        }
+        "-V" | "--version" | "version" => {
+            println!("rndr-script {}", env!("CARGO_PKG_VERSION"));
         }
         "-h" | "--help" | "help" => print_usage(),
         other => {
-            bail!("unknown subcommand '{other}' (expected: check, ir, build, render, catalog)")
+            bail!(
+                "unknown subcommand '{other}' (expected: run, play, check, ir, build, render, catalog, version)"
+            )
         }
     }
     Ok(())
@@ -191,16 +248,24 @@ fn build_artifacts(path: &Path, out_dir: &Path) -> Result<()> {
 }
 
 #[cfg(feature = "render")]
-fn render_scenes(path: &Path, out_dir: &Path, width: u32, height: u32, frame: f32) -> Result<()> {
+fn render_scenes(
+    path: &Path,
+    out_dir: &Path,
+    width: u32,
+    height: u32,
+    frame: f32,
+    scene_filter: Option<&str>,
+    sheet_path: Option<&Path>,
+) -> Result<()> {
     use std::sync::Arc;
-    use std::time::Duration;
+    use std::time::{Duration, Instant};
 
     use rndr_core::clock::ManualClock;
     use rndr_core::{
         Absolute, App, Color, EffectSlot, Input, Layout, Size, Viewport as WindowArea, set_parent,
     };
     use rndr_motion::{SharedScene, Viewport};
-    use rndr_render::{Exporter, GpuEffects, encode_png};
+    use rndr_render::{Exporter, GpuEffects, RgbaImage, encode_png};
 
     const VIEWPORT_ID: u64 = 1;
 
@@ -213,10 +278,18 @@ fn render_scenes(path: &Path, out_dir: &Path, width: u32, height: u32, frame: f3
 
     fs::create_dir_all(out_dir)?;
     let mut exporter = Exporter::new().map_err(|e| anyhow::anyhow!("Exporter::new failed: {e}"))?;
+    let mut rendered_panels: Vec<RgbaImage> = Vec::new();
 
     for (name, sc) in &bundle.scenes3d {
+        if let Some(filter) = scene_filter
+            && name != filter
+        {
+            continue;
+        }
+        let t0 = Instant::now();
         let built =
             sc.build_render_scene(frame, &bundle.materials, &bundle.characters, &bundle.assets)?;
+        let taa_enabled = built.taa.as_ref().is_some_and(|t| t.enabled);
         let shared = SharedScene::default();
         *shared.lock().unwrap() = built;
 
@@ -244,21 +317,144 @@ fn render_scenes(path: &Path, out_dir: &Path, width: u32, height: u32, frame: f3
             set_parent(world, view, root);
         }
 
-        clock.advance(Duration::from_millis(16));
-        app.world_mut().insert_resource(Input::default());
-        app.update();
-        let painted = rndr_paint::frame(&mut app);
-        let image = exporter
-            .render_frame(Some(app.world()), &painted, width, height, 1.0)
-            .map_err(|e| anyhow::anyhow!("render_frame failed for '{name}': {e}"))?;
+        let passes = if taa_enabled { 2 } else { 1 };
+        let mut final_image = None;
+        for pass_idx in 0..passes {
+            {
+                let mut guard = shared.lock().unwrap();
+                guard.camera_cut = pass_idx == 0;
+            }
+            clock.advance(Duration::from_millis(16));
+            app.world_mut().insert_resource(Input::default());
+            app.update();
+            let painted = rndr_paint::frame(&mut app);
+            final_image = Some(
+                exporter
+                    .render_frame(Some(app.world()), &painted, width, height, 1.0)
+                    .map_err(|e| anyhow::anyhow!("render_frame failed for '{name}': {e}"))?,
+            );
+        }
+
+        let image = final_image.expect("at least one rendered pass");
         let png = encode_png(&image)
             .map_err(|e| anyhow::anyhow!("encode_png failed for '{name}': {e}"))?;
         let out_file = out_dir.join(format!("{name}.png"));
         fs::write(&out_file, png)?;
-        println!("Rendered {} ({}x{})", out_file.display(), width, height);
+        println!(
+            "Rendered {} ({}x{}, {:.2}s)",
+            out_file.display(),
+            width,
+            height,
+            t0.elapsed().as_secs_f32()
+        );
+        rendered_panels.push(image);
+    }
+
+    if let Some(sheet_file) = sheet_path
+        && !rendered_panels.is_empty()
+    {
+        let sheet = build_contact_sheet(&rendered_panels);
+        if let Some(parent) = sheet_file.parent()
+            && !parent.as_os_str().is_empty()
+        {
+            fs::create_dir_all(parent)?;
+        }
+        let png = encode_png(&sheet)
+            .map_err(|e| anyhow::anyhow!("encode_png failed for contact sheet: {e}"))?;
+        fs::write(sheet_file, png)?;
+        println!(
+            "Composited contact sheet {} ({}x{})",
+            sheet_file.display(),
+            sheet.width,
+            sheet.height
+        );
     }
 
     Ok(())
+}
+
+#[cfg(feature = "render")]
+fn build_contact_sheet(panels: &[rndr_render::RgbaImage]) -> rndr_render::RgbaImage {
+    let cols = if panels.len() <= 1 { 1 } else { 2 };
+    let rows = panels.len().div_ceil(cols) as u32;
+    let pw = (panels[0].width / 2).max(64);
+    let ph = (panels[0].height / 2).max(64);
+    let gap = 4u32;
+    let sheet_w = pw * (cols as u32) + gap * (cols as u32 + 1);
+    let sheet_h = ph * rows + gap * (rows + 1);
+
+    let mut rgba = vec![0u8; (sheet_w * sheet_h * 4) as usize];
+    let (sheet_px, _) = rgba.as_chunks_mut::<4>();
+    for px in sheet_px.iter_mut() {
+        *px = [19, 23, 30, 255];
+    }
+
+    for (idx, panel) in panels.iter().enumerate() {
+        let col = (idx % cols) as u32;
+        let row = (idx / cols) as u32;
+        let thumb = downsample_box(panel, pw, ph);
+        let (thumb_px, _) = thumb.rgba.as_chunks::<4>();
+        let ox = gap + col * (pw + gap);
+        let oy = gap + row * (ph + gap);
+        for y in 0..ph {
+            let dst_row = ((oy + y) * sheet_w + ox) as usize;
+            let src_row = (y * pw) as usize;
+            sheet_px[dst_row..dst_row + pw as usize]
+                .copy_from_slice(&thumb_px[src_row..src_row + pw as usize]);
+        }
+    }
+
+    rndr_render::RgbaImage {
+        width: sheet_w,
+        height: sheet_h,
+        rgba,
+    }
+}
+
+#[cfg(feature = "render")]
+fn downsample_box(src: &rndr_render::RgbaImage, dst_w: u32, dst_h: u32) -> rndr_render::RgbaImage {
+    let mut rgba = vec![0u8; (dst_w * dst_h * 4) as usize];
+    let (dst_px, _) = rgba.as_chunks_mut::<4>();
+    let (src_px, _) = src.rgba.as_chunks::<4>();
+    let sw = src.width as usize;
+    let sh = src.height as usize;
+    let dw = dst_w as usize;
+    let dh = dst_h as usize;
+
+    for dy in 0..dh {
+        let y0 = (dy * sh) / dh;
+        let y1 = (((dy + 1) * sh) / dh).max(y0 + 1).min(sh);
+        for dx in 0..dw {
+            let x0 = (dx * sw) / dw;
+            let x1 = (((dx + 1) * sw) / dw).max(x0 + 1).min(sw);
+            let mut sum = [0u32; 4];
+            let mut count = 0u32;
+            for sy in y0..y1 {
+                let row = sy * sw;
+                for sx in x0..x1 {
+                    let p = src_px[row + sx];
+                    sum[0] += u32::from(p[0]);
+                    sum[1] += u32::from(p[1]);
+                    sum[2] += u32::from(p[2]);
+                    sum[3] += u32::from(p[3]);
+                    count += 1;
+                }
+            }
+            let c = count.max(1);
+            dst_px[dy * dw + dx] = [
+                (sum[0] / c) as u8,
+                (sum[1] / c) as u8,
+                (sum[2] / c) as u8,
+                (sum[3] / c) as u8,
+            ];
+        }
+    }
+
+    rndr_render::RgbaImage {
+        width: dst_w,
+        height: dst_h,
+        rgba,
+    }
 }
 
 #[cfg(not(feature = "render"))]
@@ -268,20 +464,57 @@ fn render_scenes(
     _width: u32,
     _height: u32,
     _frame: f32,
+    _scene_filter: Option<&str>,
+    _sheet_path: Option<&Path>,
 ) -> Result<()> {
     bail!(
         "headless PNG rendering requires the `render` feature: run with `cargo run --features render -- render <file.gr> --out <dir>`"
     )
 }
 
+#[cfg(feature = "render")]
+fn run_interactive(path: &Path, scene_filter: Option<&str>, width: u32, height: u32) -> Result<()> {
+    let src =
+        fs::read_to_string(path).with_context(|| format!("failed to read {}", path.display()))?;
+    let bundle = rndr_script::compile_source(&src)?;
+    rndr_script::play::launch_interactive(bundle, scene_filter, width, height)
+}
+
+#[cfg(not(feature = "render"))]
+fn run_interactive(
+    _path: &Path,
+    _scene_filter: Option<&str>,
+    _width: u32,
+    _height: u32,
+) -> Result<()> {
+    bail!(
+        "interactive desktop play requires the `render` feature: run with `cargo run --features render -- run <file.gr>` (or download a prebuilt release binary)"
+    )
+}
+
 fn print_usage() {
     println!(
-        "rndr-script — End-to-end declarative DSL for all rndr capabilities (Grapheme RFC-0021)\n\n\
+        "rndr-script {} — End-to-end declarative DSL for all rndr capabilities (Grapheme RFC-0021)\n\n\
          USAGE:\n  \
-           rndr-script check <file.gr>                Validate syntax + lower all 17 rndr capabilities\n  \
-           rndr-script ir <file.gr>                   Emit portable grapheme-ext/1 JSON IR\n  \
-           rndr-script build <file.gr> [--out <dir>]  Export real rndr artifacts (.glb, .bundle.json, .hud.json, .world.json, .material.json, .canvas.json, .scene.json, .md, .app.json)\n  \
-           rndr-script render <file.gr> [--out <dir>] Headlessly render all scene3d declarations to PNG (--features render)\n  \
-           rndr-script catalog                        Emit compiled grapheme-syntax/1 SyntaxCatalog JSON"
+           rndr-script run <file.gr> [--scene <name>] [--width W] [--height H]   Launch interactive playable desktop window (alias: play)\n  \
+           rndr-script check <file.gr>                                           Validate syntax + lower all 17 rndr capabilities\n  \
+           rndr-script ir <file.gr>                                              Emit portable grapheme-ext/1 JSON IR\n  \
+           rndr-script build <file.gr> [--out <dir>]                             Export real rndr artifacts (.glb, .bundle.json, .hud.json, .world.json, .material.json, .canvas.json, .scene.json, .md, .app.json)\n  \
+           rndr-script render <file.gr> [--out <dir>] [--scene S] [--sheet P]    Headlessly render scene3d declarations to PNG\n  \
+           rndr-script catalog                                                   Emit compiled grapheme-syntax/1 SyntaxCatalog JSON\n  \
+           rndr-script version                                                   Print version\n\n\
+         INTERACTIVE CONTROLS (in `run` / `play`):\n  \
+           Left-click        Move party formation to terrain/dock point\n  \
+           WASD / Arrows     Pan camera\n  \
+           Right-drag / Q E  Orbit camera\n  \
+           Scroll wheel      Zoom in / out\n  \
+           1-9 / Tab         Switch scenes / zones\n  \
+           F                 Cycle party formation (Diamond / Line / Wedge)\n  \
+           O                 Toggle Orthographic vs Perspective lens\n  \
+           R                 Reset camera\n  \
+           Space             Pause / resume animation\n  \
+           H                 Toggle HUD overlay\n  \
+           Esc               Quit",
+        env!("CARGO_PKG_VERSION")
     );
 }

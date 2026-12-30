@@ -1,3 +1,6 @@
 [project]
 name = "rndr-script"
 syntax = "capabilities/rndr/syntax.gr"
+
+[capabilities.rndr-script]
+allow = ["exec.native"]

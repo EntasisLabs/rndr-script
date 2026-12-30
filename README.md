@@ -1,296 +1,287 @@
 # rndr-script
 
-**rndr-script** is a declarative language for describing complete native applications—user interfaces, charts, whiteboards, documents, 3D scenes, procedural 3D assets, materials, cutscenes, and games—in clean, human-readable `.gr` files.
+**Declarative 3D worlds, procedural assets, characters, UI, and playable games in clean `.gr` files — powered by [Grapheme](https://github.com/EntasisLabs/grapheme) & [`rndr`](https://github.com/EntasisLabs/rndr).**
 
-Built on [Grapheme](https://github.com/EntasisLabs/grapheme)'s extensible syntax compiler and backed by the [`rndr`](https://github.com/EntasisLabs/rndr) native application toolkit, `rndr-script` validates your entire project at compile time and compiles it directly into real runtime structures and exportable assets (`.glb` 3D models, material graphs, scenes, canvases, and app manifests).
+<p align="center">
+  <img src="docs/images/isle_of_embers_sheet.jpg" alt="Isle of Embers — 6-zone isometric CRPG showcase authored 100% in rndr-script" width="100%" />
+</p>
 
-## Why rndr-script?
-
-- **One language from UI to 3D**: Describe a dashboard, a custom procedural 3D mech, its weathered PBR armor material, a voiced cutscene, and a playable level in the same file.
-- **Compile-time safety**: Typos, out-of-range values, duplicate IDs, and broken references between declarations (such as a screen embedding a missing chart or an asset referencing an unknown material) are caught before anything runs.
-- **Real, standard outputs**: Exporting a `.gr` file produces standard binary `.glb` (glTF) 3D assets, JSON material graphs, 3D scenes, whiteboard documents, Markdown, and a top-level app manifest.
-- **Headless by default**: Full syntax checking, asset compilation (including 3D sculpting, UV unwrapping, ray baking, rigging, and LOD generation), and testing run without requiring a GPU or display server.
-
-## Quick Start
-
-**Prerequisites:** Rust 1.95 or newer.
-
-```bash
-git clone https://github.com/EntasisLabs/rndr-script.git
-cd rndr-script
-
-# 1. Validate the full showcase file and print a summary of all declarations
-cargo run -- check examples/studio.gr
-
-# 2. Build all artifacts into ./dist
-cargo run -- build examples/studio.gr --out dist
-```
-
-Running `build` on `examples/studio.gr` compiles all 17 capabilities and writes ready-to-use files to `dist/`:
-
-```text
-dist/
-├── AxleScout.glb              # Sculpted, rigged, textured 3D mech (glTF binary)
-├── AxleScout.bundle.json      # Multi-LOD streaming bundle + collision proxy
-├── Nix.glb                    # Stylized procedural character rig (glTF binary)
-├── CobaltArmor.material.json  # Compiled PBR material graph
-├── HeroStage.scene.json       # Keyframed 3D scene (TAA, probes, volumetric sky)
-├── ArcadeHud.hud.json         # Declarative game HUD overlay
-├── FrontierWorld.world.json   # Open-world spatial streaming & terrain config
-├── Architecture.canvas.json   # Infinite-canvas whiteboard document
-├── LaunchNotes.md             # Structured Markdown document
-├── RndrStudioApp.app.json     # End-to-end application manifest
-├── ext-ir.json                # Verified intermediate representation
-└── summary.json               # Declaration inventory
-```
+<p align="center">
+  <em>All six zones of <a href="examples/isle_of_embers.gr"><code>examples/isle_of_embers.gr</code></a> — PBR multi-layer terrain, Beer-Lambert tropical water with caustics &amp; surf foam, multi-species wind-swaying meadows, spline roads/stairs/docks, SDF mossy cliffs, HalfEdge thatched cottages, baked GI lightmaps, and a clickable tactical party — authored 100% declaratively in <code>rndr-script</code>.</em>
+</p>
 
 ---
 
-## Examples
+## Install (No Rust Toolchain Needed)
 
-### 1. Desktop UI & Charts
+Download a prebuilt binary (with full GPU rendering & live playable desktop window enabled) and register the native Grapheme capability in one command:
 
-Declare a chart and embed it directly inside a native desktop window with sidebar navigation and translucent glass styling:
+**macOS (Apple Silicon & Intel) / Linux (`x86_64`):**
+```bash
+curl -fsSL https://raw.githubusercontent.com/EntasisLabs/rndr-script/main/scripts/install.sh | sh
+```
+
+**Windows (PowerShell):**
+```powershell
+irm https://raw.githubusercontent.com/EntasisLabs/rndr-script/main/scripts/install.ps1 | iex
+```
+
+You can also grab archives directly from [GitHub Releases](https://github.com/EntasisLabs/rndr-script/releases) (every release ships `SHA256SUMS`-verified archives for macOS `arm64`/`x86_64`, Linux `x86_64`, and Windows `x86_64`).
+
+### Run Directly or Inside Grapheme
+
+```bash
+# Play any .gr scene interactively in a live desktop window
+rndr-script run examples/isle_of_embers.gr
+
+# Or invoke it as a native Grapheme capability (`grapheme.capability/v1`)
+grapheme rndr-script run examples/isle_of_embers.gr
+
+# Scaffold a new playable project from the bundled Grapheme template
+grapheme new my-island --template rndr-script:starter
+```
+
+> **Grapheme capability grant:** `rndr-script` ships as a native interactive Grapheme capability (`capabilities/rndr/capability.json`) requiring the `exec.native` grant. Add this once to your project's `grapheme.toml`:
+> ```toml
+> [capabilities.rndr-script]
+> allow = ["exec.native"]
+> ```
+
+---
+
+## Playable Interactive Controls
+
+Running `rndr-script run <file.gr>` (or `rndr-script play <file.gr>`) opens a native 3D viewport where you can command your party across the terrain, orbit the camera, and jump between every `scene3d` zone in the file:
+
+| Input | Action |
+| --- | --- |
+| **Left-click** | Click-to-move tactical party formation to terrain or dock point (with animated waypoint decal) |
+| **`WASD` / Arrow keys** | Pan camera across the world |
+| **Right-drag** or **`Q` / `E`** | Orbit camera yaw & pitch |
+| **Scroll wheel** | Zoom in / out (scales `ortho_height` in Ortho mode or `distance` in Perspective) |
+| **`1`–`9`** or **`Tab`** | Switch between zones (`S01_StairwayApproach` … `S06_HarborDocks`) |
+| **`F`** | Cycle party formation (`Diamond` / `Line` / `Wedge`) |
+| **`O`** | Toggle true **Orthographic** vs **Perspective** camera lens |
+| **`R`** | Reset camera to the scene's authored framing |
+| **`Space`** | Pause / resume water waves, wind sway, and party movement |
+| **`H`** | Toggle the on-screen HUD banner |
+| **`Esc`** | Quit |
+
+---
+
+## Visual Examples & Code
+
+Every render below was produced directly from [`examples/isle_of_embers.gr`](examples/isle_of_embers.gr) via `rndr-script render`.
+
+### 1. Tropical Cove, Caustics & Spline Harbor Docks
+
+<img src="docs/images/harbor_docks.jpg" alt="S06 Harbor Docks — tropical Beer-Lambert water, caustics, foam, and wooden spline piers" width="100%" />
 
 ```grapheme
-chart QuarterlyRevenue as bar {
-    title: "Quarterly Revenue ($M)"
-    legend: top
-    categories values("Q1", "Q2", "Q3", "Q4")
-    series "actual" "Actual" values(12.4, 18.2, 24.9, 31.5)
-    series "target" "Target" values(10.0, 16.0, 22.0, 28.0)
-}
+scene3d S06_HarborDocks {
+    sky: day
+    floor: none
+    camera { yaw: -0.34 pitch: 0.74 distance: 22.0 fov: 32.0 tx: 0.6 ty: 0.60 tz: -0.6 }
 
-screen Dashboard {
-    title: "Revenue Studio"
-    width: 1280
-    height: 800
-    appearance: dark
-    glass: true
+    terrain {
+        size: 64.0 resolution: 96 base_height: 0.0
+        sculpt cove_shore at 0.5 -4.5 {
+            dx: 0.68 dz: -0.73 wave_amp: 0.72
+            beach_slope: 0.26 shallow_slope: 0.22 deep_depth: -4.15 height: 2.45
+        }
+        materials {
+            preset: coastal_village tile_resolution: 256 splat_resolution: 256
+            layer 1 beach_sand { tile_scale: 0.24 }
+            paint_circle 1 at -2.0 1.5 { radius: 12.5 falloff: 0.35 strength: 1.0 }
+        }
+    }
 
-    row "main" {
-        padding: 16
-        gap: 12
-        sidebar "nav" {
-            title: "Workspace"
-            selected: "overview"
-            item "overview" "Overview"
-            item "charts" "Charts"
-        }
-        column "content" {
-            gap: 12
-            heading "Quarterly Performance"
-            button "export" "Export Report" { variant: primary action: "export_all" }
-            embed chart "QuarterlyRevenue"
-        }
+    water {
+        preset: tropical_cove level: 0.0
+        min_x: -32.0 min_z: -32.0 max_x: 32.0 max_z: 32.0
+        caustics_intensity: 1.22 foam_width: 0.72 wet_band_height: 0.56
+        shallow_color: "#0da8a3" deep_color: "#031f4d"
+    }
+
+    spline_dock "MainPier" {
+        deck_width: 2.4 deck_height: 1.05 piling_spacing: 2.2
+        point 5.8 -3.4
+        point 0.6 0.4
+        point -5.2 4.6
+    }
+
+    place_character "PartyKael" "Kael" at 0.6 1.08 0.4 {
+        ry: 215.0 scale: 0.90 ring_color: "#38bdf8" ring_radius: 0.62
     }
 }
 ```
 
-### 2. Procedural 3D Assets & PBR Materials
+### 2. Sanctuary Courtyard — Cobblestones, Braziers, Ruins & Click-to-Move Party
 
-Define a layered, geometry-aware PBR material (with automatic edge wear and patina) and apply it to a procedural 3D asset built from signed-distance shapes. `rndr-script` runs the full asset pipeline—voxel sculpting, retopology, UV packing, ray baking, material cooking, skeleton rigging, and LOD generation—to export a single `.glb`:
+<img src="docs/images/sanctuary_courtyard.jpg" alt="S02 Sanctuary Courtyard — cobblestone plaza, weathered stone archway, fire emitters, and tactical hero party" width="100%" />
+
+```grapheme
+scene3d S02_SanctuaryCourtyard {
+    sky: day floor: none ao: 0.46 soft_penumbra: 1.30
+    camera { yaw: -0.18 pitch: 0.78 distance: 21.8 fov: 31.0 tx: 0.5 ty: 5.75 tz: -1.4 }
+
+    terrain {
+        size: 64.0 resolution: 96 base_height: 5.65
+        sculpt flatten at 0.0 0.0 { radius: 10.5 height: 5.65 strength: 0.98 }
+        materials {
+            preset: coastal_village tile_resolution: 256 splat_resolution: 256
+            paint_circle 2 at 0.4 -0.4 { radius: 7.0 falloff: 0.26 strength: 0.94 }
+        }
+    }
+
+    stone_ruins "CourtyardArchway" archway at -1.5 -8.6 { width: 4.8 height: 3.9 depth: 1.15 seed: 4801 }
+    spline_fence "CourtyardPalisade" {
+        post_spacing: 1.55 post_height: 1.52 gate_start: 0.38 gate_end: 0.62
+        point 6.6 -4.6
+        point 6.9 0.2
+        point 6.2 5.2
+    }
+
+    emitter "AltarFireA" fire at -3.45 1.15 -4.05 { rate: 68.0 steps: 55 on_terrain: true }
+    light "AltarLightA" point at -3.45 1.65 -4.05 { color: "#ff992e" intensity: 5.2 range: 9.0 on_terrain: true }
+
+    decal cracked_stone at 1.4 0.0 0.4 { sx: 1.6 sy: 0.5 sz: 1.5 on_terrain: true }
+    decal move_marker at 0.2 0.0 3.2 { radius: 0.65 color: "#facc15" on_terrain: true }
+
+    place_character "PartyKael" "Kael" at 1.6 0.02 0.0 { ry: 245.0 ring_color: "#38bdf8" on_terrain: true }
+    place_character "PartyLyra" "Lyra" at 2.7 0.02 0.7 { ry: 235.0 ring_color: "#38bdf8" on_terrain: true }
+    place_character "PartyOrin" "Orin" at 2.0 0.02 1.8 { ry: 255.0 ring_color: "#38bdf8" on_terrain: true }
+
+    lightmap { resolution: 64 samples: 16 ao_radius: 4.5 probe_grid_x: 3 probe_grid_z: 3 }
+}
+```
+
+### 3. Thatched Village — Procedural HalfEdge Cottages, Timber Kits & Wildflower Meadows
+
+<img src="docs/images/thatch_village.jpg" alt="S04 Thatch Village — HalfEdge thatched cottages, timber market stalls, and multi-species meadow vegetation" width="100%" />
+
+```grapheme
+scene3d S04_ThatchVillage {
+    sky: day floor: none
+    camera { yaw: 0.24 pitch: 0.78 distance: 22.8 fov: 32.0 tx: 0.2 ty: 2.25 tz: 0.6 }
+
+    vegetation {
+        preset: coastal_meadow seed: 4404
+        grass_density: 3.2 wildflower_density: 3.0 fern_density: 2.4 shrub_density: 1.5
+        exclude_circle at -3.6 -3.8 { radius: 4.2 falloff: 0.22 }
+        density_circle at -4.4 2.2 { radius: 5.5 density: 1.0 falloff: 0.5 }
+    }
+
+    thatch_cottage "WestCottage" at -3.6 -3.8 {
+        width: 4.4 depth: 3.6 wall_height: 2.3 roof_pitch_height: 1.6 ry: 18.0 seed: 4601
+    }
+    timber_structure "MarketStall" market_stall at 4.8 1.6 {
+        width: 2.8 depth: 2.0 height: 2.4 ry: -28.0 seed: 4702
+    }
+}
+```
+
+### 4. True Orthographic Coastal Outpost — Triplanar Cliffs & SDF Rock Formations
+
+<img src="docs/images/coastal_outpost.jpg" alt="S05 Coastal Outpost — orthographic isometric camera, sheer coastal cliff drop, and layered SDF rock outcrops" width="100%" />
+
+```grapheme
+scene3d S05_CoastalOutpost {
+    sky: day floor: none
+    camera { yaw: -0.35 pitch: 0.72 distance: 28.0 ortho_height: 15.5 tx: 0.5 ty: 4.8 tz: -0.8 }
+
+    terrain {
+        size: 64.0 resolution: 96 base_height: 5.4
+        sculpt cliff_drop at 6.2 1.2 { dx: 0.84 dz: 0.54 span: 3.4 height_to: -4.4 wave_amp: 1.25 }
+        materials {
+            preset: coastal_village cliff_slope_start: 0.26 cliff_slope_end: 0.48 triplanar_sharpness: 4.8
+        }
+    }
+
+    rock_formation "CliffOutcrop" at 5.2 -2.8 {
+        sx: 3.1 sy: 2.5 sz: 2.6 boulders: 8 strata: 4 moss: 0.68 sink: -0.45 seed: 4512
+    }
+}
+```
+
+### 5. Beyond 3D — Desktop UI, Procedural Assets, Characters & Cutscenes
+
+`rndr-script` covers all **17 `rndr` capabilities** in one unified language — see [`examples/studio.gr`](examples/studio.gr) for a single file combining native glass desktop screens, charts, force-directed graphs, infinite whiteboards, procedural SDF `.glb` mechs with PBR edge wear, rigged characters, and lip-synced cutscenes:
 
 ```grapheme
 material CobaltArmor {
     preset: worn_robot_armor
     patina: 0.65
-    bump_strength: 1.2
     primary_color: "#2a5298"
-    secondary_color: "#8c929e"
-    accent_color: "#6b3819"
-
-    layer "EdgeChips" {
-        color: "#cfd6e0"
-        roughness: 0.25
-        metallic: 0.95
-        mask: chamfer_wear
-        threshold: 0.56
-        sharpness: 9.0
-        scale: 8.0
-        opacity: 0.85
-    }
+    layer "EdgeChips" { color: "#cfd6e0" roughness: 0.25 metallic: 0.95 mask: chamfer_wear }
 }
 
 asset AxleScout {
-    voxel_size: 0.14
-    retopo_triangles: 400
-    material: "CobaltArmor"
-    rig: asymmetric_mech
-    lod_ratios: ratios(1.0, 0.5)
-
+    voxel_size: 0.14 retopo_triangles: 400 material: "CobaltArmor" rig: asymmetric_mech
     sdf union rounded_box { x: 0.0 y: 0.9 z: 0.0 sx: 0.38 sy: 0.45 sz: 0.28 rounding: 0.06 }
     sdf smooth_union sphere { x: 0.0 y: 1.55 z: 0.0 radius: 0.24 blend: 0.08 }
-    sdf smooth_union capsule { x: -0.22 y: 0.5 z: 0.0 ex: -0.22 ey: 0.0 ez: 0.0 thickness: 0.12 blend: 0.06 }
-    sdf smooth_union capsule { x: 0.22 y: 0.5 z: 0.0 ex: 0.22 ey: 0.0 ez: 0.0 thickness: 0.12 blend: 0.06 }
-    attach "ShoulderPlate" armor_plate on "Torso" { x: 0.4 y: 0.1 z: 0.0 scale: 0.9 }
 }
 ```
-
-### 3. Characters & Directed Cutscenes
-
-Generate a stylized character rig and direct them in a cutscene with timed dialogue (automatic lip-sync visemes), facial expressions, camera gaze, gestures, hand IK targets, and screen shake:
-
-```grapheme
-character Nix {
-    preset: simple
-    tall: 1.68
-    muscle: 0.6
-    hair: ponytail
-    slider "Jaw width" -0.3
-    wear tank cloth "#e64d80"
-    wear leggings cloth "#1a1a1f"
-    wear boots leather "#1a1a1a"
-}
-
-cutscene Intro {
-    fps: 24
-    width: 1280
-    height: 720
-
-    actor "Nix" "Nix" {
-        standard: rndr_character
-        expression: determined
-    }
-
-    shot "opening" frames 48 {
-        subtitle 0 24 "Welcome to rndr"
-        speak "Nix" 12 44 "All systems online. Ready for launch!"
-        express 12 "Nix" happy 0.85
-        gaze 16 "Nix" camera
-        gesture 20 "Nix" "wave" "right_arm" 0.8 18
-        hand_ik 24 "Nix" right 0.4 1.3 0.5 0.9
-        shake 24 0.65
-    }
-}
-```
-
-### 4. Open Worlds, HUDs, Games & Complete App Manifests
-
-Wire up camera presets, rebindable controls, a declarative game HUD, an open-world terrain streamer, a playable level with vehicles and spawned assets, and a top-level `app` declaration that ties the whole project together:
-
-```grapheme
-controls ThirdPersonRig {
-    perspective: third_person
-    distance: 3.0
-    fov: 64.0
-    sensitivity: 1.1
-
-    bind "move_forward" keys("W", "Up")
-    bind "jump" keys("Space", "GamepadSouth")
-    bind "interact" keys("E", "GamepadWest")
-    prompt "interact" "Inspect Mech" { hold_seconds: 0.25 range: 3.0 }
-}
-
-hud ArcadeHud {
-    look: arcade
-    part hero { at: top_left power: "{stamina}" }
-    part count { at: top_right sign: "coin" value: "{coins}" }
-    part map { at: bottom_right far: 18.0 name: "{place}" north: true }
-    part hits
-    preview "coins" "12"
-}
-
-world FrontierWorld {
-    cell_size: 32.0
-    active_ring: 48.0
-    prefetch_ring: 80.0
-    unload_ring: 104.0
-    terrain { subdivisions: 16 height_scale: 8.5 seed: 2026 octaves: 4 }
-}
-
-game CoinRush {
-    title: "Coin Rush"
-    sky: day
-    lives: 3
-    controls: "ThirdPersonRig"
-    hud: "ArcadeHud"
-    world: "FrontierWorld"
-    hero "Nix"
-    spawn_asset "ScoutUnit" "AxleScout" at 3 0 6
-    vehicle "DuneRunner" buggy at -4 0 8 { mass: 1150.0 max_speed: 32.0 }
-    place coin_row at 0 0 5
-    place goal at 0 0 14
-    rule on coin say("Nice!")
-    rule on win celebrate("Victory!")
-}
-
-app RndrStudioApp {
-    title: "rndr Unified Studio"
-    entry_screen: "Dashboard"
-    controls: "ThirdPersonRig"
-    game: "CoinRush"
-    cutscene: "Intro"
-    hud: "ArcadeHud"
-    world: "FrontierWorld"
-    out_dir: "dist"
-    include material "CobaltArmor"
-    include asset "AxleScout"
-    include character "Nix"
-}
-```
-
-For a complete file exercising all 17 capabilities together, see [`examples/studio.gr`](examples/studio.gr). For a 6-scene isometric CRPG island showcase rendered directly from pure `.gr` declarations, see [`examples/isle_of_embers.gr`](examples/isle_of_embers.gr).
 
 ---
 
-## Building Blocks
-
-Every top-level declaration in `rndr-script` maps to a native `rndr` capability:
+## Building Blocks (17 Capabilities)
 
 | Declaration | What It Describes | Primary Output |
 | --- | --- | --- |
-| `screen` | Native window layout, navigation, controls, glass backdrop, and embedded views | Native UI tree |
-| `chart` | Bar, line, area, scatter, pie, donut, and heatmap charts | Interactive chart scene |
-| `graph` | Node-and-edge diagrams with automatic force-directed layout | Positioned graph |
-| `space` | Zoomable 2D/spatial worlds with named destinations and routes | Spatial viewport |
-| `board` | Infinite-canvas whiteboards with shapes, sticky notes, and connectors | `.canvas.json` |
-| `doc` | Rich Markdown documents with structured callouts and sections | `.md` |
-| `surface` | Embedded terminal, web browser, or video/audio media panels | Surface configuration |
-| `scene3d` | Keyframed 3D scenes with TAA, local SH light probes, volumetric clouds, and mist | `.scene.json` |
-| `material` | Layered PBR materials with wear masks, patina, clearcoat, sheen, and anisotropy | `.material.json` |
+| `scene3d` | Playable 3D worlds with PBR terrain, water, vegetation, splines, SDF rocks, cottages, decals, GI lightmaps & TAA | Live viewport / PNG / `.scene.json` |
+| `character` | Stylized procedural humanoid rigs with outfits, hair, and shape sliders | `.glb` |
+| `material` | Layered geometry-aware PBR materials with wear masks, patina, clearcoat & sheen | `.material.json` |
 | `asset` | Procedural 3D assets (SDF sculpting, retopo, UVs, baking, rigging, LODs, bundles) | `.glb`, `.bundle.json` |
-| `character` | Stylized procedural humanoid characters with hair, outfits, and sliders | `.glb` |
-| `cutscene` | 2D cel animation and 3D actor performances (lip-sync, expressions, gaze, IK) | Animation & performance rig |
-| `controls` | First/third-person camera presets, input bindings, and interaction prompts | Camera & input config |
-| `hud` | Declarative game HUD overlays (health, timers, counters, minimaps, quest goals) | `.hud.json` |
-| `world` | Open-world spatial streaming grids, hysteresis residency, and procedural terrain | `.world.json` |
-| `game` | Playable 3D levels with heroes, vehicles, ragdolls, spawned assets, and rules | Playable game scene |
-| `app` | Top-level project manifest linking screens, HUDs, worlds, controls, games, and assets | `.app.json` |
+| `screen` | Native window layouts, sidebars, controls, glass backdrops, and embedded views | Live native UI window |
+| `chart` | Bar, line, area, scatter, pie, donut, and heatmap charts | Interactive chart scene |
+| `graph` | Node-and-edge diagrams with force-directed layout | Positioned graph |
+| `space` | Zoomable spatial canvases with named destinations and routes | Spatial viewport |
+| `board` | Infinite-canvas whiteboards with shapes, sticky notes, and connectors | `.canvas.json` |
+| `doc` | Structured Markdown documents with callouts and sections | `.md` |
+| `surface` | Embedded terminal, web browser, or video/audio media panels | Surface configuration |
+| `cutscene` | Directed 2D/3D cutscenes with lip-sync dialogue, expressions, gaze & hand IK | Performance rig |
+| `controls` | Camera rigs, input bindings, and interaction prompts | Camera & input config |
+| `hud` | Declarative game HUD overlays (health, timers, counters, minimaps, quests) | `.hud.json` |
+| `world` | Open-world spatial streaming grids and procedural terrain rules | `.world.json` |
+| `game` | Playable 3D levels with heroes, vehicles, ragdolls, spawned assets & rules | Playable game scene |
+| `app` | Top-level project manifest linking screens, scenes, HUDs, worlds, controls & assets | `.app.json` |
 
 ---
 
 ## CLI Reference
 
 ```bash
-# Parse, validate all cross-references, and print a JSON summary of declarations
-cargo run -- check <file.gr>
+# Play any .gr file in a live interactive desktop window (alias: `play`)
+rndr-script run <file.gr> [--scene <name>] [--width 1280] [--height 720]
 
-# Compile and export all artifacts to an output directory
-cargo run -- build <file.gr> --out <dir>
+# Headlessly render every `scene3d` to PNG (+ optional 2x3 contact sheet)
+rndr-script render <file.gr> --out ./renders --width 1280 --height 720 --sheet ./renders/sheet.png
 
-# Render every `scene3d` in a `.gr` file headlessly to PNG (requires `--features render`)
-cargo run --features render -- render examples/isle_of_embers.gr --out ./renders --width 960 --height 640
+# Validate syntax & all cross-references and print a declaration summary
+rndr-script check <file.gr>
 
-# Print the verified intermediate representation as JSON
-cargo run -- ir <file.gr>
+# Export standard artifacts (.glb, .bundle.json, .material.json, .scene.json, .hud.json, .md, .app.json)
+rndr-script build <file.gr> --out ./dist
 
-# Print the full compiled grammar catalog as JSON
-cargo run -- catalog
+# Emit portable grapheme-ext/1 Extension IR or compiled SyntaxCatalog JSON
+rndr-script ir <file.gr>
+rndr-script catalog
 ```
 
----
+### Building from Source (Optional)
 
-## How It Works
+Requires Rust 1.95+ (and `libxkbcommon-dev` on Linux when building with `--features render`):
 
-1. **Grammar (`capabilities/rndr/syntax.gr`)** defines every declaration, property type, allowed enum value, numeric range, and uniqueness rule.
-2. **Compiler (`src/lib.rs`)** uses Grapheme's syntax expansion engine to parse `.gr` files against that grammar and verify all structural constraints before lowering.
-3. **Lowering (`src/lower/`)** converts each verified declaration into real `rndr` data structures, validates cross-references across the whole file, and exports standard artifacts.
+```bash
+# Headless validation, asset building, and tests (zero GPU/display required)
+cargo test
+cargo run -- check examples/isle_of_embers.gr
 
-## Platform Notes
-
-- All 17 capabilities compile, validate, and pass the test suite (`cargo test`) headlessly with no GPU or audio device required.
-- Enabling direct desktop game runtime execution via the optional `game-runtime` Cargo feature requires system audio/input headers (`alsa` and `udev` development packages on Linux).
+# Live interactive gameplay & headless PNG rendering
+cargo run --release --features render -- run examples/isle_of_embers.gr
+cargo run --release --features render -- render examples/isle_of_embers.gr --out dist/isle --width 1280 --height 720 --sheet dist/isle/contact_sheet.png
+```
 
 ## License
 

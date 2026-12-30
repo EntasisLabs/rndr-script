@@ -3,6 +3,7 @@
 
 pub mod helpers;
 pub mod lower;
+pub mod play;
 
 use anyhow::{Result, ensure};
 use grapheme_artifact::MirExtension;
