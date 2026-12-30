@@ -234,8 +234,20 @@ syntax scene3d {
 
     clause camera block Camera3d
     at_most_one camera
+    clause sun block SunSpec
+    at_most_one sun
+    clause sky_palette block SkyPaletteSpec
+    at_most_one sky_palette
+    clause post_fx block PostFxSpec
+    at_most_one post_fx
     clause terrain block SceneTerrainSpec
     at_most_one terrain
+    clause water block WaterSpec
+    at_most_one water
+    clause vegetation block VegetationSpec
+    at_most_one vegetation
+    clause lightmap block LightmapSpec?
+    at_most_one lightmap
     clause fog block FogSpec
     at_most_one fog
     clause taa block TaaSpec?
@@ -247,16 +259,51 @@ syntax scene3d {
     clause probe <name: String> <kind: sky_ground | interior_box> block ProbeSpec
     clause light <name: String> <kind: point | spot> at <x: Float> <y: Float> <z: Float> block LightSpec
     clause emitter <name: String> <kind: fire | sparks> at <x: Float> <y: Float> <z: Float> block EmitterSpec?
+    clause decal <kind: dirt | moss | wear | cracked_stone | puddle | selection_ring | move_marker | area_indicator> at <x: Float> <y: Float> <z: Float> block DecalSpec?
+    clause spline_road <name: String> block SplineRoadBlock
+    clause spline_stairs <name: String> block SplineStairsBlock
+    clause spline_fence <name: String> block SplineFenceBlock
+    clause spline_dock <name: String> block SplineDockBlock
+    clause rock_formation <name: String> at <x: Float> <z: Float> block RockFormationBlock?
+    clause thatch_cottage <name: String> at <x: Float> <z: Float> block ThatchCottageBlock?
+    clause timber_structure <name: String> <kind: pergola | market_stall | watchtower> at <x: Float> <z: Float> block TimberStructureBlock?
+    clause stone_ruins <name: String> <kind: archway | colonnade | ruined_wall> at <x: Float> <z: Float> block StoneRuinsBlock?
     clause place_character <name: String> <character: String> at <x: Float> <y: Float> <z: Float> block PlaceModelSpec?
     clause place_asset <name: String> <asset: String> at <x: Float> <y: Float> <z: Float> block PlaceModelSpec?
     clause object <name: String> <kind: cube | sphere | cylinder | plane> block Object3d
     unique (name)
 }
 
+block SunSpec {
+    prop dx: Float?
+    prop dy: Float?
+    prop dz: Float?
+    prop color: String?
+    prop intensity: Float?
+    prop ambient: Float?
+    prop softness: Float?
+}
+
+block SkyPaletteSpec {
+    prop top: String?
+    prop horizon: String?
+    prop fog: Float?
+}
+
+block PostFxSpec {
+    prop vignette: Float?
+    prop contrast: Float?
+    prop saturation: Float?
+    prop dof_focus_distance: Float?
+    prop dof_aperture: Float?
+    prop dof_max_blur: Float?
+}
+
 block SceneTerrainSpec {
     prop size: Float?
     prop resolution: Int(2..=512)?
     prop height_scale: Float?
+    prop base_height: Float?
     prop seed: Int(0..=9999999)?
     prop octaves: Int(1..=8)?
     prop frequency: Float?
@@ -266,9 +313,263 @@ block SceneTerrainSpec {
     prop snow_height: Float?
     prop rock_slope: Float?
 
+    clause materials block TerrainMaterialsSpec?
+    at_most_one materials
     clause foliage block FoliageSpec?
     at_most_one foliage
-    clause sculpt <kind: raise | flatten> at <x: Float> <z: Float> block SculptSpec
+    clause sculpt <kind: raise | flatten | smooth | ramp | cliff_drop | cove_shore> at <x: Float> <z: Float> block SculptSpec
+}
+
+block TerrainMaterialsSpec {
+    prop preset: coastal_village | custom?
+    prop tile_resolution: Int(16..=256)?
+    prop splat_resolution: Int(16..=512)?
+    prop blend_sharpness: Float?
+    prop cliff_slope_start: Float?
+    prop cliff_slope_end: Float?
+    prop triplanar_sharpness: Float?
+
+    clause layer <index: Int(0..=3)> <preset: mossy_grass | sandy_dirt | cobblestone | stratified_cliff_rock | beach_sand> block TerrainLayerSpec?
+    clause tint <layer: Int(0..=3)> <r: Float> <g: Float> <b: Float>
+    clause paint_circle <layer: Int(0..=3)> at <x: Float> <z: Float> block SplatCircleSpec
+    clause paint_road <layer: Int(0..=3)> block SplatRoadSpec
+}
+
+block TerrainLayerSpec {
+    prop tile_scale: Float?
+    prop roughness_scale: Float?
+}
+
+block SplatCircleSpec {
+    prop radius: Float?
+    prop falloff: Float?
+    prop strength: Float?
+}
+
+block SplatRoadSpec {
+    prop width: Float?
+    prop falloff: Float?
+    prop strength: Float?
+
+    clause point <x: Float> <z: Float>
+    required point
+}
+
+block WaterSpec {
+    prop preset: tropical_cove | alpine_lake | custom?
+    prop level: Float?
+    prop min_x: Float?
+    prop min_z: Float?
+    prop max_x: Float?
+    prop max_z: Float?
+    prop time: Float?
+    prop wave_amplitude: Float?
+    prop wave_frequency: Float?
+    prop wave_speed: Float?
+    prop shallow_color: String?
+    prop deep_color: String?
+    prop caustics_intensity: Float?
+    prop caustics_scale: Float?
+    prop foam_width: Float?
+    prop foam_intensity: Float?
+    prop wet_band_height: Float?
+    prop wet_darkening: Float?
+    prop refraction_strength: Float?
+    prop roughness: Float?
+}
+
+block VegetationSpec {
+    prop preset: coastal_meadow | custom?
+    prop seed: Int(0..=9999999)?
+    prop wind_time: Float?
+    prop wind_strength: Float?
+    prop transmission_strength: Float?
+    prop max_chunks: Int(1..=512)?
+    prop max_instances: Int(100..=200000)?
+    prop min_elevation: Float?
+    prop max_elevation: Float?
+    prop tree_min_elevation: Float?
+    prop tree_max_elevation: Float?
+    prop tree_density: Float?
+    prop grass_density: Float?
+    prop wildflower_density: Float?
+    prop fern_density: Float?
+    prop shrub_density: Float?
+
+    clause exclude_circle at <x: Float> <z: Float> block VegCircleSpec
+    clause exclude_road block VegRoadSpec
+    clause density_circle at <x: Float> <z: Float> block VegDensitySpec
+}
+
+block VegCircleSpec {
+    prop radius: Float?
+    prop falloff: Float?
+}
+
+block VegRoadSpec {
+    prop width: Float?
+    prop falloff: Float?
+
+    clause point <x: Float> <z: Float>
+    required point
+}
+
+block VegDensitySpec {
+    prop radius: Float?
+    prop density: Float?
+    prop falloff: Float?
+}
+
+block LightmapSpec {
+    prop resolution: Int(16..=256)?
+    prop samples: Int(4..=128)?
+    prop ao_radius: Float?
+    prop ao_strength: Float?
+    prop bounce_strength: Float?
+    prop intensity: Float?
+    prop sun_bounce: Float?
+    prop sky_intensity: Float?
+    prop local_light_bounce: Float?
+    prop denoise_passes: Int(0..=6)?
+    prop hdr_scale: Float?
+    prop padding: Float?
+    prop seed: Int(0..=9999999)?
+    prop probe_grid_x: Int(1..=16)?
+    prop probe_grid_z: Int(1..=16)?
+    prop probe_height: Float?
+}
+
+block DecalSpec {
+    prop sx: Float?
+    prop sy: Float?
+    prop sz: Float?
+    prop ry: Float?
+    prop radius: Float?
+    prop color: String?
+    prop opacity: Float?
+    prop edge_softness: Float?
+    prop ring_width: Float?
+    prop phase: Float?
+    prop priority: Int(-1000..=1000)?
+    prop on_terrain: Bool?
+}
+
+block SplineRoadBlock {
+    prop width: Float?
+    prop curb_width: Float?
+    prop curb_height: Float?
+    prop crown_height: Float?
+    prop skirt_depth: Float?
+    prop sample_spacing: Float?
+    prop dirt_border_width: Float?
+    prop texture_size: Int(32..=512)?
+    prop seed: Int(0..=9999999)?
+    prop closed: Bool?
+    prop apply_splat: Bool?
+
+    clause point <x: Float> <z: Float>
+    required point
+}
+
+block SplineStairsBlock {
+    prop width: Float?
+    prop step_rise: Float?
+    prop step_run: Float?
+    prop nosing_overhang: Float?
+    prop cheek_wall_width: Float?
+    prop cheek_wall_height: Float?
+    prop embed_depth: Float?
+    prop texture_size: Int(32..=512)?
+    prop seed: Int(0..=9999999)?
+
+    clause point <x: Float> <z: Float>
+    required point
+}
+
+block SplineFenceBlock {
+    prop post_spacing: Float?
+    prop post_height: Float?
+    prop post_width: Float?
+    prop embed_depth: Float?
+    prop rail_height_lower: Float?
+    prop rail_height_upper: Float?
+    prop rail_thickness: Float?
+    prop gate_start: Float?
+    prop gate_end: Float?
+    prop texture_size: Int(32..=512)?
+    prop seed: Int(0..=9999999)?
+    prop closed: Bool?
+
+    clause point <x: Float> <z: Float>
+    required point
+}
+
+block SplineDockBlock {
+    prop water_level: Float?
+    prop deck_width: Float?
+    prop deck_elevation: Float?
+    prop piling_spacing: Float?
+    prop piling_diameter: Float?
+    prop plank_width: Float?
+    prop plank_thickness: Float?
+    prop texture_size: Int(32..=512)?
+    prop seed: Int(0..=9999999)?
+
+    clause point <x: Float> <z: Float>
+    required point
+}
+
+block RockFormationBlock {
+    prop y: Float?
+    prop sink: Float?
+    prop ry: Float?
+    prop sx: Float?
+    prop sy: Float?
+    prop sz: Float?
+    prop boulders: Int(2..=14)?
+    prop strata: Int(1..=6)?
+    prop voxel_size: Float?
+    prop smooth_blend: Float?
+    prop moss: Float?
+    prop texture_size: Int(32..=512)?
+    prop seed: Int(0..=9999999)?
+}
+
+block ThatchCottageBlock {
+    prop y: Float?
+    prop ry: Float?
+    prop width: Float?
+    prop depth: Float?
+    prop wall_height: Float?
+    prop plinth_height: Float?
+    prop roof_pitch_height: Float?
+    prop roof_overhang: Float?
+    prop thatch_thickness: Float?
+    prop hide_roof: Bool?
+    prop texture_size: Int(32..=512)?
+    prop seed: Int(0..=9999999)?
+}
+
+block TimberStructureBlock {
+    prop y: Float?
+    prop ry: Float?
+    prop width: Float?
+    prop depth: Float?
+    prop height: Float?
+    prop timber_thickness: Float?
+    prop texture_size: Int(32..=512)?
+    prop seed: Int(0..=9999999)?
+}
+
+block StoneRuinsBlock {
+    prop y: Float?
+    prop ry: Float?
+    prop width: Float?
+    prop height: Float?
+    prop depth: Float?
+    prop weathering: Float?
+    prop texture_size: Int(32..=512)?
+    prop seed: Int(0..=9999999)?
 }
 
 block FoliageSpec {
@@ -284,6 +585,15 @@ block SculptSpec {
     prop radius: Float?
     prop height: Float?
     prop strength: Float?
+    prop iterations: Int(1..=32)?
+    prop dx: Float?
+    prop dz: Float?
+    prop span: Float?
+    prop height_to: Float?
+    prop wave_amp: Float?
+    prop beach_slope: Float?
+    prop shallow_slope: Float?
+    prop deep_depth: Float?
 }
 
 block FogSpec {
@@ -305,11 +615,13 @@ block LightSpec {
     prop dz: Float?
     prop inner_cone: Float?
     prop outer_cone: Float?
+    prop on_terrain: Bool?
 }
 
 block EmitterSpec {
     prop rate: Float?
     prop steps: Int(1..=600)?
+    prop on_terrain: Bool?
 }
 
 block PlaceModelSpec {
@@ -317,6 +629,7 @@ block PlaceModelSpec {
     prop scale: Float?
     prop ring_color: String?
     prop ring_radius: Float?
+    prop on_terrain: Bool?
 }
 
 block TaaSpec {
@@ -367,6 +680,7 @@ block Camera3d {
     prop pitch: Float?
     prop distance: Float?
     prop fov: Float?
+    prop ortho_height: Float?
     prop tx: Float?
     prop ty: Float?
     prop tz: Float?
@@ -391,6 +705,8 @@ block Object3d {
     prop glow: Float?
     prop shine: Float?
     prop clearcoat: Float?
+    prop opacity: Float?
+    prop on_terrain: Bool?
     prop role: solid | scenery | loose | coin | danger | goal | checkpoint | door | enemy | hero?
 
     clause keyframe <frame: Int(0..=100000)> <x: Float> <y: Float> <z: Float>

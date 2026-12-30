@@ -1,0 +1,166 @@
+// Starter playable 3D coastal shrine scene for `grapheme rndr-script run main.gr`
+
+character Hero {
+    preset: simple
+    tall: 1.78
+    muscle: 0.65
+    hair: short
+    wear tank leather "#5b3b22"
+    wear leggings cloth "#232a36"
+    wear belt leather "#3d2716"
+    wear boots leather "#1d1815"
+}
+
+character Companion {
+    preset: simple
+    tall: 1.68
+    muscle: 0.45
+    hair: ponytail
+    wear tank cloth "#8c2f2d"
+    wear leggings leather "#26232a"
+    wear belt leather "#3d2816"
+    wear boots leather "#1e1916"
+}
+
+scene3d CoastalShrine {
+    sky: day
+    floor: none
+    ao: 0.46
+    ssr: 0.25
+    exposure: 0.06
+    soft_penumbra: 1.30
+    post: neutral
+
+    camera {
+        yaw: -0.28
+        pitch: 0.76
+        distance: 22.0
+        fov: 32.0
+        ortho_height: 15.0
+        tx: 0.0
+        ty: 1.0
+        tz: 0.0
+    }
+
+    sun {
+        dx: 0.46
+        dy: 0.72
+        dz: 0.52
+        color: "#fff3dd"
+        intensity: 1.56
+        ambient: 0.22
+        softness: 0.026
+    }
+
+    sky_palette { top: "#2970d6" horizon: "#bfe0f7" fog: 0.10 }
+    post_fx { vignette: 0.10 contrast: 1.05 saturation: 1.06 }
+    taa { enabled: true }
+
+    terrain {
+        size: 64.0
+        resolution: 96
+        height_scale: 1.1
+        base_height: 1.2
+        seed: 101
+        octaves: 3
+        frequency: 0.045
+
+        sculpt cove_shore at 4.5 -5.5 {
+            dx: -0.65
+            dz: 0.76
+            wave_amp: 0.65
+            beach_slope: 0.24
+            shallow_slope: 0.20
+            deep_depth: -3.6
+            height: 2.2
+        }
+
+        sculpt flatten at -1.0 1.5 {
+            radius: 7.5
+            height: 1.4
+            strength: 0.92
+        }
+
+        materials {
+            preset: coastal_village
+            tile_resolution: 256
+            splat_resolution: 256
+            paint_circle 2 at -1.0 1.5 { radius: 5.2 falloff: 0.35 strength: 0.88 }
+        }
+    }
+
+    water {
+        preset: tropical_cove
+        level: 0.0
+        min_x: -32.0
+        min_z: -32.0
+        max_x: 32.0
+        max_z: 32.0
+        caustics_intensity: 1.05
+        foam_width: 0.75
+    }
+
+    vegetation {
+        preset: coastal_meadow
+        seed: 202
+        min_elevation: 0.55
+        tree_min_elevation: 1.55
+        exclude_circle at -1.0 1.5 { radius: 6.2 falloff: 0.30 }
+    }
+
+    lightmap {
+        resolution: 64
+        samples: 12
+        ao_radius: 4.0
+        probe_grid_x: 3
+        probe_grid_z: 3
+    }
+
+    stone_ruins "ShrineArch" archway at -3.2 -1.2 {
+        ry: 24.0
+        width: 4.4
+        height: 3.8
+        depth: 1.2
+        texture_size: 128
+        seed: 303
+    }
+
+    rock_formation "CoastRocks" at 4.2 -3.2 {
+        sx: 3.0
+        sy: 2.1
+        sz: 2.5
+        boulders: 6
+        strata: 4
+        sink: -0.35
+        seed: 404
+    }
+
+    light "ShrineBrazier" point at -1.8 1.5 0.4 {
+        color: "#ff9442"
+        intensity: 6.0
+        range: 10.0
+        on_terrain: true
+    }
+
+    emitter "BrazierFire" fire at -1.8 1.0 0.4 {
+        rate: 48.0
+        steps: 55
+        on_terrain: true
+    }
+
+    place_character "Leader" "Hero" at -0.6 0.02 2.2 {
+        ry: 210.0
+        scale: 0.90
+        ring_color: "#38bdf8"
+        ring_radius: 0.62
+        on_terrain: true
+    }
+
+    place_character "Scout" "Companion" at 1.0 0.02 2.8 {
+        ry: 225.0
+        scale: 0.90
+        ring_color: "#38bdf8"
+        ring_radius: 0.62
+        on_terrain: true
+    }
+}

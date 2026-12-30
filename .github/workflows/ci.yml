@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  check-and-test:
+    name: Format, Clippy, Tests & Capability Package
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Linux render system libraries
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libfontconfig1-dev libxkbcommon-dev libxcb1-dev pkg-config
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@1.95
+        with:
+          components: rustfmt, clippy
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+
+      - name: Clippy (headless + render)
+        run: |
+          cargo clippy --all-targets -- -D warnings
+          cargo clippy --all-targets --features render -- -D warnings
+
+      - name: Run tests (headless + render)
+        run: |
+          cargo test
+          cargo test --features render
+
+      - name: Verify example DSL scenes & build artifacts
+        run: |
+          cargo run -- check examples/studio.gr
+          cargo run -- check examples/isle_of_embers.gr
+          cargo run -- check capabilities/rndr/templates/starter/main.gr
+          cargo run -- build examples/isle_of_embers.gr --out /tmp/isle-build
+
+      - name: Dry-run Grapheme capability packaging
+        run: |
+          cargo build --features render
+          VERSION="$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml","rb"))["package"]["version"])')"
+          bash scripts/package-capability.sh \
+            target/debug/rndr-script \
+            x86_64-unknown-linux-gnu \
+            "v${VERSION}" \
+            /tmp/cap-dist
+          tar -tzf "/tmp/cap-dist/rndr-script-v${VERSION}-x86_64-unknown-linux-gnu.tar.gz"

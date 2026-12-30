@@ -304,18 +304,261 @@ fn compiles_isle_of_embers_six_scene_demo() {
     assert_eq!(bundle.worlds.len(), 1);
     assert_eq!(bundle.apps.len(), 1);
 
-    assert!(bundle.scenes3d["S01_StairwayApproach"].fog.is_some());
+    let stairs = &bundle.scenes3d["S01_StairwayApproach"];
+    assert!(stairs.fog.is_some());
+    assert!(!stairs.spline_stairs.is_empty());
+    assert!(!stairs.rock_formations.is_empty());
+    assert!(stairs.vegetation.is_some());
+    assert!(stairs.lightmap.is_some());
+
     let courtyard = &bundle.scenes3d["S02_SanctuaryCourtyard"];
     assert!(courtyard.terrain.is_some());
+    assert!(
+        courtyard
+            .terrain
+            .as_ref()
+            .is_some_and(|t| t.materials.is_some())
+    );
     assert!(courtyard.lights.len() >= 3);
     assert!(courtyard.emitters.len() >= 2);
     assert_eq!(courtyard.placed_models.len(), 4);
+    assert!(!courtyard.spline_fences.is_empty());
+    assert!(!courtyard.stone_ruins.is_empty());
+
+    let overlook = &bundle.scenes3d["S03_CliffsideOverlook"];
+    assert!(
+        overlook
+            .post_fx
+            .is_some_and(|p| p.dof_aperture.unwrap_or(0.0) > 0.1)
+    );
+
+    let village = &bundle.scenes3d["S04_ThatchVillage"];
+    assert!(village.thatch_cottages.len() >= 3);
+    assert!(village.timber_structures.len() >= 2);
+
+    let outpost = &bundle.scenes3d["S05_CoastalOutpost"];
+    assert!(outpost.camera.ortho_height.is_some());
+    assert!(outpost.water.is_some());
+
+    let docks = &bundle.scenes3d["S06_HarborDocks"];
+    assert!(docks.water.is_some());
+    assert!(docks.spline_docks.len() >= 3);
 
     let scene = courtyard
         .build_render_scene(0.0, &bundle.materials, &bundle.characters, &bundle.assets)
         .expect("render scene should build");
     assert!(!scene.skins.is_empty());
     assert!(!scene.cubes.is_empty());
-    assert!(scene.terrain.is_some());
+    assert!(
+        scene
+            .terrain
+            .as_ref()
+            .is_some_and(|t| t.materials.is_some())
+    );
+    assert!(scene.vegetation.is_some());
+    assert!(scene.lightmap.is_some());
+    assert!(!scene.probes.is_empty());
+    assert!(!scene.decals.is_empty());
     assert!(scene.lights.len() >= 3);
+}
+
+#[test]
+fn interactive_play_controller_drives_party_camera_and_zones() {
+    use rndr_core::{Input, KeyCode, KeyEvent, LogicalKey, Modifiers, NamedKey, PointerButton};
+    use rndr_script::play::{FormationKind, PlayController};
+
+    let src = include_str!("../examples/isle_of_embers.gr");
+    let bundle = rndr_script::compile_source(src).expect("isle_of_embers.gr should compile");
+    let mut ctrl = PlayController::new(bundle, Some("S02_SanctuaryCourtyard"))
+        .expect("PlayController should initialize on S02");
+
+    assert_eq!(ctrl.scene_names().len(), 6);
+    assert_eq!(ctrl.active_name(), "S02_SanctuaryCourtyard");
+    assert_eq!(ctrl.formation(), FormationKind::Diamond);
+    assert!(ctrl.show_hud());
+
+    let allies_before: Vec<_> = ctrl
+        .active_scene()
+        .actors
+        .iter()
+        .filter(|a| a.is_ally)
+        .map(|a| a.position)
+        .collect();
+    assert!(
+        allies_before.len() >= 3,
+        "expected 3+ allied heroes in courtyard"
+    );
+
+    // 1. Left-click near center of viewport to command party formation to move.
+    let mut click_input = Input::default();
+    click_input.pointer.position = [460.0, 460.0];
+    click_input.pointer.pressed = true;
+    click_input.pointer.down = true;
+    click_input.pointer.button = PointerButton::Left;
+    ctrl.step(&click_input, [1280.0, 720.0], 1.0 / 60.0)
+        .expect("click step should succeed");
+    assert!(
+        ctrl.move_goal().is_some(),
+        "left-click on terrain should set a tactical move goal"
+    );
+
+    // Advance 20 simulation frames so party marches visibly toward the clicked point.
+    let idle = Input::default();
+    for _ in 0..20 {
+        ctrl.step(&idle, [1280.0, 720.0], 1.0 / 60.0).unwrap();
+    }
+    let moved_dist: f32 = ctrl
+        .active_scene()
+        .actors
+        .iter()
+        .filter(|a| a.is_ally)
+        .zip(allies_before.iter())
+        .map(|(a, prev)| (a.position - *prev).length())
+        .sum();
+    assert!(
+        moved_dist > 0.5,
+        "allied party should march toward clicked terrain goal (total dist={moved_dist})"
+    );
+
+    // 2. Cycle formation (F), toggle Ortho lens (O), toggle HUD (H), and pan camera (W).
+    let mut key_input = Input::default();
+    key_input
+        .keys
+        .push(KeyEvent::character('f', Modifiers::new()));
+    key_input
+        .keys
+        .push(KeyEvent::character('o', Modifiers::new()));
+    key_input
+        .keys
+        .push(KeyEvent::character('h', Modifiers::new()));
+    key_input
+        .keys
+        .push(KeyEvent::character('w', Modifiers::new()));
+    let cam_before = ctrl.camera();
+    ctrl.step(&key_input, [1280.0, 720.0], 0.05).unwrap();
+    assert_eq!(ctrl.formation(), FormationKind::Line);
+    assert!(ctrl.camera().ortho_height.is_some());
+    assert!(!ctrl.show_hud());
+    assert!((ctrl.camera().target - cam_before.target).length() > 0.05);
+
+    // 3. Switch zones via Digit(6) -> S06_HarborDocks and Tab -> wraps to S01_StairwayApproach.
+    let mut jump = Input::default();
+    jump.keys.push(KeyEvent {
+        logical: LogicalKey::Character('6'),
+        text: Some("6".into()),
+        code: Some(KeyCode::Digit(6)),
+        modifiers: Modifiers::new(),
+        repeat: false,
+        released: false,
+        synthetic: false,
+        order: KeyEvent::UNORDERED,
+    });
+    ctrl.step(&jump, [1280.0, 720.0], 1.0 / 60.0).unwrap();
+    assert_eq!(ctrl.active_name(), "S06_HarborDocks");
+
+    let mut tab = Input::default();
+    tab.keys
+        .push(KeyEvent::named(NamedKey::Tab, Modifiers::new()));
+    ctrl.step(&tab, [1280.0, 720.0], 1.0 / 60.0).unwrap();
+    assert_eq!(ctrl.active_name(), "S01_StairwayApproach");
+}
+
+#[test]
+fn compiles_starter_template_and_builds_playable_scene() {
+    let src = include_str!("../capabilities/rndr/templates/starter/main.gr");
+    let bundle = rndr_script::compile_source(src).expect("starter main.gr should compile");
+    assert_eq!(bundle.scenes3d.len(), 1);
+    assert_eq!(bundle.characters.len(), 2);
+
+    let sc = &bundle.scenes3d["CoastalShrine"];
+    let playable = sc
+        .build_playable_scene(0.0, &bundle.materials, &bundle.characters, &bundle.assets)
+        .expect("starter playable scene should build");
+    assert_eq!(playable.actors.len(), 2);
+    assert!(playable.actors.iter().all(|a| a.is_ally));
+}
+
+#[test]
+fn capability_manifest_conforms_to_native_grapheme_v1_spec() {
+    let raw = include_str!("../capabilities/rndr/capability.json");
+    let manifest: serde_json::Value =
+        serde_json::from_str(raw).expect("capability.json must be valid JSON");
+
+    assert_eq!(manifest["$schema"], "grapheme.capability/v1");
+    assert_eq!(manifest["id"], "rndr-script");
+    assert_eq!(manifest["runtime"]["kind"], "native");
+    assert_eq!(manifest["runtime"]["native_bin"], "bin/rndr-script");
+    assert_eq!(manifest["cli"]["command"], "rndr-script");
+    assert_eq!(manifest["cli"]["interactive"], true);
+    assert_eq!(manifest["compiler"]["syntax_source"], "syntax.gr");
+    assert_eq!(
+        manifest["compiler"]["syntax_catalog"],
+        "syntax.catalog.json"
+    );
+    let grants = manifest["grants"]["requires"]
+        .as_array()
+        .expect("grants.requires must be an array");
+    assert!(
+        grants.iter().any(|g| g == "exec.native"),
+        "native capability must declare exec.native grant"
+    );
+    let templates = manifest["templates"]
+        .as_array()
+        .expect("templates must be an array");
+    assert!(
+        templates.iter().any(|t| t["id"] == "starter"),
+        "capability should ship the 'starter' template"
+    );
+}
+
+#[test]
+fn exports_env_kit_glbs_readable_by_rndr_model() {
+    let src = include_str!("../examples/isle_of_embers.gr");
+    let bundle = rndr_script::compile_source(src).expect("isle_of_embers.gr should compile");
+
+    let village = &bundle.scenes3d["S04_ThatchVillage"];
+    assert!(village.has_env_kit_assets());
+    let cooked = village.cook_env_kit();
+    assert!(
+        cooked
+            .assets
+            .iter()
+            .any(|a| a.kind == "thatch_cottage_body"),
+        "expected thatched cottage body GLB"
+    );
+    assert!(
+        cooked
+            .assets
+            .iter()
+            .any(|a| a.kind == "thatch_cottage_roof"),
+        "expected thatched cottage roof GLB"
+    );
+    assert!(
+        cooked.assets.iter().any(|a| a.kind == "timber_structure"),
+        "expected timber structure GLB"
+    );
+
+    let docks = &bundle.scenes3d["S06_HarborDocks"];
+    let dock_kit = docks.cook_env_kit();
+    assert!(
+        dock_kit.assets.iter().any(|a| a.kind == "spline_dock"),
+        "expected spline dock GLB"
+    );
+
+    // Every exported env_kit GLB must be a valid glTF 2.0 binary loadable by rndr_motion::Model::read.
+    for item in cooked.assets.iter().chain(dock_kit.assets.iter()) {
+        assert!(
+            item.asset.glb_bytes.starts_with(b"glTF"),
+            "asset '{}' missing glTF binary header",
+            item.asset.name
+        );
+        assert!(item.asset.vertex_count > 0);
+        assert!(item.asset.triangle_count > 0);
+        let _decoded = rndr_motion::Model::read(item.asset.glb_bytes.clone()).unwrap_or_else(|e| {
+            panic!(
+                "rndr_motion::Model::read failed for env_kit asset '{}': {e}",
+                item.asset.name
+            )
+        });
+    }
 }

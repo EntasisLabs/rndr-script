@@ -6,12 +6,21 @@ use grapheme_artifact::{MirExtension, MirExtensionItem as Item};
 use rndr_core::Color;
 use rndr_motion::glam::{Quat, Vec3};
 use rndr_motion::{
-    Cube, Document, Ease, Edit, Face, Floor, Fog, Foliage, GroundMist, Key, LightProbe, LocalLight,
-    Look, MaterialGraph, Model, Object, OrbitCamera, PaintCanvas3d, ParticleEmitter,
-    ParticleSystem, PostProcess, Project, Role, Scene3d, Shape, Sky, SkyKind, TaaConfig, Terrain,
-    Track, VolumetricAtmosphere, VolumetricClouds,
+    Document, Ease, Edit, Face, Floor, Fog, Foliage, GroundMist, Key, Light, LightProbe,
+    LightmapConfig, LocalLight, Look, MaterialGraph, Model, Object, OrbitCamera, PaintCanvas3d,
+    ParticleEmitter, ParticleSystem, PostProcess, Project, Role, Scene3d, Shape, Sky, SkyKind,
+    TaaConfig, Terrain, TerrainLayerPreset, TerrainMaterialLayer, TerrainMaterialStack,
+    TerrainSplatMap, Track, VegetationField, VegetationSpeciesKind, VolumetricAtmosphere,
+    VolumetricClouds, WaterSurface, WorldDecal, bake_scene_lightmap_with_canopies, canopy_spheres,
+    extract_character_probes, scatter_vegetation,
 };
-use rndr_pipeline::PipelineCache;
+use rndr_pipeline::{
+    EnvAssetGlb, PipelineCache, RockFormationSpec, RuinsKind, SplineDockSpec, SplineFenceSpec,
+    SplineRoadSpec, SplineStairsSpec, StoneRuinsSpec, ThatchCottageSpec, TimberStructureKind,
+    TimberStructureSpec, WorldSpline, build_rock_formation, build_spline_dock, build_spline_fence,
+    build_spline_road, build_spline_stairs, build_stone_ruins, build_thatch_cottage,
+    build_timber_structure,
+};
 
 use crate::helpers::{
     parse_hex_color, prop_bool, prop_f32, prop_i64, prop_str, prop_u32, slot_f32, slot_str,
@@ -32,6 +41,7 @@ pub struct PlacedModelSpec {
     pub scale: f32,
     pub ring_color: Option<Color>,
     pub ring_radius: f32,
+    pub on_terrain: bool,
 }
 
 /// A particle emitter specification for a `scene3d`.
@@ -42,6 +52,7 @@ pub struct SceneEmitterSpec {
     pub position: Vec3,
     pub rate: f32,
     pub steps: u32,
+    pub on_terrain: bool,
 }
 
 /// Surface texture assignment for a named object in `scene3d`.
@@ -51,26 +62,128 @@ pub enum ObjectSurface {
     Material(String),
 }
 
+/// Custom sky palette overrides (`Sky.top`, `Sky.horizon`, `Sky.fog`).
+#[derive(Debug, Clone, Copy)]
+pub struct SkyPaletteOverride {
+    pub top: Option<Color>,
+    pub horizon: Option<Color>,
+    pub fog: Option<f32>,
+}
+
+/// Post-processing overrides (vignette, contrast, saturation, DoF).
+#[derive(Debug, Clone, Copy)]
+pub struct PostFxOverride {
+    pub vignette: Option<f32>,
+    pub contrast: Option<f32>,
+    pub saturation: Option<f32>,
+    pub dof_focus_distance: Option<f32>,
+    pub dof_aperture: Option<f32>,
+    pub dof_max_blur: Option<f32>,
+}
+
+/// Baked static lightmap + auto-extracted dynamic character SH probe configuration.
+#[derive(Debug, Clone)]
+pub struct SceneLightmapSpec {
+    pub config: LightmapConfig,
+    pub probe_grid: [u32; 2],
+    pub probe_height: f32,
+}
+
+/// Authored world-space deferred decal specification.
+#[derive(Debug, Clone)]
+pub struct SceneDecalSpec {
+    pub decal: WorldDecal,
+    pub on_terrain: bool,
+}
+
+/// Spline road specification plus optional terrain/vegetation splat application flag.
+#[derive(Debug, Clone)]
+pub struct SceneSplineRoadSpec {
+    pub spec: SplineRoadSpec,
+    pub apply_splat: bool,
+}
+
+/// Placed SDF rock formation specification.
+#[derive(Debug, Clone)]
+pub struct RockPlacementSpec {
+    pub spec: RockFormationSpec,
+    pub x: f32,
+    pub z: f32,
+    pub y: Option<f32>,
+    pub sink: f32,
+    pub ry_deg: f32,
+}
+
+/// Placed HalfEdge thatched cottage specification.
+#[derive(Debug, Clone)]
+pub struct ThatchCottagePlacementSpec {
+    pub spec: ThatchCottageSpec,
+    pub x: f32,
+    pub z: f32,
+    pub y: Option<f32>,
+    pub ry_deg: f32,
+    pub hide_roof: bool,
+}
+
+/// Placed structural timber kit asset specification.
+#[derive(Debug, Clone)]
+pub struct TimberPlacementSpec {
+    pub spec: TimberStructureSpec,
+    pub x: f32,
+    pub z: f32,
+    pub y: Option<f32>,
+    pub ry_deg: f32,
+}
+
+/// Placed weathered stone ruins specification.
+#[derive(Debug, Clone)]
+pub struct RuinsPlacementSpec {
+    pub spec: StoneRuinsSpec,
+    pub x: f32,
+    pub z: f32,
+    pub y: Option<f32>,
+    pub ry_deg: f32,
+}
+
 /// A compiled `rndr_motion::Document` with camera defaults, keyframe tracks,
-/// terrain + foliage, local lights, particle emitters, PBR surfaces, placed models,
-/// and Wave 3 rendering quality settings (TAA, local SH probes, volumetric atmosphere).
+/// PBR terrain materials + multi-species vegetation + tropical water, baked lightmaps,
+/// `env_kit` spline/modular assets, deferred decals, local lights, particle emitters,
+/// PBR surfaces, placed models, and rendering quality settings (TAA, SH probes, volumetrics).
 #[derive(Debug, Clone)]
 pub struct Scene3dBundle {
     pub name: String,
     pub document: Document,
     pub camera: OrbitCamera,
     pub sky_kind: Option<SkyKind>,
+    pub sky_palette: Option<SkyPaletteOverride>,
+    pub sun: Option<Light>,
     pub floor: Floor,
     pub ssr_strength: Option<f32>,
     pub ao_strength: Option<f32>,
     pub exposure: Option<f32>,
     pub soft_penumbra: Option<f32>,
     pub post: PostProcess,
+    pub post_fx: Option<PostFxOverride>,
     pub terrain: Option<Terrain>,
+    pub water: Option<WaterSurface>,
+    pub vegetation: Option<VegetationField>,
+    pub lightmap: Option<SceneLightmapSpec>,
     pub fog: Option<Fog>,
     pub lights: Vec<LocalLight>,
+    pub on_terrain_lights: Vec<(usize, f32)>,
     pub emitters: Vec<SceneEmitterSpec>,
+    pub decals: Vec<SceneDecalSpec>,
+    pub spline_roads: Vec<SceneSplineRoadSpec>,
+    pub spline_stairs: Vec<SplineStairsSpec>,
+    pub spline_fences: Vec<SplineFenceSpec>,
+    pub spline_docks: Vec<SplineDockSpec>,
+    pub rock_formations: Vec<RockPlacementSpec>,
+    pub thatch_cottages: Vec<ThatchCottagePlacementSpec>,
+    pub timber_structures: Vec<TimberPlacementSpec>,
+    pub stone_ruins: Vec<RuinsPlacementSpec>,
     pub object_surfaces: Vec<(usize, ObjectSurface)>,
+    pub object_opacities: Vec<(usize, f32)>,
+    pub on_terrain_objects: Vec<(usize, f32)>,
     pub placed_models: Vec<PlacedModelSpec>,
     pub keyframes: Vec<(String, u32, [f32; 3])>,
     pub taa: Option<TaaConfig>,
@@ -78,16 +191,262 @@ pub struct Scene3dBundle {
     pub probes: Vec<LightProbe>,
 }
 
+/// Local bone/cube binding relative to an actor's foot anchor for live interactive animation.
+#[derive(Debug, Clone)]
+pub struct ActorBone {
+    pub cube_idx: usize,
+    pub local_pos: Vec3,
+    pub local_rot: Quat,
+}
+
+/// Interactive actor handle extracted from a `place_character` declaration in a `scene3d`.
+#[derive(Debug, Clone)]
+pub struct PlayableActor {
+    pub name: String,
+    pub is_ally: bool,
+    pub position: Vec3,
+    pub facing_rad: f32,
+    pub y_offset: f32,
+    pub on_terrain: bool,
+    pub ring_color: Option<Color>,
+    pub ring_radius: f32,
+    pub bones: Vec<ActorBone>,
+    pub target_pos: Option<Vec3>,
+    pub walk_phase: f32,
+}
+
+/// A single cooked Wave 3 environment kit `.glb` asset with its world placement metadata.
+#[derive(Debug, Clone)]
+pub struct CookedEnvAsset {
+    pub kind: &'static str,
+    pub asset: EnvAssetGlb,
+    pub anchor: Vec3,
+    pub yaw_rad: f32,
+}
+
+/// Complete output of cooking all Wave 3 environment kit pieces for a [`Scene3dBundle`].
+#[derive(Debug, Clone)]
+pub struct CookedEnvKit {
+    pub assets: Vec<CookedEnvAsset>,
+    pub decals: Vec<WorldDecal>,
+    pub terrain: Option<Terrain>,
+    pub vegetation: Option<VegetationField>,
+}
+
+/// A render-ready 3D scene paired with live playable actor handles and base static decals.
+#[derive(Debug, Clone)]
+pub struct PlayableScene {
+    pub name: String,
+    pub scene: Scene3d,
+    pub default_camera: OrbitCamera,
+    pub actors: Vec<PlayableActor>,
+    pub base_decals: Vec<WorldDecal>,
+}
+
 impl Scene3dBundle {
-    /// Evaluate the 3D scene at a given frame index (fast headless evaluation without baking GLB models).
+    /// Evaluate the 3D scene at a given frame index (fast headless evaluation without baking GLB models or lightmaps).
     pub fn scene_at(&self, frame: f32) -> Scene3d {
         let mut scene = self.document.scene(frame, self.camera);
-        self.apply_scene_settings(&mut scene);
+        self.apply_scene_settings(&mut scene, self.terrain.clone(), self.vegetation.clone());
         scene
     }
 
-    /// Evaluate the complete render-ready 3D scene, baking PBR surface textures,
-    /// simulating particle emitters, and placing referenced `character` and `asset` GLBs.
+    /// Returns `true` if this `scene3d` declares any Wave 3 procedural environment kit geometry
+    /// (`spline_*`, `rock_formation`, `thatch_cottage`, `timber_structure`, `stone_ruins`).
+    pub fn has_env_kit_assets(&self) -> bool {
+        !self.spline_roads.is_empty()
+            || !self.spline_stairs.is_empty()
+            || !self.spline_fences.is_empty()
+            || !self.spline_docks.is_empty()
+            || !self.rock_formations.is_empty()
+            || !self.thatch_cottages.is_empty()
+            || !self.timber_structures.is_empty()
+            || !self.stone_ruins.is_empty()
+    }
+
+    /// Cook all Wave 3 procedural environment kit pieces into standalone glTF 2.0 `.glb` payloads
+    /// readable directly by `rndr_motion::Model::read`, along with their world anchor/yaw and decals.
+    pub fn cook_env_kit(&self) -> CookedEnvKit {
+        let mut terrain = self.terrain.clone();
+        let mut vegetation = self.vegetation.clone();
+        let mut env_assets: Vec<CookedEnvAsset> = Vec::new();
+        let mut env_decals: Vec<WorldDecal> = Vec::new();
+
+        // 1. Build spline roads first so road splats & vegetation exclusions update terrain/veg.
+        for road_spec in &self.spline_roads {
+            let built = build_spline_road(&road_spec.spec, terrain.as_ref());
+            if road_spec.apply_splat
+                && let Some(ter) = terrain.as_mut()
+            {
+                if let Some(veg) = vegetation.as_mut() {
+                    built.apply_to_terrain_and_vegetation(ter, veg);
+                } else {
+                    let mut dummy_veg = VegetationField::default();
+                    built.apply_to_terrain_and_vegetation(ter, &mut dummy_veg);
+                }
+            }
+            for d in &built.decals {
+                env_decals.push(d.to_world_decal());
+            }
+            env_assets.push(CookedEnvAsset {
+                kind: "spline_road",
+                asset: built.asset,
+                anchor: Vec3::ZERO,
+                yaw_rad: 0.0,
+            });
+        }
+
+        // 2. Build spline stairs, fences, and docks.
+        for stairs_spec in &self.spline_stairs {
+            let built = build_spline_stairs(stairs_spec, terrain.as_ref());
+            for d in &built.decals {
+                env_decals.push(d.to_world_decal());
+            }
+            env_assets.push(CookedEnvAsset {
+                kind: "spline_stairs",
+                asset: built.asset,
+                anchor: Vec3::ZERO,
+                yaw_rad: 0.0,
+            });
+        }
+        for fence_spec in &self.spline_fences {
+            let built = build_spline_fence(fence_spec, terrain.as_ref());
+            env_assets.push(CookedEnvAsset {
+                kind: "spline_fence",
+                asset: built.asset,
+                anchor: Vec3::ZERO,
+                yaw_rad: 0.0,
+            });
+        }
+        for dock_spec in &self.spline_docks {
+            let built = build_spline_dock(dock_spec, terrain.as_ref());
+            for d in &built.decals {
+                env_decals.push(d.to_world_decal());
+            }
+            env_assets.push(CookedEnvAsset {
+                kind: "spline_dock",
+                asset: built.asset,
+                anchor: Vec3::ZERO,
+                yaw_rad: 0.0,
+            });
+        }
+
+        // 3. Build modular SDF rock formations (cached by geometry/material signature for speed).
+        let mut rock_cache: BTreeMap<String, EnvAssetGlb> = BTreeMap::new();
+        for rp in &self.rock_formations {
+            let key = format!(
+                "{:.2}:{:.2}:{:.2}:{}:{}:{:.3}:{:.3}:{:.3}:{}:{}",
+                rp.spec.extent.x,
+                rp.spec.extent.y,
+                rp.spec.extent.z,
+                rp.spec.boulder_count,
+                rp.spec.strata_layers,
+                rp.spec.voxel_size,
+                rp.spec.smooth_blend,
+                rp.spec.moss_amount,
+                rp.spec.texture_size,
+                rp.spec.seed
+            );
+            let anchor_y = rp.y.unwrap_or_else(|| {
+                terrain.as_ref().map_or(0.0, |t| t.height_at(rp.x, rp.z)) + rp.sink
+            });
+            let anchor = Vec3::new(rp.x, anchor_y, rp.z);
+            let mut asset = if let Some(cached) = rock_cache.get(&key) {
+                cached.clone()
+            } else {
+                let mut spec = rp.spec.clone();
+                spec.origin = Vec3::ZERO;
+                let built = build_rock_formation(&spec);
+                rock_cache.insert(key, built.asset.clone());
+                built.asset
+            };
+            asset.name = rp.spec.name.clone();
+            env_assets.push(CookedEnvAsset {
+                kind: "rock_formation",
+                asset,
+                anchor,
+                yaw_rad: rp.ry_deg.to_radians(),
+            });
+        }
+
+        // 4. Build HalfEdge thatched cottages, structural timber kits, and stone ruins.
+        for cp in &self.thatch_cottages {
+            let anchor_y =
+                cp.y.unwrap_or_else(|| terrain.as_ref().map_or(0.0, |t| t.height_at(cp.x, cp.z)));
+            let anchor = Vec3::new(cp.x, anchor_y, cp.z);
+            let mut spec = cp.spec.clone();
+            spec.origin = anchor;
+            let built = build_thatch_cottage(&spec);
+            for d in &built.decals {
+                env_decals.push(d.to_world_decal());
+            }
+            let yaw_rad = cp.ry_deg.to_radians();
+            env_assets.push(CookedEnvAsset {
+                kind: "thatch_cottage_body",
+                asset: built.body,
+                anchor,
+                yaw_rad,
+            });
+            if !cp.hide_roof {
+                env_assets.push(CookedEnvAsset {
+                    kind: "thatch_cottage_roof",
+                    asset: built.roof,
+                    anchor,
+                    yaw_rad,
+                });
+            }
+        }
+        for tp in &self.timber_structures {
+            let anchor_y =
+                tp.y.unwrap_or_else(|| terrain.as_ref().map_or(0.0, |t| t.height_at(tp.x, tp.z)));
+            let anchor = Vec3::new(tp.x, anchor_y, tp.z);
+            let mut spec = tp.spec.clone();
+            spec.origin = anchor;
+            let built = build_timber_structure(&spec);
+            for d in &built.decals {
+                env_decals.push(d.to_world_decal());
+            }
+            env_assets.push(CookedEnvAsset {
+                kind: "timber_structure",
+                asset: built.asset,
+                anchor,
+                yaw_rad: tp.ry_deg.to_radians(),
+            });
+        }
+        for rp in &self.stone_ruins {
+            let anchor_y =
+                rp.y.unwrap_or_else(|| terrain.as_ref().map_or(0.0, |t| t.height_at(rp.x, rp.z)));
+            let anchor = Vec3::new(rp.x, anchor_y, rp.z);
+            let mut spec = rp.spec.clone();
+            spec.origin = anchor;
+            let built = build_stone_ruins(&spec);
+            for d in &built.decals {
+                env_decals.push(d.to_world_decal());
+            }
+            env_assets.push(CookedEnvAsset {
+                kind: "stone_ruins",
+                asset: built.asset,
+                anchor,
+                yaw_rad: rp.ry_deg.to_radians(),
+            });
+        }
+
+        CookedEnvKit {
+            assets: env_assets,
+            decals: env_decals,
+            terrain,
+            vegetation,
+        }
+    }
+
+    /// Evaluate the complete render-ready 3D scene:
+    /// - applies Wave 1 terrain PBR materials & water
+    /// - builds & mounts Wave 3 `env_kit` splines, SDF rocks, HalfEdge cottages, timber & ruins
+    /// - applies Wave 2 multi-species vegetation + road exclusions
+    /// - bakes PBR surface textures & places referenced `character` and `asset` GLBs
+    /// - emits deferred world-space PBR decals & crisp tactical ground rings
+    /// - simulates particle emitters
+    /// - bakes Wave 2 static scene lightmap + auto-extracted SH character probes
     pub fn build_render_scene(
         &self,
         frame: f32,
@@ -95,11 +454,32 @@ impl Scene3dBundle {
         characters: &BTreeMap<String, CharacterBundle>,
         assets: &BTreeMap<String, AssetBundle>,
     ) -> Result<Scene3d> {
-        // Start from a project copy so placed GLB models are registered through `Project::add_model`.
+        Ok(self
+            .build_playable_scene(frame, materials, characters, assets)?
+            .scene)
+    }
+
+    /// Build a complete render-ready [`PlayableScene`] with live character actor handles and
+    /// separated base decals so interactive gameplay can move party formations at 60 FPS.
+    pub fn build_playable_scene(
+        &self,
+        frame: f32,
+        materials: &BTreeMap<String, MaterialBundle>,
+        characters: &BTreeMap<String, CharacterBundle>,
+        assets: &BTreeMap<String, AssetBundle>,
+    ) -> Result<PlayableScene> {
+        let CookedEnvKit {
+            assets: env_assets_to_mount,
+            decals: env_decals,
+            terrain,
+            vegetation,
+        } = self.cook_env_kit();
+
+        // 5. Register placed procedural characters & pipeline assets via Project::add_model.
         let mut project = Project::new(self.document.clone());
         let mut model_cache: BTreeMap<String, Arc<Model>> = BTreeMap::new();
         let mut pipeline_cache = PipelineCache::new();
-        let mut placed_transforms: Vec<(usize, usize, PlacedModelSpec)> = Vec::new();
+        let mut placed_transforms: Vec<(usize, usize, PlacedModelSpec, Vec3)> = Vec::new();
 
         for placed in &self.placed_models {
             let cache_key = format!(
@@ -144,50 +524,104 @@ impl Scene3dBundle {
                 loaded
             };
 
+            let mut world_pos = placed.position;
+            if placed.on_terrain
+                && let Some(ter) = terrain.as_ref()
+            {
+                world_pos.y += ter.height_at(world_pos.x, world_pos.z);
+            }
+
             let before_len = project.document().objects().len();
             project
-                .add_model(model, &placed.name, placed.position)
+                .add_model(model, &placed.name, world_pos)
                 .map_err(|e| anyhow::anyhow!("failed to add model '{}': {e:?}", placed.name))?;
             let after_len = project.document().objects().len();
-            placed_transforms.push((before_len, after_len, placed.clone()));
+            placed_transforms.push((before_len, after_len, placed.clone(), world_pos));
         }
 
+        // 6. Evaluate scene at frame & apply all scene-level Wave 1-3 settings.
         let mut scene = project.document().scene(frame, self.camera);
-        self.apply_scene_settings(&mut scene);
+        self.apply_scene_settings(&mut scene, terrain.clone(), vegetation.clone());
 
-        // Apply rotation / scale to placed model root bones and optionally spawn selection rings.
-        for (start_idx, end_idx, placed) in placed_transforms {
+        // Snap tagged primitive objects & local lights to terrain height when `on_terrain: true`.
+        if let Some(ter) = terrain.as_ref() {
+            for &(obj_idx, y_off) in &self.on_terrain_objects {
+                if let Some(cube) = scene.cubes.get_mut(obj_idx) {
+                    cube.position.y = ter.height_at(cube.position.x, cube.position.z) + y_off;
+                }
+            }
+            for &(light_idx, y_off) in &self.on_terrain_lights {
+                if let Some(l) = scene.lights.get_mut(light_idx) {
+                    l.position.y = ter.height_at(l.position.x, l.position.z) + y_off;
+                }
+            }
+        }
+        for &(obj_idx, opacity) in &self.object_opacities {
+            if let Some(cube) = scene.cubes.get_mut(obj_idx) {
+                cube.look.opacity = opacity.clamp(0.0, 1.0);
+            }
+        }
+
+        // 7. Apply rotation/scale to placed character/asset root bones, capture interactive
+        //    bone bindings for characters, and emit crisp tactical selection rings!
+        let mut tactical_decals: Vec<WorldDecal> = Vec::new();
+        let mut static_model_decals: Vec<WorldDecal> = Vec::new();
+        let mut actors: Vec<PlayableActor> = Vec::new();
+        for (start_idx, end_idx, placed, world_pos) in placed_transforms {
+            let yaw_rad = placed.ry_deg.to_radians();
             if let Some(root_cube) = scene.cubes.get_mut(start_idx) {
-                root_cube.rotation = Quat::from_rotation_y(placed.ry_deg.to_radians());
+                root_cube.rotation = Quat::from_rotation_y(yaw_rad);
                 if (placed.scale - 1.0).abs() > 1e-4 {
                     root_cube.scale *= placed.scale;
                 }
             }
-            // If there are child bones, adjust only if root scale changed (already inherited via skeleton or root).
-            let _ = end_idx;
-
+            if placed.is_character {
+                let inv_yaw = Quat::from_rotation_y(-yaw_rad);
+                let mut bones = Vec::with_capacity(end_idx.saturating_sub(start_idx));
+                for idx in start_idx..end_idx {
+                    if let Some(cube) = scene.cubes.get(idx) {
+                        bones.push(ActorBone {
+                            cube_idx: idx,
+                            local_pos: inv_yaw * (cube.position - world_pos),
+                            local_rot: inv_yaw * cube.rotation,
+                        });
+                    }
+                }
+                let is_hostile = placed
+                    .ring_color
+                    .is_some_and(|c| c.r > 0.65 && c.g < 0.45 && c.b < 0.45);
+                actors.push(PlayableActor {
+                    name: placed.name.clone(),
+                    is_ally: !is_hostile,
+                    position: world_pos,
+                    facing_rad: yaw_rad,
+                    y_offset: placed.position.y,
+                    on_terrain: placed.on_terrain,
+                    ring_color: placed.ring_color,
+                    ring_radius: placed.ring_radius,
+                    bones,
+                    target_pos: None,
+                    walk_phase: 0.0,
+                });
+            }
             if let Some(ring_color) = placed.ring_color {
-                let outer = Cube {
-                    shape: Shape::Cylinder,
-                    position: Vec3::new(
-                        placed.position.x,
-                        placed.position.y + 0.025,
-                        placed.position.z,
-                    ),
-                    scale: Vec3::new(placed.ring_radius * 2.0, 0.025, placed.ring_radius * 2.0),
-                    color: ring_color,
-                    look: Look {
-                        glow: 0.72,
-                        roughness: Some(0.35),
-                        ..Look::default()
-                    },
-                    ..Cube::default()
-                };
-                scene.cubes.push(outer);
+                let mut ring =
+                    WorldDecal::selection_ring(world_pos, placed.ring_radius, ring_color)
+                        .with_rotation(Quat::from_rotation_y(yaw_rad));
+                ring.half_extents.y = 0.28;
+                if placed.is_character {
+                    tactical_decals.push(ring);
+                } else {
+                    static_model_decals.push(ring);
+                }
             }
         }
+        // If every character had a hostile ring, still allow controlling the first character.
+        if !actors.is_empty() && actors.iter().all(|a| !a.is_ally) {
+            actors[0].is_ally = true;
+        }
 
-        // Bake PBR surface textures (128x128) and apply them to tagged cubes.
+        // 8. Bake PBR surface textures (128x128) and apply them to tagged primitive cubes.
         let mut paint_cache: BTreeMap<String, Arc<PaintCanvas3d>> = BTreeMap::new();
         for (obj_idx, surf) in &self.object_surfaces {
             let paint = match surf {
@@ -239,15 +673,45 @@ impl Scene3dBundle {
             }
         }
 
-        // Simulate Niagara-style particle emitters (fire / sparks) and emit into `scene.sparks`.
+        // 9. Mount all cooked `env_kit` GLBs at exact 1:1 world meters.
+        for item in &env_assets_to_mount {
+            item.asset
+                .mount_in_scene(&mut scene, item.anchor, item.yaw_rad)
+                .map_err(|e| {
+                    anyhow::anyhow!("failed to mount env_kit GLB '{}': {e}", item.asset.name)
+                })?;
+        }
+
+        // 10. Combine env_kit decals + authored decals + tactical character rings.
+        scene.decals.extend(env_decals);
+        for d in &self.decals {
+            let mut decal = d.decal;
+            if d.on_terrain
+                && let Some(ter) = terrain.as_ref()
+            {
+                decal.position.y += ter.height_at(decal.position.x, decal.position.z);
+            }
+            scene.decals.push(decal);
+        }
+        scene.decals.extend(static_model_decals);
+        let base_decals = scene.decals.clone();
+        scene.decals.extend(tactical_decals);
+
+        // 11. Simulate Niagara-style particle emitters (fire / sparks) and emit into `scene.sparks`.
         if !self.emitters.is_empty() {
             let mut system = ParticleSystem::new();
             let mut max_steps = 60u32;
             for em in &self.emitters {
                 max_steps = max_steps.max(em.steps);
+                let mut pos = em.position;
+                if em.on_terrain
+                    && let Some(ter) = terrain.as_ref()
+                {
+                    pos.y += ter.height_at(pos.x, pos.z);
+                }
                 let mut emitter = match em.kind.as_str() {
-                    "fire" => ParticleEmitter::fire(em.position),
-                    "sparks" => ParticleEmitter::sparks_shower(em.position),
+                    "fire" => ParticleEmitter::fire(pos),
+                    "sparks" => ParticleEmitter::sparks_shower(pos),
                     other => bail!("unsupported emitter kind '{other}'"),
                 };
                 emitter.rate = em.rate;
@@ -260,13 +724,62 @@ impl Scene3dBundle {
             system.emit_sparks(&mut scene.sparks);
         }
 
-        Ok(scene)
+        // 12. Wave 2: Bake static scene lightmap (contact AO + 1-bounce GI + canopy shadows)
+        //     and extract dynamic L0+L1 SH character probes!
+        if let Some(lm_spec) = &self.lightmap {
+            let canopies = match (terrain.as_ref(), vegetation.as_ref()) {
+                (Some(ter), Some(veg)) => {
+                    let chunks = scatter_vegetation(ter, veg);
+                    canopy_spheres(&chunks)
+                }
+                _ => Vec::new(),
+            };
+            let (lightmap, _stats) =
+                bake_scene_lightmap_with_canopies(&scene, &canopies, &lm_spec.config);
+            let extracted_probes = extract_character_probes(
+                &scene,
+                &lightmap,
+                lm_spec.probe_grid,
+                lm_spec.probe_height,
+            );
+            scene.probes.extend(extracted_probes);
+            scene.lightmap = Some(lightmap);
+        }
+
+        scene.camera_cut = true;
+        Ok(PlayableScene {
+            name: self.name.clone(),
+            scene,
+            default_camera: self.camera,
+            actors,
+            base_decals,
+        })
     }
 
-    fn apply_scene_settings(&self, scene: &mut Scene3d) {
+    fn apply_scene_settings(
+        &self,
+        scene: &mut Scene3d,
+        terrain: Option<Terrain>,
+        vegetation: Option<VegetationField>,
+    ) {
         if let Some(kind) = self.sky_kind {
-            scene.sky = Some(Sky::new(kind));
+            let mut sky = Sky::new(kind);
+            if let Some(pal) = self.sky_palette {
+                if let Some(top) = pal.top {
+                    sky.top = top;
+                }
+                if let Some(horizon) = pal.horizon {
+                    sky.horizon = horizon;
+                }
+                if let Some(fog) = pal.fog {
+                    sky.fog = fog;
+                }
+            }
+            scene.sky = Some(sky);
             scene.light = kind.light();
+        }
+        if let Some(sun) = self.sun {
+            scene.light = sun;
         }
         scene.floor = self.floor;
         if let Some(ssr) = self.ssr_strength {
@@ -281,8 +794,31 @@ impl Scene3dBundle {
         if let Some(sp) = self.soft_penumbra {
             scene.soft_penumbra = sp;
         }
-        scene.post = self.post;
-        scene.terrain = self.terrain.clone();
+        let mut post = self.post;
+        if let Some(pfx) = self.post_fx {
+            if let Some(v) = pfx.vignette {
+                post.vignette = v;
+            }
+            if let Some(v) = pfx.contrast {
+                post.contrast = v;
+            }
+            if let Some(v) = pfx.saturation {
+                post.saturation = v;
+            }
+            if let Some(v) = pfx.dof_focus_distance {
+                post.dof_focus_distance = v;
+            }
+            if let Some(v) = pfx.dof_aperture {
+                post.dof_aperture = v;
+            }
+            if let Some(v) = pfx.dof_max_blur {
+                post.dof_max_blur = v;
+            }
+        }
+        scene.post = post;
+        scene.terrain = terrain;
+        scene.vegetation = vegetation;
+        scene.water = self.water;
         scene.fog = self.fog;
         scene.lights = self.lights.clone();
         scene.taa = self.taa;
@@ -300,6 +836,233 @@ fn preset_material_graph(preset: &str) -> Result<MaterialGraph> {
         "brushed_metal" => MaterialGraph::brushed_metal(),
         other => bail!("unsupported surface preset '{other}'"),
     })
+}
+
+fn parse_terrain_layer_preset(s: &str) -> Result<TerrainLayerPreset> {
+    Ok(match s {
+        "mossy_grass" => TerrainLayerPreset::MossyGrass,
+        "sandy_dirt" => TerrainLayerPreset::SandyDirt,
+        "cobblestone" => TerrainLayerPreset::Cobblestone,
+        "stratified_cliff_rock" => TerrainLayerPreset::StratifiedCliffRock,
+        "beach_sand" => TerrainLayerPreset::BeachSand,
+        other => bail!("unsupported terrain material layer preset '{other}'"),
+    })
+}
+
+#[inline]
+fn smoothstep(edge0: f32, edge1: f32, x: f32) -> f32 {
+    let span = edge1 - edge0;
+    if span.abs() <= 1e-6 {
+        return if x >= edge1 { 1.0 } else { 0.0 };
+    }
+    let t = ((x - edge0) / span).clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
+#[inline]
+fn lerp(a: f32, b: f32, t: f32) -> f32 {
+    a + (b - a) * t
+}
+
+/// Initialize terrain heightmap around `base_height` with subtle organic undulation.
+fn init_terrain_base_heights(terrain: &mut Terrain, base_height: f32) {
+    let res = terrain.resolution.max(2) as usize;
+    let size = terrain.size.max(1.0);
+    let half = size * 0.5;
+    let inv = 1.0 / (res - 1) as f32;
+    let amp = terrain.height_scale.max(0.0) * 0.14;
+    let phase = (terrain.seed % 1000) as f32 * 0.13;
+    let mut heights = Vec::with_capacity(res * res);
+    for iz in 0..res {
+        let z = -half + (iz as f32 * inv) * size;
+        for ix in 0..res {
+            let x = -half + (ix as f32 * inv) * size;
+            let micro = amp
+                * (0.55 * (x * 0.14 + phase).sin() * (z * 0.13 - phase * 0.5).cos()
+                    + 0.30 * ((x + z) * 0.24 + phase).cos()
+                    + 0.15 * (x * 0.42 - z * 0.31).sin());
+            heights.push(base_height + micro);
+        }
+    }
+    terrain.heights = Some(heights);
+}
+
+/// Ensure terrain has an explicit mutable height grid (evaluating noise first if needed).
+fn ensure_terrain_heights(terrain: &mut Terrain) {
+    if terrain.heights.is_some() {
+        return;
+    }
+    // `sculpt_raise` with zero delta is a no-op, so populate via height_at grid directly.
+    let res = terrain.resolution.max(2) as usize;
+    let size = terrain.size.max(1.0);
+    let half = size * 0.5;
+    let inv = 1.0 / (res - 1) as f32;
+    let mut heights = Vec::with_capacity(res * res);
+    for iz in 0..res {
+        let z = -half + (iz as f32 * inv) * size;
+        for ix in 0..res {
+            let x = -half + (ix as f32 * inv) * size;
+            heights.push(terrain.height_at(x, z));
+        }
+    }
+    terrain.heights = Some(heights);
+}
+
+/// Directional smooth ramp / terrace transition along unit direction `(dx, dz)`.
+#[allow(clippy::too_many_arguments)]
+fn sculpt_terrain_ramp(
+    terrain: &mut Terrain,
+    cx: f32,
+    cz: f32,
+    dx: f32,
+    dz: f32,
+    span: f32,
+    height_to: f32,
+    radius: Option<f32>,
+) {
+    ensure_terrain_heights(terrain);
+    let len = dx.hypot(dz).max(1e-5);
+    let nx = dx / len;
+    let nz = dz / len;
+    let half_span = (span.max(0.5)) * 0.5;
+    let res = terrain.resolution.max(2) as usize;
+    let size = terrain.size.max(1.0);
+    let half = size * 0.5;
+    let inv = 1.0 / (res - 1) as f32;
+    let Some(heights) = terrain.heights.as_mut() else {
+        return;
+    };
+    for iz in 0..res {
+        let z = -half + (iz as f32 * inv) * size;
+        for ix in 0..res {
+            let x = -half + (ix as f32 * inv) * size;
+            let rel_x = x - cx;
+            let rel_z = z - cz;
+            let proj = rel_x * nx + rel_z * nz;
+            let mut blend = smoothstep(-half_span, half_span, proj);
+            if let Some(r) = radius {
+                let perp = (rel_x * (-nz) + rel_z * nx).abs();
+                let lat = 1.0 - smoothstep(r * 0.65, r, perp);
+                blend *= lat;
+            }
+            let idx = iz * res + ix;
+            heights[idx] = lerp(heights[idx], height_to, blend);
+        }
+    }
+}
+
+/// Organic wave-carved sheer coastal cliff dropping to `height_to` on the `+dir` side.
+#[allow(clippy::too_many_arguments)]
+fn sculpt_terrain_cliff_drop(
+    terrain: &mut Terrain,
+    cx: f32,
+    cz: f32,
+    dx: f32,
+    dz: f32,
+    span: f32,
+    height_to: f32,
+    wave_amp: f32,
+) {
+    ensure_terrain_heights(terrain);
+    let len = dx.hypot(dz).max(1e-5);
+    let nx = dx / len;
+    let nz = dz / len;
+    let tx = -nz;
+    let tz = nx;
+    let half_span = (span.max(0.4)) * 0.5;
+    let res = terrain.resolution.max(2) as usize;
+    let size = terrain.size.max(1.0);
+    let half = size * 0.5;
+    let inv = 1.0 / (res - 1) as f32;
+    let Some(heights) = terrain.heights.as_mut() else {
+        return;
+    };
+    for iz in 0..res {
+        let z = -half + (iz as f32 * inv) * size;
+        for ix in 0..res {
+            let x = -half + (ix as f32 * inv) * size;
+            let rel_x = x - cx;
+            let rel_z = z - cz;
+            let along = rel_x * tx + rel_z * tz;
+            let wave = wave_amp * (along * 0.34).sin() + (wave_amp * 0.44) * (along * 0.72).cos();
+            let dist = rel_x * nx + rel_z * nz - wave;
+            let drop = smoothstep(-half_span, half_span, dist);
+            let idx = iz * res + ix;
+            heights[idx] = lerp(heights[idx], height_to, drop);
+        }
+    }
+}
+
+/// Curved tropical sandy cove shoreline: `sd >= 0` rises as golden dry beach,
+/// `sd < 0` slopes smoothly through turquoise shallows into `deep_depth`.
+#[allow(clippy::too_many_arguments)]
+fn sculpt_terrain_cove_shore(
+    terrain: &mut Terrain,
+    cx: f32,
+    cz: f32,
+    dx: f32,
+    dz: f32,
+    wave_amp: f32,
+    beach_slope: f32,
+    shallow_slope: f32,
+    deep_depth: f32,
+    max_beach: f32,
+) {
+    ensure_terrain_heights(terrain);
+    let len = dx.hypot(dz).max(1e-5);
+    let nx = dx / len;
+    let nz = dz / len;
+    let res = terrain.resolution.max(2) as usize;
+    let size = terrain.size.max(1.0);
+    let half = size * 0.5;
+    let inv = 1.0 / (res - 1) as f32;
+    let Some(heights) = terrain.heights.as_mut() else {
+        return;
+    };
+    for iz in 0..res {
+        let z = -half + (iz as f32 * inv) * size;
+        for ix in 0..res {
+            let x = -half + (ix as f32 * inv) * size;
+            let wave = wave_amp * (z * 0.28).sin() + (wave_amp * 0.48) * (x * 0.22).cos();
+            let sd = (x - cx) * nx + (z - cz) * nz + wave;
+            let h = if sd >= 0.0 {
+                (sd * beach_slope).clamp(0.0, max_beach) + 0.08 * (x * 0.35 + z * 0.22).sin()
+            } else {
+                let d = -sd;
+                let shallow = -shallow_slope * d;
+                let deep = -1.55 - 0.32 * (d - 6.0).max(0.0);
+                let mix_deep = smoothstep(4.2, 8.8, d);
+                lerp(shallow, deep, mix_deep).max(deep_depth)
+            };
+            heights[iz * res + ix] = h;
+        }
+    }
+}
+
+fn collect_xz_points(children: &[Item]) -> Result<Vec<[f32; 2]>> {
+    let mut pts = Vec::new();
+    for sub in children {
+        let Item::Clause { clause, .. } = sub else {
+            continue;
+        };
+        if clause == "point" {
+            pts.push([slot_f32(sub, "x")?, slot_f32(sub, "z")?]);
+        }
+    }
+    Ok(pts)
+}
+
+fn collect_spline_points(children: &[Item]) -> Result<Vec<Vec3>> {
+    let mut pts = Vec::new();
+    for sub in children {
+        let Item::Clause { clause, .. } = sub else {
+            continue;
+        };
+        if clause == "point" {
+            pts.push(Vec3::new(slot_f32(sub, "x")?, 0.0, slot_f32(sub, "z")?));
+        }
+    }
+    Ok(pts)
 }
 
 pub fn lower_scene3d(ext: &MirExtension) -> Result<Scene3dBundle> {
@@ -340,16 +1103,47 @@ pub fn lower_scene3d(ext: &MirExtension) -> Result<Scene3dBundle> {
     };
 
     let mut camera = OrbitCamera::default();
+    let mut sky_palette: Option<SkyPaletteOverride> = None;
+    let mut sun: Option<Light> = None;
+    let mut post_fx: Option<PostFxOverride> = None;
     let mut terrain: Option<Terrain> = None;
+    let mut water: Option<WaterSurface> = None;
+    let mut vegetation: Option<VegetationField> = None;
+    let mut lightmap: Option<SceneLightmapSpec> = None;
     let mut fog: Option<Fog> = None;
     let mut lights: Vec<LocalLight> = Vec::new();
+    let mut on_terrain_lights: Vec<(usize, f32)> = Vec::new();
     let mut emitters: Vec<SceneEmitterSpec> = Vec::new();
+    let mut decals: Vec<SceneDecalSpec> = Vec::new();
+    let mut spline_roads: Vec<SceneSplineRoadSpec> = Vec::new();
+    let mut spline_stairs: Vec<SplineStairsSpec> = Vec::new();
+    let mut spline_fences: Vec<SplineFenceSpec> = Vec::new();
+    let mut spline_docks: Vec<SplineDockSpec> = Vec::new();
+    let mut rock_formations: Vec<RockPlacementSpec> = Vec::new();
+    let mut thatch_cottages: Vec<ThatchCottagePlacementSpec> = Vec::new();
+    let mut timber_structures: Vec<TimberPlacementSpec> = Vec::new();
+    let mut stone_ruins: Vec<RuinsPlacementSpec> = Vec::new();
     let mut object_surfaces: Vec<(usize, ObjectSurface)> = Vec::new();
+    let mut object_opacities: Vec<(usize, f32)> = Vec::new();
+    let mut on_terrain_objects: Vec<(usize, f32)> = Vec::new();
     let mut placed_models: Vec<PlacedModelSpec> = Vec::new();
     let mut keyframes = Vec::new();
     let mut taa: Option<TaaConfig> = None;
     let mut volumetrics: Option<VolumetricAtmosphere> = None;
     let mut probes: Vec<LightProbe> = Vec::new();
+
+    // First pass: capture terrain size if defined so vegetation can use it even if ordered differently.
+    let mut terrain_size_hint = 64.0_f32;
+    for item in &ext.items {
+        if let Item::Clause {
+            clause, children, ..
+        } = item
+            && clause == "terrain"
+            && let Some(sz) = prop_f32(children, "size")
+        {
+            terrain_size_hint = sz;
+        }
+    }
 
     for item in &ext.items {
         let Item::Clause {
@@ -372,10 +1166,62 @@ pub fn lower_scene3d(ext: &MirExtension) -> Result<Scene3dBundle> {
                 if let Some(fov_deg) = prop_f32(children, "fov") {
                     camera.fov_y = fov_deg.to_radians();
                 }
+                if let Some(oh) = prop_f32(children, "ortho_height") {
+                    camera.ortho_height = Some(oh);
+                }
                 let tx = prop_f32(children, "tx").unwrap_or(camera.target.x);
                 let ty = prop_f32(children, "ty").unwrap_or(camera.target.y);
                 let tz = prop_f32(children, "tz").unwrap_or(camera.target.z);
                 camera.target = Vec3::new(tx, ty, tz);
+            }
+            "sun" => {
+                let mut l = sky_kind.unwrap_or(SkyKind::Day).light();
+                let dx = prop_f32(children, "dx").unwrap_or(l.toward.x);
+                let dy = prop_f32(children, "dy").unwrap_or(l.toward.y);
+                let dz = prop_f32(children, "dz").unwrap_or(l.toward.z);
+                let dir = Vec3::new(dx, dy, dz);
+                if dir.length_squared() > 1e-6 {
+                    l.toward = dir.normalize();
+                }
+                if let Some(hex) = prop_str(children, "color") {
+                    l.color = parse_hex_color(hex)?;
+                }
+                if let Some(v) = prop_f32(children, "intensity") {
+                    l.intensity = v;
+                }
+                if let Some(v) = prop_f32(children, "ambient") {
+                    l.ambient = v;
+                }
+                if let Some(v) = prop_f32(children, "softness") {
+                    l.softness = v;
+                }
+                sun = Some(l);
+            }
+            "sky_palette" => {
+                let top = match prop_str(children, "top") {
+                    Some(hex) => Some(parse_hex_color(hex)?),
+                    None => None,
+                };
+                let horizon = match prop_str(children, "horizon") {
+                    Some(hex) => Some(parse_hex_color(hex)?),
+                    None => None,
+                };
+                let fog_val = prop_f32(children, "fog");
+                sky_palette = Some(SkyPaletteOverride {
+                    top,
+                    horizon,
+                    fog: fog_val,
+                });
+            }
+            "post_fx" => {
+                post_fx = Some(PostFxOverride {
+                    vignette: prop_f32(children, "vignette"),
+                    contrast: prop_f32(children, "contrast"),
+                    saturation: prop_f32(children, "saturation"),
+                    dof_focus_distance: prop_f32(children, "dof_focus_distance"),
+                    dof_aperture: prop_f32(children, "dof_aperture"),
+                    dof_max_blur: prop_f32(children, "dof_max_blur"),
+                });
             }
             "terrain" => {
                 let mut t = Terrain::default();
@@ -412,6 +1258,86 @@ pub fn lower_scene3d(ext: &MirExtension) -> Result<Scene3dBundle> {
                 if let Some(v) = prop_f32(children, "rock_slope") {
                     t.rock_slope = v;
                 }
+                if let Some(base_h) = prop_f32(children, "base_height") {
+                    init_terrain_base_heights(&mut t, base_h);
+                }
+
+                // Apply sculpt operations BEFORE initializing terrain materials/splat map
+                // so `TerrainSplatMap::from_terrain_rules` sees final sculpted slopes & heights!
+                for sub in children {
+                    let Item::Clause {
+                        clause: sub_clause,
+                        children: sub_children,
+                        ..
+                    } = sub
+                    else {
+                        continue;
+                    };
+                    if sub_clause == "sculpt" {
+                        let kind = slot_str(sub, "kind")?;
+                        let x = slot_f32(sub, "x")?;
+                        let z = slot_f32(sub, "z")?;
+                        let radius = prop_f32(sub_children, "radius").unwrap_or(6.0);
+                        let height = prop_f32(sub_children, "height").unwrap_or(2.0);
+                        let strength = prop_f32(sub_children, "strength").unwrap_or(1.0);
+                        match kind {
+                            "raise" => t.sculpt_raise(x, z, radius, height),
+                            "flatten" => t.sculpt_flatten(x, z, radius, height, strength),
+                            "smooth" => {
+                                let iters = prop_u32(sub_children, "iterations").unwrap_or(1);
+                                for _ in 0..iters {
+                                    t.sculpt_smooth(x, z, radius, strength);
+                                }
+                            }
+                            "ramp" => {
+                                let dx = prop_f32(sub_children, "dx").unwrap_or(0.0);
+                                let dz = prop_f32(sub_children, "dz").unwrap_or(-1.0);
+                                let span = prop_f32(sub_children, "span").unwrap_or(8.0);
+                                let height_to =
+                                    prop_f32(sub_children, "height_to").unwrap_or(height);
+                                let lat_rad = prop_f32(sub_children, "radius");
+                                sculpt_terrain_ramp(&mut t, x, z, dx, dz, span, height_to, lat_rad);
+                            }
+                            "cliff_drop" => {
+                                let dx = prop_f32(sub_children, "dx").unwrap_or(1.0);
+                                let dz = prop_f32(sub_children, "dz").unwrap_or(0.0);
+                                let span = prop_f32(sub_children, "span").unwrap_or(3.2);
+                                let height_to = prop_f32(sub_children, "height_to").unwrap_or(-4.4);
+                                let wave_amp = prop_f32(sub_children, "wave_amp").unwrap_or(1.25);
+                                sculpt_terrain_cliff_drop(
+                                    &mut t, x, z, dx, dz, span, height_to, wave_amp,
+                                );
+                            }
+                            "cove_shore" => {
+                                let dx = prop_f32(sub_children, "dx").unwrap_or(0.68);
+                                let dz = prop_f32(sub_children, "dz").unwrap_or(-0.73);
+                                let wave_amp = prop_f32(sub_children, "wave_amp").unwrap_or(0.72);
+                                let beach_slope =
+                                    prop_f32(sub_children, "beach_slope").unwrap_or(0.26);
+                                let shallow_slope =
+                                    prop_f32(sub_children, "shallow_slope").unwrap_or(0.22);
+                                let deep_depth =
+                                    prop_f32(sub_children, "deep_depth").unwrap_or(-4.15);
+                                let max_beach = prop_f32(sub_children, "height").unwrap_or(2.45);
+                                sculpt_terrain_cove_shore(
+                                    &mut t,
+                                    x,
+                                    z,
+                                    dx,
+                                    dz,
+                                    wave_amp,
+                                    beach_slope,
+                                    shallow_slope,
+                                    deep_depth,
+                                    max_beach,
+                                );
+                            }
+                            other => bail!("unsupported terrain sculpt kind '{other}'"),
+                        }
+                    }
+                }
+
+                // Now process `foliage` and Wave 1 `materials` clauses.
                 for sub in children {
                     let Item::Clause {
                         clause: sub_clause,
@@ -444,23 +1370,341 @@ pub fn lower_scene3d(ext: &MirExtension) -> Result<Scene3dBundle> {
                             }
                             t.foliage = Some(f);
                         }
-                        "sculpt" => {
-                            let kind = slot_str(sub, "kind")?;
-                            let x = slot_f32(sub, "x")?;
-                            let z = slot_f32(sub, "z")?;
-                            let radius = prop_f32(sub_children, "radius").unwrap_or(6.0);
-                            let height = prop_f32(sub_children, "height").unwrap_or(2.0);
-                            let strength = prop_f32(sub_children, "strength").unwrap_or(1.0);
-                            match kind {
-                                "raise" => t.sculpt_raise(x, z, radius, height),
-                                "flatten" => t.sculpt_flatten(x, z, radius, height, strength),
-                                other => bail!("unsupported terrain sculpt kind '{other}'"),
+                        "materials" => {
+                            let tile_res = prop_u32(sub_children, "tile_resolution").unwrap_or(128);
+                            let splat_res =
+                                prop_u32(sub_children, "splat_resolution").unwrap_or(256);
+                            let mut stack = TerrainMaterialStack::crpg_coastal_village(tile_res);
+                            stack.tile_resolution = tile_res;
+                            if let Some(v) = prop_f32(sub_children, "blend_sharpness") {
+                                stack.blend_sharpness = v;
                             }
+                            if let Some(v) = prop_f32(sub_children, "cliff_slope_start") {
+                                stack.cliff_slope_start = v;
+                            }
+                            if let Some(v) = prop_f32(sub_children, "cliff_slope_end") {
+                                stack.cliff_slope_end = v;
+                            }
+                            if let Some(v) = prop_f32(sub_children, "triplanar_sharpness") {
+                                stack.triplanar_sharpness = v;
+                            }
+                            stack.splat = TerrainSplatMap::from_terrain_rules(&t, splat_res);
+
+                            for msub in sub_children {
+                                let Item::Clause {
+                                    clause: mc,
+                                    children: mch,
+                                    ..
+                                } = msub
+                                else {
+                                    continue;
+                                };
+                                match mc.as_str() {
+                                    "layer" => {
+                                        let idx = slot_u32(msub, "index")? as usize;
+                                        let preset =
+                                            parse_terrain_layer_preset(slot_str(msub, "preset")?)?;
+                                        let mut layer = TerrainMaterialLayer::from_preset(preset);
+                                        if let Some(ts) = prop_f32(mch, "tile_scale") {
+                                            layer.tile_scale = ts;
+                                        }
+                                        if let Some(rs) = prop_f32(mch, "roughness_scale") {
+                                            layer.roughness_scale = rs;
+                                        }
+                                        if idx < stack.layers.len() {
+                                            stack.layers[idx] = layer;
+                                        }
+                                    }
+                                    "tint" => {
+                                        let idx = slot_u32(msub, "layer")? as usize;
+                                        let r = slot_f32(msub, "r")?;
+                                        let g = slot_f32(msub, "g")?;
+                                        let b = slot_f32(msub, "b")?;
+                                        if idx < stack.layers.len() {
+                                            stack.layers[idx].tint = [r, g, b];
+                                        }
+                                    }
+                                    "paint_circle" => {
+                                        let idx = slot_u32(msub, "layer")? as usize;
+                                        let px = slot_f32(msub, "x")?;
+                                        let pz = slot_f32(msub, "z")?;
+                                        let r = prop_f32(mch, "radius").unwrap_or(4.0);
+                                        let falloff = prop_f32(mch, "falloff").unwrap_or(0.35);
+                                        let strength = prop_f32(mch, "strength").unwrap_or(0.85);
+                                        stack.splat.paint_circle(
+                                            t.size,
+                                            [px, pz],
+                                            r,
+                                            falloff,
+                                            idx,
+                                            strength,
+                                        );
+                                    }
+                                    "paint_road" => {
+                                        let idx = slot_u32(msub, "layer")? as usize;
+                                        let pts = collect_xz_points(mch)?;
+                                        let width = prop_f32(mch, "width").unwrap_or(2.8);
+                                        let border = prop_f32(mch, "falloff").unwrap_or(1.1);
+                                        stack.splat.paint_polyline_road(
+                                            t.size,
+                                            &pts,
+                                            width * 0.5,
+                                            border,
+                                            idx,
+                                            1,
+                                        );
+                                    }
+                                    _ => {}
+                                }
+                            }
+                            t = t.with_materials(stack);
                         }
                         _ => {}
                     }
                 }
                 terrain = Some(t);
+            }
+            "water" => {
+                let level = prop_f32(children, "level").unwrap_or(0.0);
+                let mut w = match prop_str(children, "preset") {
+                    Some("alpine_lake") => WaterSurface::alpine_lake(level),
+                    Some("custom") => WaterSurface {
+                        level,
+                        ..WaterSurface::default()
+                    },
+                    _ => WaterSurface::tropical_cove(level),
+                };
+                w.bounds_min = [
+                    prop_f32(children, "min_x").unwrap_or(w.bounds_min[0]),
+                    prop_f32(children, "min_z").unwrap_or(w.bounds_min[1]),
+                ];
+                w.bounds_max = [
+                    prop_f32(children, "max_x").unwrap_or(w.bounds_max[0]),
+                    prop_f32(children, "max_z").unwrap_or(w.bounds_max[1]),
+                ];
+                if let Some(v) = prop_f32(children, "time") {
+                    w.time = v;
+                }
+                if let Some(v) = prop_f32(children, "wave_amplitude") {
+                    w.wave_amplitude = v;
+                }
+                if let Some(v) = prop_f32(children, "wave_frequency") {
+                    w.wave_frequency = v;
+                }
+                if let Some(v) = prop_f32(children, "wave_speed") {
+                    w.wave_speed = v;
+                }
+                if let Some(hex) = prop_str(children, "shallow_color") {
+                    let c = parse_hex_color(hex)?;
+                    w.shallow_color = [c.r, c.g, c.b];
+                }
+                if let Some(hex) = prop_str(children, "deep_color") {
+                    let c = parse_hex_color(hex)?;
+                    w.deep_color = [c.r, c.g, c.b];
+                }
+                if let Some(v) = prop_f32(children, "caustics_intensity") {
+                    w.caustics_intensity = v;
+                }
+                if let Some(v) = prop_f32(children, "caustics_scale") {
+                    w.caustics_scale = v;
+                }
+                if let Some(v) = prop_f32(children, "foam_width") {
+                    w.foam_width = v;
+                }
+                if let Some(v) = prop_f32(children, "foam_intensity") {
+                    w.foam_intensity = v;
+                }
+                if let Some(v) = prop_f32(children, "wet_band_height") {
+                    w.wet_band_height = v;
+                }
+                if let Some(v) = prop_f32(children, "wet_darkening") {
+                    w.wet_darkening = v;
+                }
+                if let Some(v) = prop_f32(children, "refraction_strength") {
+                    w.refraction_strength = v;
+                }
+                if let Some(v) = prop_f32(children, "roughness") {
+                    w.roughness = v;
+                }
+                water = Some(w);
+            }
+            "vegetation" => {
+                let seed = prop_u32(children, "seed").unwrap_or(4040);
+                let sz = terrain.as_ref().map_or(terrain_size_hint, |t| t.size);
+                let mut veg = VegetationField::crpg_coastal_meadow(sz, seed);
+                if let Some(v) = prop_f32(children, "wind_time") {
+                    veg.wind_time = v;
+                }
+                if let Some(v) = prop_f32(children, "wind_strength") {
+                    veg.wind_strength = v;
+                }
+                if let Some(v) = prop_f32(children, "transmission_strength") {
+                    veg.transmission_strength = v;
+                }
+                if let Some(v) = prop_u32(children, "max_chunks") {
+                    veg.max_resident_chunks = v;
+                }
+                if let Some(v) = prop_u32(children, "max_instances") {
+                    veg.max_resident_instances = v;
+                }
+                let min_elev = prop_f32(children, "min_elevation");
+                let max_elev = prop_f32(children, "max_elevation");
+                let tree_min_elev = prop_f32(children, "tree_min_elevation");
+                let tree_max_elev = prop_f32(children, "tree_max_elevation");
+                let tree_density = prop_f32(children, "tree_density");
+                let grass_density = prop_f32(children, "grass_density");
+                let wf_density = prop_f32(children, "wildflower_density");
+                let fern_density = prop_f32(children, "fern_density");
+                let shrub_density = prop_f32(children, "shrub_density");
+
+                for rule in &mut veg.species {
+                    match rule.kind {
+                        VegetationSpeciesKind::Tree => {
+                            if let Some(v) = tree_min_elev.or(min_elev) {
+                                rule.min_elevation = v;
+                            }
+                            if let Some(v) = tree_max_elev.or(max_elev) {
+                                rule.max_elevation = v;
+                            }
+                            if let Some(v) = tree_density {
+                                rule.density = v;
+                            }
+                        }
+                        kind => {
+                            if let Some(v) = min_elev {
+                                rule.min_elevation = v;
+                            }
+                            if let Some(v) = max_elev {
+                                rule.max_elevation = v;
+                            }
+                            match kind {
+                                VegetationSpeciesKind::GrassClump => {
+                                    if let Some(v) = grass_density {
+                                        rule.density = v;
+                                    }
+                                }
+                                VegetationSpeciesKind::Wildflower => {
+                                    if let Some(v) = wf_density {
+                                        rule.density = v;
+                                    }
+                                }
+                                VegetationSpeciesKind::Fern => {
+                                    if let Some(v) = fern_density {
+                                        rule.density = v;
+                                    }
+                                }
+                                VegetationSpeciesKind::Shrub => {
+                                    if let Some(v) = shrub_density {
+                                        rule.density = v;
+                                    }
+                                }
+                                _ => {}
+                            }
+                        }
+                    }
+                }
+
+                for sub in children {
+                    let Item::Clause {
+                        clause: sub_c,
+                        children: sub_ch,
+                        ..
+                    } = sub
+                    else {
+                        continue;
+                    };
+                    match sub_c.as_str() {
+                        "exclude_circle" => {
+                            let ex = slot_f32(sub, "x")?;
+                            let ez = slot_f32(sub, "z")?;
+                            let r = prop_f32(sub_ch, "radius").unwrap_or(3.0);
+                            let falloff = prop_f32(sub_ch, "falloff").unwrap_or(0.25);
+                            veg.mask.exclude_circle(sz, [ex, ez], r, falloff);
+                        }
+                        "exclude_road" => {
+                            let pts = collect_xz_points(sub_ch)?;
+                            let width = prop_f32(sub_ch, "width").unwrap_or(2.4);
+                            let falloff = prop_f32(sub_ch, "falloff").unwrap_or(0.8);
+                            veg.mask
+                                .exclude_polyline_road(sz, &pts, width * 0.5, falloff);
+                        }
+                        "density_circle" => {
+                            let dx = slot_f32(sub, "x")?;
+                            let dz = slot_f32(sub, "z")?;
+                            let r = prop_f32(sub_ch, "radius").unwrap_or(4.5);
+                            let density = prop_f32(sub_ch, "density").unwrap_or(1.0);
+                            let falloff = prop_f32(sub_ch, "falloff").unwrap_or(0.5);
+                            veg.mask
+                                .paint_density_circle(sz, [dx, dz], r, density, falloff);
+                        }
+                        _ => {}
+                    }
+                }
+                vegetation = Some(veg);
+            }
+            "lightmap" => {
+                let mut cfg = LightmapConfig {
+                    resolution: 64,
+                    samples_per_texel: 16,
+                    ao_radius: 4.5,
+                    ao_strength: 0.72,
+                    bounce_strength: 0.85,
+                    intensity: 1.0,
+                    sun_bounce_intensity: 1.25,
+                    sky_intensity: 0.48,
+                    local_light_bounce: 0.85,
+                    denoise_passes: 2,
+                    hdr_scale: 4.0,
+                    padding: 1.5,
+                    seed: 4040,
+                };
+                if let Some(v) = prop_u32(children, "resolution") {
+                    cfg.resolution = v;
+                }
+                if let Some(v) = prop_u32(children, "samples") {
+                    cfg.samples_per_texel = v;
+                }
+                if let Some(v) = prop_f32(children, "ao_radius") {
+                    cfg.ao_radius = v;
+                }
+                if let Some(v) = prop_f32(children, "ao_strength") {
+                    cfg.ao_strength = v;
+                }
+                if let Some(v) = prop_f32(children, "bounce_strength") {
+                    cfg.bounce_strength = v;
+                }
+                if let Some(v) = prop_f32(children, "intensity") {
+                    cfg.intensity = v;
+                }
+                if let Some(v) = prop_f32(children, "sun_bounce") {
+                    cfg.sun_bounce_intensity = v;
+                }
+                if let Some(v) = prop_f32(children, "sky_intensity") {
+                    cfg.sky_intensity = v;
+                }
+                if let Some(v) = prop_f32(children, "local_light_bounce") {
+                    cfg.local_light_bounce = v;
+                }
+                if let Some(v) = prop_u32(children, "denoise_passes") {
+                    cfg.denoise_passes = v;
+                }
+                if let Some(v) = prop_f32(children, "hdr_scale") {
+                    cfg.hdr_scale = v;
+                }
+                if let Some(v) = prop_f32(children, "padding") {
+                    cfg.padding = v;
+                }
+                if let Some(v) = prop_u32(children, "seed") {
+                    cfg.seed = v;
+                }
+                let gx = prop_u32(children, "probe_grid_x").unwrap_or(3);
+                let gz = prop_u32(children, "probe_grid_z").unwrap_or(3);
+                let ph = prop_f32(children, "probe_height").unwrap_or(1.35);
+                lightmap = Some(SceneLightmapSpec {
+                    config: cfg,
+                    probe_grid: [gx, gz],
+                    probe_height: ph,
+                });
             }
             "fog" => {
                 let mut f = Fog::default();
@@ -486,11 +1730,8 @@ pub fn lower_scene3d(ext: &MirExtension) -> Result<Scene3dBundle> {
             }
             "light" => {
                 let kind = slot_str(item, "kind")?;
-                let pos = Vec3::new(
-                    slot_f32(item, "x")?,
-                    slot_f32(item, "y")?,
-                    slot_f32(item, "z")?,
-                );
+                let y_val = slot_f32(item, "y")?;
+                let pos = Vec3::new(slot_f32(item, "x")?, y_val, slot_f32(item, "z")?);
                 let color = match prop_str(children, "color") {
                     Some(hex) => parse_hex_color(hex)?,
                     None => Color::rgb(1.0, 0.75, 0.45),
@@ -514,6 +1755,10 @@ pub fn lower_scene3d(ext: &MirExtension) -> Result<Scene3dBundle> {
                 if let Some(false) = prop_bool(children, "shadows") {
                     l = l.without_shadows();
                 }
+                let light_idx = lights.len();
+                if prop_bool(children, "on_terrain").unwrap_or(false) {
+                    on_terrain_lights.push((light_idx, y_val));
+                }
                 lights.push(l);
             }
             "emitter" => {
@@ -526,12 +1771,362 @@ pub fn lower_scene3d(ext: &MirExtension) -> Result<Scene3dBundle> {
                 );
                 let rate = prop_f32(children, "rate").unwrap_or(55.0);
                 let steps = prop_u32(children, "steps").unwrap_or(60);
+                let on_terrain = prop_bool(children, "on_terrain").unwrap_or(false);
                 emitters.push(SceneEmitterSpec {
                     name,
                     kind,
                     position,
                     rate,
                     steps,
+                    on_terrain,
+                });
+            }
+            "decal" => {
+                let kind = slot_str(item, "kind")?;
+                let pos = Vec3::new(
+                    slot_f32(item, "x")?,
+                    slot_f32(item, "y")?,
+                    slot_f32(item, "z")?,
+                );
+                let sx = prop_f32(children, "sx").unwrap_or(1.4);
+                let sy = prop_f32(children, "sy").unwrap_or(0.6);
+                let sz = prop_f32(children, "sz").unwrap_or(1.4);
+                let radius = prop_f32(children, "radius").unwrap_or(0.70);
+                let color_opt = match prop_str(children, "color") {
+                    Some(hex) => Some(parse_hex_color(hex)?),
+                    None => None,
+                };
+                let mut decal = match kind {
+                    "dirt" => WorldDecal::dirt(pos, Vec3::new(sx, sy, sz)),
+                    "moss" => WorldDecal::moss(pos, Vec3::new(sx, sy, sz)),
+                    "wear" => WorldDecal::wear(pos, Vec3::new(sx, sy, sz)),
+                    "cracked_stone" => WorldDecal::cracked_stone(pos, Vec3::new(sx, sy, sz)),
+                    "puddle" => WorldDecal::puddle(pos, Vec3::new(sx, sy, sz)),
+                    "selection_ring" => WorldDecal::selection_ring(
+                        pos,
+                        radius,
+                        color_opt.unwrap_or(Color::rgb(0.22, 0.74, 0.97)),
+                    ),
+                    "move_marker" => WorldDecal::move_marker(
+                        pos,
+                        radius,
+                        color_opt.unwrap_or(Color::rgb(0.98, 0.80, 0.22)),
+                    ),
+                    "area_indicator" => WorldDecal::area_indicator(
+                        pos,
+                        radius,
+                        color_opt.unwrap_or(Color::rgb(0.28, 0.80, 0.95)),
+                    ),
+                    other => bail!("unsupported decal kind '{other}'"),
+                };
+                if let Some(c) = color_opt {
+                    decal = decal.with_color(c);
+                }
+                if let Some(ry_deg) = prop_f32(children, "ry") {
+                    decal = decal.with_rotation(Quat::from_rotation_y(ry_deg.to_radians()));
+                }
+                if let Some(v) = prop_f32(children, "opacity") {
+                    decal = decal.with_opacity(v);
+                }
+                if let Some(v) = prop_f32(children, "edge_softness") {
+                    decal = decal.with_edge_softness(v);
+                }
+                if let Some(v) = prop_f32(children, "ring_width") {
+                    decal = decal.with_ring_width(v);
+                }
+                if let Some(v) = prop_f32(children, "phase") {
+                    decal = decal.with_phase(v);
+                }
+                if let Some(p) = prop_i64(children, "priority") {
+                    decal = decal.with_priority(p as i32);
+                }
+                let on_terrain = prop_bool(children, "on_terrain").unwrap_or(false);
+                decals.push(SceneDecalSpec { decal, on_terrain });
+            }
+            "spline_road" => {
+                let name = slot_str(item, "name")?;
+                let pts = collect_spline_points(children)?;
+                let closed = prop_bool(children, "closed").unwrap_or(false);
+                let mut spec = SplineRoadSpec::new(name, WorldSpline::new(pts, closed));
+                if let Some(v) = prop_f32(children, "width") {
+                    spec.width = v;
+                }
+                if let Some(v) = prop_f32(children, "curb_width") {
+                    spec.curb_width = v;
+                }
+                if let Some(v) = prop_f32(children, "curb_height") {
+                    spec.curb_height = v;
+                }
+                if let Some(v) = prop_f32(children, "crown_height") {
+                    spec.crown_height = v;
+                }
+                if let Some(v) = prop_f32(children, "skirt_depth") {
+                    spec.skirt_depth = v;
+                }
+                if let Some(v) = prop_f32(children, "sample_spacing") {
+                    spec.sample_spacing = v;
+                }
+                if let Some(v) = prop_f32(children, "dirt_border_width") {
+                    spec.dirt_border_width = v;
+                }
+                if let Some(v) = prop_u32(children, "texture_size") {
+                    spec.texture_size = v;
+                }
+                if let Some(v) = prop_u32(children, "seed") {
+                    spec.seed = v;
+                }
+                let apply_splat = prop_bool(children, "apply_splat").unwrap_or(true);
+                spline_roads.push(SceneSplineRoadSpec { spec, apply_splat });
+            }
+            "spline_stairs" => {
+                let name = slot_str(item, "name")?;
+                let pts = collect_spline_points(children)?;
+                let mut spec = SplineStairsSpec::new(name, WorldSpline::new(pts, false));
+                if let Some(v) = prop_f32(children, "width") {
+                    spec.width = v;
+                }
+                if let Some(v) = prop_f32(children, "step_rise") {
+                    spec.step_rise = v;
+                }
+                if let Some(v) = prop_f32(children, "step_run") {
+                    spec.step_run = v;
+                }
+                if let Some(v) = prop_f32(children, "nosing_overhang") {
+                    spec.nosing_overhang = v;
+                }
+                if let Some(v) = prop_f32(children, "cheek_wall_width") {
+                    spec.cheek_wall_width = v;
+                }
+                if let Some(v) = prop_f32(children, "cheek_wall_height") {
+                    spec.cheek_wall_height = v;
+                }
+                if let Some(v) = prop_f32(children, "embed_depth") {
+                    spec.embed_depth = v;
+                }
+                if let Some(v) = prop_u32(children, "texture_size") {
+                    spec.texture_size = v;
+                }
+                if let Some(v) = prop_u32(children, "seed") {
+                    spec.seed = v;
+                }
+                spline_stairs.push(spec);
+            }
+            "spline_fence" => {
+                let name = slot_str(item, "name")?;
+                let pts = collect_spline_points(children)?;
+                let closed = prop_bool(children, "closed").unwrap_or(false);
+                let mut spec = SplineFenceSpec::new(name, WorldSpline::new(pts, closed));
+                if let Some(v) = prop_f32(children, "post_spacing") {
+                    spec.post_spacing = v;
+                }
+                if let Some(v) = prop_f32(children, "post_height") {
+                    spec.post_height = v;
+                }
+                if let Some(v) = prop_f32(children, "post_width") {
+                    spec.post_width = v;
+                }
+                if let Some(v) = prop_f32(children, "embed_depth") {
+                    spec.embed_depth = v;
+                }
+                if let Some(v) = prop_f32(children, "rail_height_lower") {
+                    spec.rail_height_lower = v;
+                }
+                if let Some(v) = prop_f32(children, "rail_height_upper") {
+                    spec.rail_height_upper = v;
+                }
+                if let Some(v) = prop_f32(children, "rail_thickness") {
+                    spec.rail_thickness = v;
+                }
+                if let (Some(gs), Some(ge)) = (
+                    prop_f32(children, "gate_start"),
+                    prop_f32(children, "gate_end"),
+                ) {
+                    spec.gate_ranges = vec![[gs, ge]];
+                }
+                if let Some(v) = prop_u32(children, "texture_size") {
+                    spec.texture_size = v;
+                }
+                if let Some(v) = prop_u32(children, "seed") {
+                    spec.seed = v;
+                }
+                spline_fences.push(spec);
+            }
+            "spline_dock" => {
+                let name = slot_str(item, "name")?;
+                let pts = collect_spline_points(children)?;
+                let water_level = prop_f32(children, "water_level").unwrap_or(0.0);
+                let mut spec = SplineDockSpec::new(name, WorldSpline::new(pts, false), water_level);
+                if let Some(v) = prop_f32(children, "deck_width") {
+                    spec.deck_width = v;
+                }
+                if let Some(v) = prop_f32(children, "deck_elevation") {
+                    spec.deck_elevation = v;
+                }
+                if let Some(v) = prop_f32(children, "piling_spacing") {
+                    spec.piling_spacing = v;
+                }
+                if let Some(v) = prop_f32(children, "piling_diameter") {
+                    spec.piling_diameter = v;
+                }
+                if let Some(v) = prop_f32(children, "plank_width") {
+                    spec.plank_width = v;
+                }
+                if let Some(v) = prop_f32(children, "plank_thickness") {
+                    spec.plank_thickness = v;
+                }
+                if let Some(v) = prop_u32(children, "texture_size") {
+                    spec.texture_size = v;
+                }
+                if let Some(v) = prop_u32(children, "seed") {
+                    spec.seed = v;
+                }
+                spline_docks.push(spec);
+            }
+            "rock_formation" => {
+                let name = slot_str(item, "name")?;
+                let x = slot_f32(item, "x")?;
+                let z = slot_f32(item, "z")?;
+                let seed = prop_u32(children, "seed").unwrap_or(4501);
+                let mut spec = RockFormationSpec::new(name, seed);
+                spec.extent = Vec3::new(
+                    prop_f32(children, "sx").unwrap_or(spec.extent.x),
+                    prop_f32(children, "sy").unwrap_or(spec.extent.y),
+                    prop_f32(children, "sz").unwrap_or(spec.extent.z),
+                );
+                if let Some(v) = prop_u32(children, "boulders") {
+                    spec.boulder_count = v as usize;
+                }
+                if let Some(v) = prop_u32(children, "strata") {
+                    spec.strata_layers = v as usize;
+                }
+                if let Some(v) = prop_f32(children, "voxel_size") {
+                    spec.voxel_size = v;
+                }
+                if let Some(v) = prop_f32(children, "smooth_blend") {
+                    spec.smooth_blend = v;
+                }
+                if let Some(v) = prop_f32(children, "moss") {
+                    spec.moss_amount = v;
+                }
+                if let Some(v) = prop_u32(children, "texture_size") {
+                    spec.texture_size = v;
+                }
+                rock_formations.push(RockPlacementSpec {
+                    spec,
+                    x,
+                    z,
+                    y: prop_f32(children, "y"),
+                    sink: prop_f32(children, "sink").unwrap_or(-0.32),
+                    ry_deg: prop_f32(children, "ry").unwrap_or(0.0),
+                });
+            }
+            "thatch_cottage" => {
+                let name = slot_str(item, "name")?;
+                let x = slot_f32(item, "x")?;
+                let z = slot_f32(item, "z")?;
+                let seed = prop_u32(children, "seed").unwrap_or(4601);
+                let mut spec = ThatchCottageSpec::new(name, seed);
+                if let Some(v) = prop_f32(children, "width") {
+                    spec.width = v;
+                }
+                if let Some(v) = prop_f32(children, "depth") {
+                    spec.depth = v;
+                }
+                if let Some(v) = prop_f32(children, "wall_height") {
+                    spec.wall_height = v;
+                }
+                if let Some(v) = prop_f32(children, "plinth_height") {
+                    spec.plinth_height = v;
+                }
+                if let Some(v) = prop_f32(children, "roof_pitch_height") {
+                    spec.roof_pitch_height = v;
+                }
+                if let Some(v) = prop_f32(children, "roof_overhang") {
+                    spec.roof_overhang = v;
+                }
+                if let Some(v) = prop_f32(children, "thatch_thickness") {
+                    spec.thatch_thickness = v;
+                }
+                if let Some(v) = prop_u32(children, "texture_size") {
+                    spec.texture_size = v;
+                }
+                thatch_cottages.push(ThatchCottagePlacementSpec {
+                    spec,
+                    x,
+                    z,
+                    y: prop_f32(children, "y"),
+                    ry_deg: prop_f32(children, "ry").unwrap_or(0.0),
+                    hide_roof: prop_bool(children, "hide_roof").unwrap_or(false),
+                });
+            }
+            "timber_structure" => {
+                let name = slot_str(item, "name")?;
+                let kind = match slot_str(item, "kind")? {
+                    "pergola" => TimberStructureKind::Pergola,
+                    "market_stall" => TimberStructureKind::MarketStall,
+                    "watchtower" => TimberStructureKind::WatchtowerFrame,
+                    other => bail!("unsupported timber_structure kind '{other}'"),
+                };
+                let x = slot_f32(item, "x")?;
+                let z = slot_f32(item, "z")?;
+                let seed = prop_u32(children, "seed").unwrap_or(4701);
+                let mut spec = TimberStructureSpec::new(name, kind, seed);
+                if let Some(v) = prop_f32(children, "width") {
+                    spec.width = v;
+                }
+                if let Some(v) = prop_f32(children, "depth") {
+                    spec.depth = v;
+                }
+                if let Some(v) = prop_f32(children, "height") {
+                    spec.height = v;
+                }
+                if let Some(v) = prop_f32(children, "timber_thickness") {
+                    spec.timber_thickness = v;
+                }
+                if let Some(v) = prop_u32(children, "texture_size") {
+                    spec.texture_size = v;
+                }
+                timber_structures.push(TimberPlacementSpec {
+                    spec,
+                    x,
+                    z,
+                    y: prop_f32(children, "y"),
+                    ry_deg: prop_f32(children, "ry").unwrap_or(0.0),
+                });
+            }
+            "stone_ruins" => {
+                let name = slot_str(item, "name")?;
+                let kind = match slot_str(item, "kind")? {
+                    "archway" => RuinsKind::Archway,
+                    "colonnade" => RuinsKind::BrokenColonnade,
+                    "ruined_wall" => RuinsKind::RuinedWall,
+                    other => bail!("unsupported stone_ruins kind '{other}'"),
+                };
+                let x = slot_f32(item, "x")?;
+                let z = slot_f32(item, "z")?;
+                let seed = prop_u32(children, "seed").unwrap_or(4801);
+                let mut spec = StoneRuinsSpec::new(name, kind, seed);
+                if let Some(v) = prop_f32(children, "width") {
+                    spec.width = v;
+                }
+                if let Some(v) = prop_f32(children, "height") {
+                    spec.height = v;
+                }
+                if let Some(v) = prop_f32(children, "depth") {
+                    spec.depth = v;
+                }
+                if let Some(v) = prop_f32(children, "weathering") {
+                    spec.weathering = v;
+                }
+                if let Some(v) = prop_u32(children, "texture_size") {
+                    spec.texture_size = v;
+                }
+                stone_ruins.push(RuinsPlacementSpec {
+                    spec,
+                    x,
+                    z,
+                    y: prop_f32(children, "y"),
+                    ry_deg: prop_f32(children, "ry").unwrap_or(0.0),
                 });
             }
             "place_character" | "place_asset" => {
@@ -550,7 +2145,8 @@ pub fn lower_scene3d(ext: &MirExtension) -> Result<Scene3dBundle> {
                     Some(hex) => Some(parse_hex_color(hex)?),
                     None => None,
                 };
-                let ring_radius = prop_f32(children, "ring_radius").unwrap_or(0.55);
+                let ring_radius = prop_f32(children, "ring_radius").unwrap_or(0.65);
+                let on_terrain = prop_bool(children, "on_terrain").unwrap_or(false);
                 placed_models.push(PlacedModelSpec {
                     name,
                     target,
@@ -560,6 +2156,7 @@ pub fn lower_scene3d(ext: &MirExtension) -> Result<Scene3dBundle> {
                     scale,
                     ring_color,
                     ring_radius,
+                    on_terrain,
                 });
             }
             "taa" => {
@@ -790,6 +2387,12 @@ pub fn lower_scene3d(ext: &MirExtension) -> Result<Scene3dBundle> {
                 } else if let Some(mat) = prop_str(children, "material") {
                     object_surfaces.push((obj_idx, ObjectSurface::Material(mat.to_string())));
                 }
+                if let Some(op) = prop_f32(children, "opacity") {
+                    object_opacities.push((obj_idx, op));
+                }
+                if prop_bool(children, "on_terrain").unwrap_or(false) {
+                    on_terrain_objects.push((obj_idx, y));
+                }
 
                 project.edit(Edit::Add(Box::new(obj))).map_err(|e| {
                     anyhow::anyhow!("scene3d '{}' add object failed: {e:?}", ext.name)
@@ -804,17 +2407,35 @@ pub fn lower_scene3d(ext: &MirExtension) -> Result<Scene3dBundle> {
         document: project.document().clone(),
         camera,
         sky_kind,
+        sky_palette,
+        sun,
         floor,
         ssr_strength,
         ao_strength,
         exposure,
         soft_penumbra,
         post,
+        post_fx,
         terrain,
+        water,
+        vegetation,
+        lightmap,
         fog,
         lights,
+        on_terrain_lights,
         emitters,
+        decals,
+        spline_roads,
+        spline_stairs,
+        spline_fences,
+        spline_docks,
+        rock_formations,
+        thatch_cottages,
+        timber_structures,
+        stone_ruins,
         object_surfaces,
+        object_opacities,
+        on_terrain_objects,
         placed_models,
         keyframes,
         taa,

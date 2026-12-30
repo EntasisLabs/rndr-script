@@ -1,62 +1,78 @@
 // ============================================================================
-// Isle of Embers — 6-Zone Isometric CRPG Demo written 100% in rndr-script
+// Isle of Embers — 6-Zone Realistic Isometric CRPG Demo written 100% in rndr-script
+//
+// Powered end-to-end by rndr CRPG Waves 1–3 via declarative rndr-script:
+//   - Wave 1: 4-layer height-blended PBR terrain materials & triplanar cliffs,
+//             tropical Beer-Lambert water with caustics, surf foam & wet sand
+//   - Wave 2: Multi-species coastal meadow vegetation (grass, wildflowers, ferns,
+//             shrubs, trees, dead leaves, moss) + baked static GI lightmaps & SH probes
+//   - Wave 3: Environment construction kit (spline roads/stairs/fences/docks,
+//             SDF mossy rock formations, HalfEdge thatched cottages, timber
+//             structures, weathered stone ruins), world-space deferred PBR decals,
+//             crisp tactical ground rings, LongLens DoF & true Orthographic camera
 //
 // Compile & validate:
 //   cargo run -- check examples/isle_of_embers.gr
 //
-// Render all 6 isometric beauty shots headlessly (wgpu):
-//   cargo run --features render -- render examples/isle_of_embers.gr --out dist/isle
+// Render all 6 beauty shots + 2x3 contact sheet headlessly (Vulkan):
+//   cargo run --release --features render -- render examples/isle_of_embers.gr \
+//     --out dist/isle --width 1280 --height 720 --sheet dist/isle/contact_sheet.png
 // ============================================================================
 
 // ── Party Heroes & NPCs ──────────────────────────────────────────────────────
 
 character Kael {
     preset: simple
-    tall: 1.78
+    tall: 1.80
     muscle: 0.72
     hair: short
-    wear tank leather "#6b4423"
-    wear leggings cloth "#2b2623"
+    wear tank leather "#634022"
+    wear leggings cloth "#282422"
+    wear belt leather "#3b2514"
     wear boots leather "#1c1714"
 }
 
 character Lyra {
     preset: simple
-    tall: 1.66
-    muscle: 0.45
+    tall: 1.68
+    muscle: 0.46
     hair: ponytail
-    wear tank cloth "#9e3a3a"
+    wear tank cloth "#943230"
     wear leggings leather "#26232a"
+    wear belt leather "#3d2816"
     wear boots leather "#1e1916"
 }
 
 character Orin {
     preset: simple
-    tall: 1.74
-    muscle: 0.35
+    tall: 1.75
+    muscle: 0.40
     hair: long
-    wear tank cloth "#3b4c7a"
-    wear leggings cloth "#222530"
+    wear tank cloth "#304475"
+    wear leggings cloth "#202430"
+    wear belt leather "#382616"
     wear boots leather "#1a1816"
 }
 
 character Guard {
     preset: simple
-    tall: 1.76
+    tall: 1.77
     muscle: 0.65
     hair: short
-    wear tank cloth "#24478f"
+    wear tank cloth "#203e7c"
     wear leggings cloth "#1e293b"
+    wear belt leather "#2e2218"
     wear boots leather "#171717"
 }
 
 character Raider {
     preset: simple
-    tall: 1.75
+    tall: 1.76
     muscle: 0.70
     hair: short
-    wear tank leather "#7f1d1d"
+    wear tank leather "#7a1d1c"
     wear leggings leather "#292524"
+    wear belt leather "#261b12"
     wear boots leather "#1c1917"
 }
 
@@ -116,8 +132,8 @@ material AmberCrystal {
     subsurface_extent: 0.4
     layer "AmberCore" {
         color: "#ff8c1a"
-        roughness: 0.12
-        metallic: 0.15
+        roughness: 0.14
+        metallic: 0.12
         mask: full
     }
 }
@@ -127,82 +143,163 @@ material AmberCrystal {
 scene3d S01_StairwayApproach {
     sky: day
     floor: none
-    ao: 0.82
-    ssr: 0.15
-    exposure: 0.08
-    soft_penumbra: 0.45
-    post: cinematic
+    ao: 0.46
+    ssr: 0.12
+    exposure: 0.05
+    soft_penumbra: 1.30
+    post: neutral
 
-    camera { yaw: 0.72 pitch: 0.84 distance: 20.5 fov: 35.0 tx: 0.0 ty: 1.2 tz: 0.0 }
+    camera { yaw: -0.52 pitch: 0.70 distance: 23.0 fov: 32.0 tx: 1.0 ty: 4.1 tz: -2.6 }
+    sun { dx: 0.46 dy: 0.72 dz: 0.52 color: "#fff2db" intensity: 1.56 ambient: 0.20 softness: 0.028 }
+    sky_palette { top: "#2970d6" horizon: "#bdddf5" fog: 0.12 }
+    post_fx { vignette: 0.12 contrast: 1.05 saturation: 1.06 }
+    taa { enabled: true }
+    fog { density: 0.005 height_falloff: 0.20 base_height: 0.5 inscattering: 0.28 shafts: 0.18 }
 
     terrain {
         size: 64.0
         resolution: 96
-        height_scale: 1.8
-        seed: 101
+        height_scale: 1.3
+        base_height: 1.85
+        seed: 4101
         octaves: 4
-        frequency: 0.055
-        grass_color: "#5e7536"
-        rock_color: "#6b6e68"
-        snow_color: "#8b8f86"
+        frequency: 0.05
+        grass_color: "#3d6b2b"
+        rock_color: "#6b6457"
+        snow_color: "#eae6d6"
         snow_height: 30.0
-        rock_slope: 0.30
-        foliage {
-            density: 2.8
-            blade_height: 0.38
-            wind_strength: 0.12
-            seed: 101
-            color_base: "#3c5220"
-            color_tip: "#8ca142"
+        rock_slope: 0.28
+
+        // Smooth diagonal ramp ascending from village meadow (1.85m) to upper ruins plateau (5.40m)
+        sculpt ramp at 0.0 -0.2 { dx: 0.42 dz: -0.91 span: 9.2 height_to: 5.40 }
+        sculpt flatten at 3.8 -8.5 { radius: 8.8 height: 5.40 strength: 0.96 }
+        sculpt raise at -6.8 -1.4 { radius: 6.0 height: 1.4 }
+        sculpt raise at 6.2 1.8 { radius: 6.5 height: 1.6 }
+        sculpt raise at -10.5 -8.0 { radius: 7.0 height: 1.8 }
+
+        materials {
+            preset: coastal_village
+            tile_resolution: 256
+            splat_resolution: 256
+            blend_sharpness: 0.11
+            cliff_slope_start: 0.24
+            cliff_slope_end: 0.46
+            triplanar_sharpness: 4.5
+            tint 0 0.96 1.04 0.92
+            tint 1 1.32 1.22 1.02
+            tint 2 1.06 1.03 0.97
+
+            // Sunlit cobblestone upper courtyard & ochre dirt approach road
+            paint_circle 1 at 3.8 -8.6 { radius: 7.2 falloff: 0.38 strength: 0.74 }
+            paint_circle 2 at 3.8 -8.6 { radius: 5.5 falloff: 0.26 strength: 0.94 }
+            paint_road 2 {
+                width: 3.1 falloff: 1.25
+                point 1.8 -3.6
+                point 3.0 -6.0
+                point 4.2 -8.6
+            }
+            paint_road 1 {
+                width: 2.8 falloff: 1.35
+                point -4.8 8.6
+                point -3.2 6.0
+                point -2.2 3.8
+            }
         }
-        sculpt flatten at 0.0 0.0 { radius: 8.5 height: 0.0 strength: 0.92 }
-        sculpt raise at -6.5 1.5 { radius: 6.5 height: 3.4 }
-        sculpt raise at 6.5 -1.5 { radius: 6.5 height: 3.6 }
-        sculpt raise at 0.0 -9.0 { radius: 9.0 height: 2.2 }
     }
 
-    fog { density: 0.008 height_falloff: 0.18 base_height: -1.0 inscattering: 0.35 shafts: 0.25 }
+    vegetation {
+        preset: coastal_meadow
+        seed: 4101
+        wind_time: 1.5
+        wind_strength: 0.22
+        transmission_strength: 0.78
+        max_chunks: 64
+        max_instances: 32000
+        min_elevation: 0.5
+        max_elevation: 14.0
+        tree_min_elevation: 2.2
+        tree_max_elevation: 5.1
+        tree_density: 1.25
+        grass_density: 3.4
+        wildflower_density: 3.2
+        fern_density: 2.6
+        shrub_density: 1.65
 
-    // Ascending cobblestone stairs (9 wide carved steps)
-    object "Step1" cube { x: 0.0 y: 0.15 z: 5.0 sx: 4.4 sy: 0.35 sz: 0.95 color: "#8e9390" surface: cobblestone roughness: 0.86 }
-    object "Step2" cube { x: 0.0 y: 0.40 z: 4.1 sx: 4.4 sy: 0.35 sz: 0.95 color: "#898e8b" surface: cobblestone roughness: 0.86 }
-    object "Step3" cube { x: 0.0 y: 0.65 z: 3.2 sx: 4.4 sy: 0.35 sz: 0.95 color: "#909591" surface: cobblestone roughness: 0.86 }
-    object "Step4" cube { x: 0.0 y: 0.90 z: 2.3 sx: 4.4 sy: 0.35 sz: 0.95 color: "#878c89" surface: cobblestone roughness: 0.86 }
-    object "Step5" cube { x: 0.0 y: 1.15 z: 1.4 sx: 4.4 sy: 0.35 sz: 0.95 color: "#8e928f" surface: cobblestone roughness: 0.86 }
-    object "Step6" cube { x: 0.0 y: 1.40 z: 0.5 sx: 4.4 sy: 0.35 sz: 0.95 color: "#8a8e8b" surface: cobblestone roughness: 0.86 }
-    object "Step7" cube { x: 0.0 y: 1.65 z: -0.4 sx: 4.4 sy: 0.35 sz: 0.95 color: "#919591" surface: cobblestone roughness: 0.86 }
-    object "Step8" cube { x: 0.0 y: 1.90 z: -1.3 sx: 4.4 sy: 0.35 sz: 0.95 color: "#888c89" surface: cobblestone roughness: 0.86 }
+        exclude_road { width: 3.6 falloff: 0.90 point -2.5 4.2 point -0.1 0.1 point 2.2 -4.0 point 4.2 -8.6 }
+        exclude_circle at 3.8 -8.6 { radius: 5.4 falloff: 0.28 }
+        exclude_circle at -9.8 5.2 { radius: 4.0 falloff: 0.25 }
+        density_circle at -4.5 0.0 { radius: 7.0 density: 1.0 falloff: 0.5 }
+        density_circle at 4.4 -0.4 { radius: 7.0 density: 1.0 falloff: 0.5 }
+        density_circle at -5.2 5.2 { radius: 6.5 density: 1.0 falloff: 0.5 }
+    }
 
-    // Upper cobblestone landing & distant seal courtyard
-    object "UpperPlaza" cube { x: 0.0 y: 2.02 z: -6.2 sx: 11.5 sy: 0.35 sz: 9.2 color: "#9e988a" surface: cobblestone roughness: 0.88 }
-    object "DistantSeal" cylinder { x: 0.0 y: 2.22 z: -7.5 sx: 4.2 sy: 0.10 sz: 4.2 color: "#7f8588" surface: cobblestone roughness: 0.85 }
-    object "SealEmber" cylinder { x: 0.0 y: 2.29 z: -7.5 sx: 0.85 sy: 0.08 sz: 0.85 color: "#ff7b1a" glow: 2.8 }
+    lightmap {
+        resolution: 64
+        samples: 16
+        ao_radius: 4.5
+        ao_strength: 0.74
+        bounce_strength: 0.88
+        sun_bounce: 1.30
+        sky_intensity: 0.50
+        denoise_passes: 2
+        seed: 4101
+        probe_grid_x: 3
+        probe_grid_z: 3
+    }
 
-    // Flanking mossy cliff boulders
-    object "BoulderL1" sphere { x: -4.2 y: 1.6 z: 2.2 sx: 3.4 sy: 2.2 sz: 3.2 ry: 22.0 color: "#6c7267" surface: cobblestone roughness: 0.92 }
-    object "BoulderL2" sphere { x: -5.4 y: 2.3 z: -0.8 sx: 4.0 sy: 2.6 sz: 3.8 ry: -15.0 color: "#646c5e" surface: cobblestone roughness: 0.92 }
-    object "BoulderL3" sphere { x: -3.6 y: 2.5 z: -4.0 sx: 2.6 sy: 1.9 sz: 2.5 color: "#70756b" surface: cobblestone roughness: 0.92 }
-    object "BoulderR1" sphere { x: 4.5 y: 1.7 z: 3.2 sx: 3.8 sy: 2.3 sz: 3.5 ry: 35.0 color: "#6b7068" surface: cobblestone roughness: 0.92 }
-    object "BoulderR2" sphere { x: 5.2 y: 2.4 z: 0.0 sx: 4.2 sy: 2.8 sz: 3.9 ry: -28.0 color: "#62685f" surface: cobblestone roughness: 0.92 }
-    object "BoulderR3" sphere { x: 4.2 y: 2.4 z: -3.5 sx: 3.0 sy: 2.1 sz: 2.8 color: "#6d736a" surface: cobblestone roughness: 0.92 }
+    // Steep stepped carved stone cliff staircase
+    spline_stairs "CliffStairs" {
+        width: 2.85 step_rise: 0.22 step_run: 0.42 cheek_wall_width: 0.34 cheek_wall_height: 0.38 embed_depth: 1.10 texture_size: 128 seed: 4201
+        point -2.2 4.1
+        point -0.1 0.1
+        point 2.0 -3.8
+    }
 
-    // Wooden fence & cottage edge on left
-    object "FenceLeft" cube { x: -7.8 y: 1.4 z: 4.5 sx: 0.25 sy: 1.4 sz: 7.5 ry: 12.0 color: "#785a3a" surface: wood_planks roughness: 0.88 }
-    object "BannerPole" cylinder { x: 3.2 y: 3.8 z: -4.2 sx: 0.12 sy: 3.6 sz: 0.12 color: "#5e462e" surface: wood_planks }
-    object "BannerCloth" cube { x: 3.2 y: 4.5 z: -4.0 sx: 0.85 sy: 1.6 sz: 0.08 ry: 20.0 color: "#1d356b" roughness: 0.82 }
+    // Rustic wooden pasture fence along the left meadow slope & thatched cottage edge
+    spline_fence "PastureFenceLeft" {
+        post_spacing: 1.80 post_height: 1.18 texture_size: 128 seed: 4301
+        point -7.4 6.6
+        point -6.4 1.8
+        point -5.4 -3.2
+    }
+    thatch_cottage "WestEdgeCottage" at -10.2 5.0 { ry: 18.0 width: 4.8 depth: 3.8 wall_height: 2.35 roof_pitch_height: 2.05 texture_size: 128 seed: 4601 }
 
-    // Distant altar braziers
-    object "BrazierL" cylinder { x: -2.0 y: 2.6 z: -10.2 sx: 0.65 sy: 0.65 sz: 0.65 color: "#3b3532" surface: rusted_iron }
-    object "BrazierR" cylinder { x: 2.0 y: 2.6 z: -10.2 sx: 0.65 sy: 0.65 sz: 0.65 color: "#3b3532" surface: rusted_iron }
-    emitter "FireL" fire at -2.0 3.0 -10.2 { rate: 60.0 steps: 60 }
-    emitter "FireR" fire at 2.0 3.0 -10.2 { rate: 60.0 steps: 60 }
-    light "TorchL" point at -2.0 3.5 -10.2 { color: "#ff7a1f" intensity: 8.5 range: 12.0 }
-    light "TorchR" point at 2.0 3.5 -10.2 { color: "#ff7a1f" intensity: 8.5 range: 12.0 }
+    // Chunky SDF mossy stratified cliff boulders flanking both sides of the staircase
+    rock_formation "StairRockL1" at -4.3 1.4 { sx: 2.40 sy: 2.15 sz: 2.05 boulders: 7 strata: 4 voxel_size: 0.22 smooth_blend: 0.38 moss: 0.78 sink: -0.35 ry: 26.0 seed: 4501 }
+    rock_formation "StairRockL2" at -3.2 -2.8 { sx: 2.65 sy: 1.50 sz: 2.10 boulders: 6 strata: 3 voxel_size: 0.22 smooth_blend: 0.36 moss: 0.76 sink: -0.30 ry: 78.0 seed: 4502 }
+    rock_formation "StairRockR1" at 2.9 1.6 { sx: 2.40 sy: 2.15 sz: 2.05 boulders: 7 strata: 4 voxel_size: 0.22 smooth_blend: 0.38 moss: 0.78 sink: -0.38 ry: -34.0 seed: 4501 }
+    rock_formation "StairRockR2" at 4.4 -1.8 { sx: 2.80 sy: 2.45 sz: 2.25 boulders: 8 strata: 4 voxel_size: 0.24 smooth_blend: 0.40 moss: 0.70 sink: -0.42 ry: 52.0 seed: 4504 }
+    rock_formation "StairRockTopL" at -0.8 -6.6 { sx: 2.65 sy: 1.45 sz: 2.10 boulders: 6 strata: 3 voxel_size: 0.22 smooth_blend: 0.36 moss: 0.74 sink: -0.34 ry: 120.0 seed: 4502 }
+    rock_formation "StairRockBack" at 7.6 -5.8 { sx: 2.35 sy: 2.15 sz: 2.05 boulders: 7 strata: 4 voxel_size: 0.22 smooth_blend: 0.38 moss: 0.74 sink: -0.35 ry: -65.0 seed: 4501 }
+    rock_formation "StairRockFgR" at 2.2 5.4 { sx: 2.65 sy: 1.60 sz: 2.20 boulders: 6 strata: 3 voxel_size: 0.22 smooth_blend: 0.36 moss: 0.76 sink: -0.35 ry: -12.0 seed: 4502 }
 
-    // 3-hero party ascending the stone stairs with blue tactical rings
-    place_character "HeroKael" "Kael" at -0.6 1.05 2.4 { ry: 185.0 scale: 0.95 ring_color: "#38bdf8" ring_radius: 0.62 }
-    place_character "HeroLyra" "Lyra" at 0.7 1.30 1.4 { ry: 195.0 scale: 0.95 ring_color: "#38bdf8" ring_radius: 0.62 }
-    place_character "HeroOrin" "Orin" at 0.3 0.80 3.3 { ry: 175.0 scale: 0.95 ring_color: "#38bdf8" ring_radius: 0.62 }
+    // Distant stone medallion & blazing sanctuary altar braziers at upper landing
+    object "DistantMedallionBase" cylinder { x: 4.2 y: 0.04 z: -8.6 sx: 4.8 sy: 0.10 sz: 4.8 color: "#787a76" surface: cobblestone roughness: 0.88 on_terrain: true }
+    object "DistantMedallionEmber" sphere { x: 4.2 y: 0.16 z: -8.6 sx: 0.72 sy: 0.24 sz: 0.72 color: "#ff7214" glow: 1.0 roughness: 0.30 on_terrain: true }
+    object "DistantDais" cube { x: 4.2 y: 0.24 z: -12.4 sx: 4.4 sy: 0.48 sz: 2.4 color: "#7a7872" surface: cobblestone roughness: 0.86 on_terrain: true }
+    object "DistantBrazierL" cylinder { x: 2.3 y: 0.36 z: -11.6 sx: 0.58 sy: 0.56 sz: 0.58 color: "#363330" surface: rusted_iron on_terrain: true }
+    object "DistantBrazierR" cylinder { x: 6.1 y: 0.36 z: -11.6 sx: 0.58 sy: 0.56 sz: 0.58 color: "#363330" surface: rusted_iron on_terrain: true }
+    object "DistantFlameL" sphere { x: 2.3 y: 0.76 z: -11.6 sx: 0.48 sy: 0.56 sz: 0.48 color: "#ff881a" glow: 1.0 roughness: 0.22 on_terrain: true }
+    object "DistantFlameR" sphere { x: 6.1 y: 0.76 z: -11.6 sx: 0.48 sy: 0.56 sz: 0.48 color: "#ff881a" glow: 1.0 roughness: 0.22 on_terrain: true }
+    emitter "StairFireL" fire at 2.3 0.90 -11.6 { rate: 62.0 steps: 55 on_terrain: true }
+    emitter "StairFireR" fire at 6.1 0.90 -11.6 { rate: 62.0 steps: 55 on_terrain: true }
+    light "StairTorchL" point at 2.3 1.5 -11.6 { color: "#ff8a2b" intensity: 6.0 range: 11.0 on_terrain: true }
+    light "StairTorchR" point at 6.1 1.5 -11.6 { color: "#ff8a2b" intensity: 6.0 range: 11.0 on_terrain: true }
+
+    // Leaning dark-blue banner pole beside the upper cliff outcrop
+    object "ApproachBannerPole" cylinder { x: 3.1 y: 1.75 z: -4.4 sx: 0.11 sy: 3.6 sz: 0.11 rz: -8.0 color: "#4d3824" roughness: 0.84 on_terrain: true }
+    object "ApproachBannerBar" cube { x: 3.32 y: 3.28 z: -4.4 sx: 0.92 sy: 0.08 sz: 0.08 ry: -20.0 color: "#4d3824" roughness: 0.82 on_terrain: true }
+    object "ApproachBannerCloth" cube { x: 3.32 y: 2.58 z: -4.35 sx: 0.76 sy: 1.36 sz: 0.05 ry: -20.0 color: "#19295a" roughness: 0.86 on_terrain: true }
+    object "ApproachBannerEye" sphere { x: 3.32 y: 2.64 z: -4.31 sx: 0.42 sy: 0.24 sz: 0.08 ry: -20.0 color: "#dcb966" roughness: 0.60 on_terrain: true }
+
+    // World-space weathering decals
+    decal moss at -2.2 0.0 0.8 { sx: 1.4 sy: 0.6 sz: 1.3 on_terrain: true }
+    decal wear at 2.8 0.0 -5.6 { sx: 1.8 sy: 0.6 sz: 1.6 on_terrain: true }
+
+    // 3-hero party ascending the stone stairs with crisp cyan deferred selection rings
+    place_character "HeroKael" "Kael" at 0.2 0.26 -0.6 { ry: 152.0 scale: 0.90 ring_color: "#38bdf8" ring_radius: 0.62 on_terrain: true }
+    place_character "HeroLyra" "Lyra" at -0.8 0.26 0.4 { ry: 158.0 scale: 0.90 ring_color: "#38bdf8" ring_radius: 0.62 on_terrain: true }
+    place_character "HeroOrin" "Orin" at 0.1 0.26 1.2 { ry: 146.0 scale: 0.90 ring_color: "#38bdf8" ring_radius: 0.62 on_terrain: true }
 }
 
 // ── 2. Sanctuary Courtyard (Top-Right) ───────────────────────────────────────
@@ -210,163 +307,321 @@ scene3d S01_StairwayApproach {
 scene3d S02_SanctuaryCourtyard {
     sky: day
     floor: none
-    ao: 0.85
-    ssr: 0.12
-    exposure: 0.08
-    soft_penumbra: 0.45
-    post: cinematic
+    ao: 0.46
+    ssr: 0.10
+    exposure: 0.05
+    soft_penumbra: 1.30
+    post: neutral
 
-    camera { yaw: 0.58 pitch: 0.88 distance: 19.5 fov: 36.0 tx: 0.0 ty: 0.6 tz: 0.0 }
+    camera { yaw: -0.18 pitch: 0.78 distance: 21.8 fov: 31.0 tx: 0.5 ty: 5.75 tz: -1.4 }
+    sun { dx: 0.46 dy: 0.72 dz: 0.52 color: "#fff2db" intensity: 1.56 ambient: 0.20 softness: 0.028 }
+    sky_palette { top: "#2970d6" horizon: "#bdddf5" fog: 0.12 }
+    post_fx { vignette: 0.12 contrast: 1.05 saturation: 1.06 }
+    taa { enabled: true }
 
     terrain {
         size: 64.0
         resolution: 96
-        height_scale: 1.4
-        seed: 202
+        height_scale: 1.2
+        base_height: 5.65
+        seed: 4202
         octaves: 4
         frequency: 0.05
-        grass_color: "#5c7432"
-        rock_color: "#6b6e66"
-        snow_color: "#8b8f86"
+        grass_color: "#3d6b2b"
+        rock_color: "#6b6457"
+        snow_color: "#eae6d6"
         snow_height: 30.0
-        rock_slope: 0.32
-        foliage {
-            density: 2.6
-            blade_height: 0.36
-            wind_strength: 0.10
-            seed: 202
-            color_base: "#3a501e"
-            color_tip: "#9ab044"
+        rock_slope: 0.28
+
+        sculpt flatten at 0.0 0.0 { radius: 10.5 height: 5.65 strength: 0.98 }
+        sculpt raise at 6.8 -8.2 { radius: 6.5 height: 3.3 }
+        sculpt raise at -2.5 -10.5 { radius: 7.5 height: 1.9 }
+
+        materials {
+            preset: coastal_village
+            tile_resolution: 256
+            splat_resolution: 256
+            blend_sharpness: 0.11
+            cliff_slope_start: 0.24
+            cliff_slope_end: 0.46
+            triplanar_sharpness: 4.5
+            tint 0 0.96 1.04 0.92
+            tint 1 1.32 1.22 1.02
+            tint 2 1.06 1.03 0.97
+
+            // Sunlit cobblestone plaza with ochre soil & mossy grass borders
+            paint_circle 1 at 0.4 -0.4 { radius: 8.6 falloff: 0.36 strength: 0.74 }
+            paint_circle 2 at 0.4 -0.4 { radius: 7.0 falloff: 0.26 strength: 0.94 }
+            paint_circle 2 at -2.4 0.6 { radius: 4.0 falloff: 0.22 strength: 1.0 }
+            paint_circle 0 at -5.2 4.2 { radius: 2.8 falloff: 0.65 strength: 0.72 }
+            paint_circle 0 at 2.8 5.4 { radius: 2.9 falloff: 0.65 strength: 0.74 }
         }
-        sculpt flatten at 0.0 0.0 { radius: 14.5 height: -0.40 strength: 0.98 }
-        sculpt raise at 6.0 -9.5 { radius: 6.5 height: 4.5 }
     }
 
-    // Cobblestone courtyard floor
-    object "CourtyardFloor" cube { x: 0.0 y: 0.02 z: 0.0 sx: 16.5 sy: 0.25 sz: 13.5 color: "#a49d8d" surface: cobblestone roughness: 0.88 }
+    vegetation {
+        preset: coastal_meadow
+        seed: 4202
+        wind_time: 1.7
+        wind_strength: 0.20
+        transmission_strength: 0.78
+        max_chunks: 64
+        max_instances: 30000
+        min_elevation: 0.5
+        max_elevation: 14.0
+        tree_min_elevation: 6.5
+        tree_max_elevation: 12.0
+        tree_density: 1.25
+        grass_density: 2.2
+        wildflower_density: 2.1
+        fern_density: 1.8
+        shrub_density: 1.3
 
-    // Iconic circular carved stone seal with molten-amber rune center
-    object "SealOuter" cylinder { x: -3.0 y: 0.10 z: 1.2 sx: 6.4 sy: 0.12 sz: 6.4 color: "#7f868a" surface: cobblestone roughness: 0.84 }
-    object "SealInner" cylinder { x: -3.0 y: 0.15 z: 1.2 sx: 3.4 sy: 0.12 sz: 3.4 color: "#909699" surface: cobblestone roughness: 0.84 }
-    object "SealCore" cylinder { x: -3.0 y: 0.21 z: 1.2 sx: 1.15 sy: 0.10 sz: 1.15 color: "#ff6a00" glow: 3.2 }
-    light "SealGlow" point at -3.0 0.8 1.2 { color: "#ff7a1a" intensity: 5.5 range: 6.5 }
+        exclude_circle at 0.4 -0.4 { radius: 6.6 falloff: 0.25 }
+        exclude_circle at -1.5 -5.2 { radius: 3.6 falloff: 0.25 }
+        exclude_circle at 6.6 0.4 { radius: 2.8 falloff: 0.30 }
+        density_circle at -6.0 3.6 { radius: 5.0 density: 1.0 falloff: 0.5 }
+        density_circle at 1.2 5.8 { radius: 5.0 density: 1.0 falloff: 0.5 }
+        density_circle at -5.5 -4.8 { radius: 4.8 density: 1.0 falloff: 0.5 }
+    }
 
-    // Raised stone dais at upper-left with 3 blue & gold Eye banners + braziers
-    object "AltarBase" cube { x: -3.2 y: 0.35 z: -4.8 sx: 5.8 sy: 0.55 sz: 3.6 color: "#808689" surface: cobblestone roughness: 0.86 }
-    object "AltarTop" cube { x: -3.2 y: 0.72 z: -5.1 sx: 4.6 sy: 0.35 sz: 2.6 color: "#8c9295" surface: cobblestone roughness: 0.86 }
-    object "AltarTable" cube { x: -4.0 y: 1.15 z: -5.0 sx: 1.4 sy: 0.55 sz: 0.8 color: "#694a2e" surface: wood_planks }
+    lightmap {
+        resolution: 64
+        samples: 16
+        ao_radius: 4.5
+        ao_strength: 0.74
+        bounce_strength: 0.88
+        sun_bounce: 1.30
+        sky_intensity: 0.50
+        denoise_passes: 2
+        seed: 4202
+        probe_grid_x: 3
+        probe_grid_z: 3
+    }
 
-    // 3 Tall blue Eye banners behind the dais
-    object "Pole1" cylinder { x: -5.0 y: 2.6 z: -6.3 sx: 0.12 sy: 4.4 sz: 0.12 color: "#58412b" surface: wood_planks }
-    object "Banner1" cube { x: -5.0 y: 3.5 z: -6.1 sx: 1.05 sy: 2.1 sz: 0.08 color: "#1d356b" roughness: 0.80 }
-    object "Eye1" sphere { x: -5.0 y: 3.5 z: -6.02 sx: 0.42 sy: 0.28 sz: 0.08 color: "#f5b841" glow: 1.1 }
+    // Wooden palisade wall with open gateway on right + weathered stone ruins archway behind dais
+    spline_fence "CourtyardPalisade" {
+        post_spacing: 1.55 post_height: 1.52 rail_height_lower: 0.48 rail_height_upper: 1.10 gate_start: 0.38 gate_end: 0.62 texture_size: 128 seed: 4302
+        point 6.6 -4.6
+        point 6.9 0.2
+        point 6.2 5.2
+    }
+    stone_ruins "CourtyardArchway" archway at -1.5 -8.6 { ry: 4.0 width: 4.8 height: 3.9 depth: 1.15 texture_size: 128 seed: 4801 }
 
-    object "Pole2" cylinder { x: -3.2 y: 2.7 z: -6.3 sx: 0.12 sy: 4.6 sz: 0.12 color: "#58412b" surface: wood_planks }
-    object "Banner2" cube { x: -3.2 y: 3.6 z: -6.1 sx: 1.05 sy: 2.1 sz: 0.08 color: "#1d356b" roughness: 0.80 }
-    object "Eye2" sphere { x: -3.2 y: 3.6 z: -6.02 sx: 0.42 sy: 0.28 sz: 0.08 color: "#f5b841" glow: 1.1 }
+    // Stratified cliff rock formations framing the NE backdrop
+    rock_formation "PlazaCliff1" at 6.4 -6.0 { sx: 2.80 sy: 2.50 sz: 2.25 boulders: 8 strata: 4 voxel_size: 0.24 smooth_blend: 0.40 moss: 0.68 sink: -0.42 ry: 15.0 seed: 4504 }
+    rock_formation "PlazaCliff2" at 3.2 -7.6 { sx: 2.35 sy: 2.15 sz: 2.05 boulders: 7 strata: 4 voxel_size: 0.22 smooth_blend: 0.38 moss: 0.74 sink: -0.35 ry: -46.0 seed: 4501 }
+    rock_formation "PlazaCliff3" at 9.0 -2.4 { sx: 2.65 sy: 1.55 sz: 2.10 boulders: 6 strata: 3 voxel_size: 0.22 smooth_blend: 0.36 moss: 0.72 sink: -0.35 ry: 66.0 seed: 4502 }
 
-    object "Pole3" cylinder { x: -1.4 y: 2.6 z: -6.3 sx: 0.12 sy: 4.4 sz: 0.12 color: "#58412b" surface: wood_planks }
-    object "Banner3" cube { x: -1.4 y: 3.5 z: -6.1 sx: 1.05 sy: 2.1 sz: 0.08 color: "#1d356b" roughness: 0.80 }
-    object "Eye3" sphere { x: -1.4 y: 3.5 z: -6.02 sx: 0.42 sy: 0.28 sz: 0.08 color: "#f5b841" glow: 1.1 }
+    // Carved radial circular stone plaza medallion with PBR stone texture & glowing ember firepit!
+    object "MedallionMortar" cylinder { x: -2.4 y: 0.03 z: 0.6 sx: 6.2 sy: 0.10 sz: 6.2 color: "#383632" roughness: 0.92 on_terrain: true }
+    object "MedWedge0" cube { x: -2.4 y: 0.08 z: 2.85 sx: 1.00 sy: 0.12 sz: 1.38 ry: 0.0 color: "#9c9890" surface: cobblestone roughness: 0.86 on_terrain: true }
+    object "MedWedge1" cube { x: -1.28 y: 0.08 z: 2.55 sx: 1.00 sy: 0.12 sz: 1.38 ry: 30.0 color: "#928f87" surface: cobblestone roughness: 0.86 on_terrain: true }
+    object "MedWedge2" cube { x: -0.45 y: 0.08 z: 1.72 sx: 1.00 sy: 0.12 sz: 1.38 ry: 60.0 color: "#a19d95" surface: cobblestone roughness: 0.86 on_terrain: true }
+    object "MedWedge3" cube { x: -0.15 y: 0.08 z: 0.60 sx: 1.00 sy: 0.12 sz: 1.38 ry: 90.0 color: "#949188" surface: cobblestone roughness: 0.86 on_terrain: true }
+    object "MedWedge4" cube { x: -0.45 y: 0.08 z: -0.52 sx: 1.00 sy: 0.12 sz: 1.38 ry: 120.0 color: "#9c988f" surface: cobblestone roughness: 0.86 on_terrain: true }
+    object "MedWedge5" cube { x: -1.28 y: 0.08 z: -1.35 sx: 1.00 sy: 0.12 sz: 1.38 ry: 150.0 color: "#908d85" surface: cobblestone roughness: 0.86 on_terrain: true }
+    object "MedWedge6" cube { x: -2.4 y: 0.08 z: -1.65 sx: 1.00 sy: 0.12 sz: 1.38 ry: 180.0 color: "#9a968e" surface: cobblestone roughness: 0.86 on_terrain: true }
+    object "MedWedge7" cube { x: -3.52 y: 0.08 z: -1.35 sx: 1.00 sy: 0.12 sz: 1.38 ry: 210.0 color: "#939088" surface: cobblestone roughness: 0.86 on_terrain: true }
+    object "MedWedge8" cube { x: -4.35 y: 0.08 z: -0.52 sx: 1.00 sy: 0.12 sz: 1.38 ry: 240.0 color: "#9f9b92" surface: cobblestone roughness: 0.86 on_terrain: true }
+    object "MedWedge9" cube { x: -4.65 y: 0.08 z: 0.60 sx: 1.00 sy: 0.12 sz: 1.38 ry: 270.0 color: "#95928a" surface: cobblestone roughness: 0.86 on_terrain: true }
+    object "MedWedge10" cube { x: -4.35 y: 0.08 z: 1.72 sx: 1.00 sy: 0.12 sz: 1.38 ry: 300.0 color: "#9b978e" surface: cobblestone roughness: 0.86 on_terrain: true }
+    object "MedWedge11" cube { x: -3.52 y: 0.08 z: 2.55 sx: 1.00 sy: 0.12 sz: 1.38 ry: 330.0 color: "#928f87" surface: cobblestone roughness: 0.86 on_terrain: true }
+    object "MedInnerRing" cylinder { x: -2.4 y: 0.10 z: 0.6 sx: 2.85 sy: 0.13 sz: 2.85 color: "#96928b" surface: cobblestone roughness: 0.86 on_terrain: true }
+    object "MedFireRim" cylinder { x: -2.4 y: 0.12 z: 0.6 sx: 1.20 sy: 0.16 sz: 1.20 color: "#322e2b" roughness: 0.90 on_terrain: true }
+    object "MedEmberBed" sphere { x: -2.4 y: 0.19 z: 0.6 sx: 0.84 sy: 0.30 sz: 0.84 color: "#ff700f" glow: 1.0 roughness: 0.28 on_terrain: true }
+    object "MedFlameCore" sphere { x: -2.4 y: 0.34 z: 0.6 sx: 0.46 sy: 0.44 sz: 0.46 color: "#ffbd2e" glow: 1.0 roughness: 0.18 on_terrain: true }
+    light "SealGlow" point at -2.4 0.95 0.6 { color: "#ff8f29" intensity: 5.5 range: 9.5 on_terrain: true }
 
-    // Blazing altar braziers
-    object "BrazierA" cylinder { x: -5.4 y: 0.95 z: -3.8 sx: 0.70 sy: 0.65 sz: 0.70 color: "#3b3532" surface: rusted_iron }
-    object "BrazierB" cylinder { x: -1.0 y: 0.95 z: -3.8 sx: 0.70 sy: 0.65 sz: 0.70 color: "#3b3532" surface: rusted_iron }
-    emitter "AltarFireA" fire at -5.4 1.35 -3.8 { rate: 72.0 steps: 60 }
-    emitter "AltarFireB" fire at -1.0 1.35 -3.8 { rate: 72.0 steps: 60 }
-    emitter "AltarSparks" sparks at -3.2 1.5 -3.8 { rate: 30.0 steps: 60 }
-    light "AltarLightA" point at -5.4 2.1 -3.8 { color: "#ff7a1a" intensity: 9.5 range: 11.0 }
-    light "AltarLightB" point at -1.0 2.1 -3.8 { color: "#ff7a1a" intensity: 9.5 range: 11.0 }
+    // 3-tier stepped weathered stone altar dais with blazing corner braziers
+    object "DaisTier1" cube { x: -1.6 y: 0.16 z: -5.0 sx: 4.8 sy: 0.48 sz: 3.0 ry: 4.0 color: "#928d85" surface: cobblestone roughness: 0.88 on_terrain: true }
+    object "DaisTier2" cube { x: -1.6 y: 0.44 z: -5.1 sx: 4.1 sy: 0.34 sz: 2.35 ry: 4.0 color: "#9e9990" surface: cobblestone roughness: 0.86 on_terrain: true }
+    object "DaisTier3" cube { x: -1.6 y: 0.68 z: -5.2 sx: 3.4 sy: 0.24 sz: 1.75 ry: 4.0 color: "#928d85" surface: cobblestone roughness: 0.84 on_terrain: true }
+    object "BrazierA" cylinder { x: -3.45 y: 0.70 z: -4.05 sx: 0.62 sy: 0.48 sz: 0.62 color: "#3d3a36" surface: rusted_iron on_terrain: true }
+    object "BrazierB" cylinder { x: 0.25 y: 0.70 z: -4.05 sx: 0.62 sy: 0.48 sz: 0.62 color: "#3d3a36" surface: rusted_iron on_terrain: true }
+    object "FlameA" sphere { x: -3.45 y: 1.06 z: -4.05 sx: 0.48 sy: 0.56 sz: 0.48 color: "#ff8514" glow: 1.0 roughness: 0.22 on_terrain: true }
+    object "FlameB" sphere { x: 0.25 y: 1.06 z: -4.05 sx: 0.48 sy: 0.56 sz: 0.48 color: "#ff8514" glow: 1.0 roughness: 0.22 on_terrain: true }
+    emitter "AltarFireA" fire at -3.45 1.15 -4.05 { rate: 68.0 steps: 55 on_terrain: true }
+    emitter "AltarFireB" fire at 0.25 1.15 -4.05 { rate: 68.0 steps: 55 on_terrain: true }
+    emitter "AltarSparks" sparks at -1.6 1.25 -4.05 { rate: 28.0 steps: 55 on_terrain: true }
+    light "AltarLightA" point at -3.45 1.65 -4.05 { color: "#ff992e" intensity: 5.2 range: 9.0 on_terrain: true }
+    light "AltarLightB" point at 0.25 1.65 -4.05 { color: "#ff992e" intensity: 5.2 range: 9.0 on_terrain: true }
 
-    // Wooden palisade wall & gateway on the right
-    object "PalisadeBack" cube { x: 6.2 y: 1.1 z: -3.6 sx: 0.35 sy: 2.2 sz: 5.5 ry: -10.0 color: "#75583a" surface: wood_planks roughness: 0.88 }
-    object "PalisadeFront" cube { x: 6.6 y: 1.1 z: 3.6 sx: 0.35 sy: 2.2 sz: 5.0 ry: -10.0 color: "#705336" surface: wood_planks roughness: 0.88 }
-    object "GatePostL" cylinder { x: 6.3 y: 1.7 z: -0.9 sx: 0.30 sy: 3.4 sz: 0.30 color: "#5e452c" surface: wood_planks }
-    object "GatePostR" cylinder { x: 6.5 y: 1.7 z: 1.4 sx: 0.30 sy: 3.4 sz: 0.30 color: "#5e452c" surface: wood_planks }
-    object "GateBeam" cube { x: 6.4 y: 3.3 z: 0.25 sx: 0.35 sy: 0.32 sz: 2.8 color: "#5e452c" surface: wood_planks }
+    // 3 Tall dark-blue heraldic Eye banners behind the dais
+    object "Pole1" cylinder { x: -3.2 y: 1.75 z: -6.4 sx: 0.11 sy: 3.7 sz: 0.11 color: "#523b26" roughness: 0.82 on_terrain: true }
+    object "Bar1" cube { x: -3.2 y: 3.35 z: -6.4 sx: 0.96 sy: 0.08 sz: 0.08 color: "#523b26" roughness: 0.80 on_terrain: true }
+    object "Banner1" cube { x: -3.2 y: 2.62 z: -6.35 sx: 0.80 sy: 1.42 sz: 0.04 color: "#192657" roughness: 0.86 on_terrain: true }
+    object "Eye1" sphere { x: -3.2 y: 2.70 z: -6.32 sx: 0.46 sy: 0.26 sz: 0.08 color: "#dbbd66" roughness: 0.60 on_terrain: true }
+    object "Pupil1" sphere { x: -3.2 y: 2.70 z: -6.29 sx: 0.16 sy: 0.16 sz: 0.09 color: "#141c3d" roughness: 0.50 on_terrain: true }
 
-    // Cliff rock backdrop upper-right
-    object "CliffBack1" sphere { x: 4.5 y: 2.4 z: -7.5 sx: 5.2 sy: 3.4 sz: 4.5 color: "#6e716a" surface: cobblestone roughness: 0.92 }
-    object "Barrels1" cylinder { x: 0.8 y: 0.55 z: -4.6 sx: 0.65 sy: 0.95 sz: 0.65 color: "#6e4e30" surface: wood_planks }
-    object "Barrels2" cylinder { x: 1.5 y: 0.55 z: -4.2 sx: 0.65 sy: 0.95 sz: 0.65 color: "#64462a" surface: wood_planks }
+    object "Pole2" cylinder { x: -1.6 y: 1.85 z: -6.6 sx: 0.11 sy: 3.9 sz: 0.11 color: "#523b26" roughness: 0.82 on_terrain: true }
+    object "Bar2" cube { x: -1.6 y: 3.55 z: -6.6 sx: 0.96 sy: 0.08 sz: 0.08 color: "#523b26" roughness: 0.80 on_terrain: true }
+    object "Banner2" cube { x: -1.6 y: 2.82 z: -6.55 sx: 0.80 sy: 1.42 sz: 0.04 color: "#192657" roughness: 0.86 on_terrain: true }
+    object "Eye2" sphere { x: -1.6 y: 2.90 z: -6.52 sx: 0.46 sy: 0.26 sz: 0.08 color: "#dbbd66" roughness: 0.60 on_terrain: true }
+    object "Pupil2" sphere { x: -1.6 y: 2.90 z: -6.49 sx: 0.16 sy: 0.16 sz: 0.09 color: "#141c3d" roughness: 0.50 on_terrain: true }
 
-    // 3-hero party in the courtyard + Guard near the gate
-    place_character "PartyKael" "Kael" at 1.2 0.12 -0.2 { ry: 230.0 scale: 0.95 ring_color: "#38bdf8" ring_radius: 0.62 }
-    place_character "PartyLyra" "Lyra" at 2.6 0.12 0.4 { ry: 215.0 scale: 0.95 ring_color: "#38bdf8" ring_radius: 0.62 }
-    place_character "PartyOrin" "Orin" at 2.1 0.12 1.6 { ry: 245.0 scale: 0.95 ring_color: "#38bdf8" ring_radius: 0.62 }
-    place_character "GateGuard" "Guard" at 5.2 0.12 2.4 { ry: -70.0 scale: 0.95 }
+    object "Pole3" cylinder { x: 0.0 y: 1.75 z: -6.4 sx: 0.11 sy: 3.7 sz: 0.11 color: "#523b26" roughness: 0.82 on_terrain: true }
+    object "Bar3" cube { x: 0.0 y: 3.35 z: -6.4 sx: 0.96 sy: 0.08 sz: 0.08 color: "#523b26" roughness: 0.80 on_terrain: true }
+    object "Banner3" cube { x: 0.0 y: 2.62 z: -6.35 sx: 0.80 sy: 1.42 sz: 0.04 color: "#192657" roughness: 0.86 on_terrain: true }
+    object "Eye3" sphere { x: 0.0 y: 2.70 z: -6.32 sx: 0.46 sy: 0.26 sz: 0.08 color: "#dbbd66" roughness: 0.60 on_terrain: true }
+    object "Pupil3" sphere { x: 0.0 y: 2.70 z: -6.29 sx: 0.16 sy: 0.16 sz: 0.09 color: "#141c3d" roughness: 0.50 on_terrain: true }
+
+    // Heavy timber gateway framing the eastern palisade opening + weathered oak crate & barrel
+    object "GatePostL" cube { x: 6.85 y: 1.25 z: -1.1 sx: 0.26 sy: 2.70 sz: 0.26 color: "#573d26" roughness: 0.84 on_terrain: true }
+    object "GatePostR" cube { x: 6.55 y: 1.25 z: 1.7 sx: 0.26 sy: 2.70 sz: 0.26 color: "#573d26" roughness: 0.84 on_terrain: true }
+    object "GateBeam" cube { x: 6.70 y: 2.55 z: 0.3 sx: 0.24 sy: 0.24 sz: 3.20 ry: 6.0 color: "#573d26" roughness: 0.84 on_terrain: true }
+    object "PlazaCrate" cube { x: 3.6 y: 0.34 z: 3.8 sx: 0.76 sy: 0.66 sz: 0.68 ry: 20.0 color: "#6e4e2e" roughness: 0.84 on_terrain: true }
+    object "PlazaCrateTrim" cube { x: 3.6 y: 0.34 z: 3.8 sx: 0.80 sy: 0.12 sz: 0.72 ry: 20.0 color: "#4d351e" roughness: 0.82 on_terrain: true }
+    object "PlazaBarrel" cylinder { x: 4.4 y: 0.36 z: 3.3 sx: 0.56 sy: 0.72 sz: 0.56 color: "#5e3f24" roughness: 0.82 on_terrain: true }
+    object "PlazaBarrelHoop" cylinder { x: 4.4 y: 0.52 z: 3.3 sx: 0.59 sy: 0.07 sz: 0.59 color: "#2d2f33" metallic: 0.70 roughness: 0.42 on_terrain: true }
+
+    // World-space decals + gold tactical click-to-move waypoint ring
+    decal cracked_stone at 1.4 0.0 0.4 { sx: 1.6 sy: 0.5 sz: 1.5 on_terrain: true }
+    decal moss at -4.2 0.0 -2.4 { sx: 1.5 sy: 0.5 sz: 1.4 on_terrain: true }
+    decal move_marker at 0.2 0.0 3.2 { radius: 0.65 color: "#facc15" on_terrain: true }
+
+    // 3-hero party in tactical diamond formation + Gate Guard
+    place_character "PartyKael" "Kael" at 1.6 0.02 0.0 { ry: 245.0 scale: 0.90 ring_color: "#38bdf8" ring_radius: 0.62 on_terrain: true }
+    place_character "PartyLyra" "Lyra" at 2.7 0.02 0.7 { ry: 235.0 scale: 0.90 ring_color: "#38bdf8" ring_radius: 0.62 on_terrain: true }
+    place_character "PartyOrin" "Orin" at 2.0 0.02 1.8 { ry: 255.0 scale: 0.90 ring_color: "#38bdf8" ring_radius: 0.62 on_terrain: true }
+    place_character "GateGuard" "Guard" at 5.5 0.02 1.4 { ry: -75.0 scale: 0.90 on_terrain: true }
 }
 
-// ── 3. Cliffside Overlook (Middle-Left) ──────────────────────────────────────
+// ── 3. Cliffside Overlook with Tilt-Shift DoF (Middle-Left) ──────────────────
 
 scene3d S03_CliffsideOverlook {
     sky: day
     floor: none
-    ao: 0.82
-    ssr: 0.15
-    exposure: 0.10
-    soft_penumbra: 0.45
-    post: cinematic
+    ao: 0.46
+    ssr: 0.14
+    exposure: 0.06
+    soft_penumbra: 1.30
+    post: neutral
 
-    camera { yaw: 0.42 pitch: 0.72 distance: 17.5 fov: 36.0 tx: 0.0 ty: 1.4 tz: 0.0 }
+    camera { yaw: 0.14 pitch: 0.65 distance: 15.8 fov: 28.0 tx: 0.0 ty: 7.7 tz: -0.9 }
+    sun { dx: 0.46 dy: 0.72 dz: 0.52 color: "#fff2db" intensity: 1.56 ambient: 0.22 softness: 0.028 }
+    sky_palette { top: "#2970d6" horizon: "#bdddf5" fog: 0.20 }
+    post_fx { vignette: 0.16 contrast: 1.05 saturation: 1.06 dof_focus_distance: 15.8 dof_aperture: 0.36 dof_max_blur: 6.5 }
+    taa { enabled: true }
+    fog { density: 0.015 height_falloff: 0.16 base_height: 1.5 inscattering: 0.45 shafts: 0.25 color: "#7b93ad" }
+    mist { density: 0.032 base_height: -2.0 ceiling_height: 5.5 color: "#8ba5be" }
 
     terrain {
-        size: 72.0
+        size: 64.0
         resolution: 96
-        height_scale: 2.2
-        seed: 303
+        height_scale: 1.6
+        base_height: 7.60
+        seed: 4303
         octaves: 4
         frequency: 0.045
-        grass_color: "#5b7334"
-        rock_color: "#6b706a"
-        snow_color: "#8b8f86"
+        grass_color: "#3d6b2b"
+        rock_color: "#6b6457"
+        snow_color: "#eae6d6"
         snow_height: 35.0
-        rock_slope: 0.28
-        foliage {
-            density: 3.0
-            blade_height: 0.44
-            wind_strength: 0.16
-            seed: 303
-            color_base: "#3d5422"
-            color_tip: "#a4b848"
+        rock_slope: 0.26
+
+        // Elevated circular promontory overlooking deep misty valley to the north (-Z)
+        sculpt cliff_drop at 0.0 -5.6 { dx: 0.0 dz: -1.0 span: 5.0 height_to: 1.0 wave_amp: 1.1 }
+        sculpt flatten at 0.0 -0.4 { radius: 4.5 height: 7.65 strength: 0.96 }
+        sculpt raise at 0.6 5.2 { radius: 3.8 height: 0.95 }
+
+        materials {
+            preset: coastal_village
+            tile_resolution: 256
+            splat_resolution: 256
+            blend_sharpness: 0.11
+            cliff_slope_start: 0.24
+            cliff_slope_end: 0.46
+            triplanar_sharpness: 4.5
+            tint 0 0.96 1.04 0.92
+            tint 1 1.32 1.22 1.02
+            tint 2 1.06 1.03 0.97
+
+            paint_circle 1 at 0.0 -0.4 { radius: 4.0 falloff: 0.42 strength: 0.65 }
+            paint_circle 2 at 0.0 -0.4 { radius: 3.1 falloff: 0.26 strength: 0.96 }
         }
-        sculpt flatten at 0.0 0.0 { radius: 8.0 height: 1.2 strength: 0.90 }
-        sculpt raise at -6.0 -14.0 { radius: 14.0 height: -6.0 }
-        sculpt raise at 6.0 -14.0 { radius: 14.0 height: -5.5 }
     }
 
-    fog { density: 0.018 height_falloff: 0.14 base_height: -2.0 inscattering: 0.50 shafts: 0.35 color: "#7b93ad" }
-    mist { density: 0.035 base_height: -3.0 ceiling_height: 3.0 color: "#8ba5be" }
+    vegetation {
+        preset: coastal_meadow
+        seed: 4303
+        wind_time: 1.8
+        wind_strength: 0.24
+        transmission_strength: 0.80
+        max_chunks: 64
+        max_instances: 32000
+        min_elevation: 0.5
+        max_elevation: 14.0
+        tree_min_elevation: 1.2
+        tree_max_elevation: 6.4
+        tree_density: 1.55
+        grass_density: 2.3
+        wildflower_density: 2.3
+        fern_density: 2.0
+        shrub_density: 1.4
 
-    // Cliffside stone waypoint circle
-    object "WaypointRing" cylinder { x: 0.0 y: 1.25 z: -0.5 sx: 5.2 sy: 0.14 sz: 5.2 color: "#8c9295" surface: cobblestone roughness: 0.86 }
-    object "WaypointCore" cylinder { x: 0.0 y: 1.33 z: -0.5 sx: 0.95 sy: 0.08 sz: 0.95 color: "#ff881a" glow: 2.6 }
+        exclude_circle at 0.0 -0.4 { radius: 3.1 falloff: 0.28 }
+        exclude_circle at 0.8 5.2 { radius: 2.8 falloff: 0.25 }
+        density_circle at -4.0 0.6 { radius: 5.5 density: 1.0 falloff: 0.5 }
+        density_circle at 4.2 -0.6 { radius: 5.5 density: 1.0 falloff: 0.5 }
+    }
 
-    // Dramatic foreground mossy ridge with glowing orange-amber crystal jutting out
-    object "FgRidge" sphere { x: 0.5 y: 2.4 z: 6.2 sx: 4.5 sy: 2.2 sz: 2.8 color: "#686e68" surface: cobblestone roughness: 0.92 }
-    object "FgCrystalMain" cube { x: 1.0 y: 4.1 z: 5.6 sx: 0.55 sy: 1.65 sz: 0.50 rx: 22.0 ry: 18.0 rz: -18.0 color: "#ff7b00" material: "AmberCrystal" glow: 2.8 }
-    object "FgCrystalSide1" cube { x: 1.5 y: 3.7 z: 5.9 sx: 0.38 sy: 1.15 sz: 0.35 rx: 32.0 ry: 40.0 rz: -30.0 color: "#ff991a" material: "AmberCrystal" glow: 2.4 }
-    object "FgCrystalSide2" cube { x: 0.6 y: 3.6 z: 5.4 sx: 0.35 sy: 1.05 sz: 0.35 rx: -18.0 ry: -12.0 rz: 24.0 color: "#ff6600" material: "AmberCrystal" glow: 2.4 }
-    light "CrystalLight" point at 1.0 4.6 5.6 { color: "#ff8c1a" intensity: 7.5 range: 9.0 }
+    lightmap {
+        resolution: 64
+        samples: 16
+        ao_radius: 4.5
+        ao_strength: 0.74
+        bounce_strength: 0.88
+        sun_bounce: 1.30
+        sky_intensity: 0.50
+        denoise_passes: 2
+        seed: 4303
+        probe_grid_x: 3
+        probe_grid_z: 3
+    }
 
-    // Cliff edge rocks & Eye banner
-    object "CliffRockL" sphere { x: -4.8 y: 1.6 z: -3.0 sx: 4.0 sy: 2.0 sz: 3.2 color: "#6e736d" surface: cobblestone roughness: 0.92 }
-    object "CliffRockR" sphere { x: 4.6 y: 1.8 z: -2.4 sx: 3.6 sy: 2.2 sz: 3.0 color: "#6b7068" surface: cobblestone roughness: 0.92 }
-    object "OverlookPole" cylinder { x: -2.8 y: 3.0 z: -3.2 sx: 0.12 sy: 3.8 sz: 0.12 color: "#5e462e" surface: wood_planks }
-    object "OverlookBanner" cube { x: -2.8 y: 3.8 z: -3.0 sx: 0.95 sy: 1.9 sz: 0.08 color: "#1d356b" roughness: 0.80 }
-    object "OverlookEye" sphere { x: -2.8 y: 3.8 z: -2.92 sx: 0.38 sy: 0.25 sz: 0.08 color: "#f5b841" glow: 1.1 }
+    // Foreground ruined stone parapet supporting the out-of-focus glowing amber crystal!
+    stone_ruins "OverlookParapet" ruined_wall at 0.8 5.4 { ry: 8.0 width: 5.4 height: 1.65 depth: 0.98 weathering: 0.82 texture_size: 128 seed: 4803 }
 
-    // Tall slender woodland trees along the cliff
-    object "Trunk1" cylinder { x: 4.4 y: 3.8 z: -3.8 sx: 0.26 sy: 5.5 sz: 0.26 color: "#786c5e" surface: wood_planks }
-    object "Canopy1" sphere { x: 4.4 y: 6.4 z: -3.8 sx: 2.6 sy: 2.2 sz: 2.6 color: "#4e6e2e" roughness: 0.90 }
-    object "Trunk2" cylinder { x: 5.8 y: 3.5 z: -1.8 sx: 0.22 sy: 4.8 sz: 0.22 color: "#807568" surface: wood_planks }
-    object "Canopy2" sphere { x: 5.8 y: 5.8 z: -1.8 sx: 2.2 sy: 1.9 sz: 2.2 color: "#5c7a32" roughness: 0.90 }
-    object "AutumnBush" sphere { x: 4.2 y: 1.8 z: -0.2 sx: 1.8 sy: 1.3 sz: 1.8 color: "#8c4632" roughness: 0.90 }
+    // Cliffside SDF mossy rock formations framing the valley vista
+    rock_formation "OverlookRockL" at -4.6 -2.2 { sx: 2.65 sy: 1.50 sz: 2.10 boulders: 6 strata: 3 voxel_size: 0.22 smooth_blend: 0.36 moss: 0.78 sink: -0.32 ry: 36.0 seed: 4502 }
+    rock_formation "OverlookRockR" at 4.6 -2.4 { sx: 2.35 sy: 2.10 sz: 2.05 boulders: 7 strata: 4 voxel_size: 0.22 smooth_blend: 0.38 moss: 0.74 sink: -0.35 ry: -28.0 seed: 4501 }
 
-    // 3-hero party overlooking the misty valley
-    place_character "OverlookKael" "Kael" at -0.9 1.30 -0.4 { ry: 165.0 scale: 0.95 ring_color: "#38bdf8" ring_radius: 0.62 }
-    place_character "OverlookLyra" "Lyra" at 0.3 1.30 -0.9 { ry: 185.0 scale: 0.95 ring_color: "#38bdf8" ring_radius: 0.62 }
-    place_character "OverlookOrin" "Orin" at 0.8 1.30 0.4 { ry: 175.0 scale: 0.95 ring_color: "#38bdf8" ring_radius: 0.62 }
+    // Faceted 6-shard glowing amber beacon crystal perched atop the foreground stone parapet!
+    object "FgCrystalSocket" sphere { x: 1.3 y: 1.68 z: 5.0 sx: 1.00 sy: 0.48 sz: 0.92 color: "#52544a" roughness: 0.90 on_terrain: true }
+    object "FgCrystalMain" cube { x: 1.3 y: 2.28 z: 5.0 sx: 0.34 sy: 1.32 sz: 0.32 rx: 10.0 ry: 16.0 rz: -12.0 color: "#ffc73d" glow: 1.0 roughness: 0.16 on_terrain: true }
+    object "FgCrystalS1" cube { x: 1.56 y: 2.12 z: 5.15 sx: 0.26 sy: 1.00 sz: 0.24 rx: 22.0 ry: 42.0 rz: -24.0 color: "#ff8f14" glow: 0.95 roughness: 0.18 on_terrain: true }
+    object "FgCrystalS2" cube { x: 1.04 y: 2.08 z: 5.12 sx: 0.24 sy: 0.94 sz: 0.23 rx: -16.0 ry: 68.0 rz: 26.0 color: "#ff7e0f" glow: 0.95 roughness: 0.18 on_terrain: true }
+    object "FgCrystalS3" cube { x: 1.40 y: 2.04 z: 4.74 sx: 0.24 sy: 0.88 sz: 0.22 rx: -26.0 ry: 22.0 rz: -14.0 color: "#ff991f" glow: 0.95 roughness: 0.18 on_terrain: true }
+    object "FgCrystalS4" cube { x: 1.12 y: 1.98 z: 4.80 sx: 0.20 sy: 0.78 sz: 0.20 rx: -20.0 ry: 118.0 rz: 20.0 color: "#ff6e08" glow: 0.92 roughness: 0.18 on_terrain: true }
+    object "FgCrystalS5" cube { x: 1.62 y: 1.96 z: 4.92 sx: 0.19 sy: 0.74 sz: 0.19 rx: 12.0 ry: -45.0 rz: -34.0 color: "#ffcf4d" glow: 1.0 roughness: 0.16 on_terrain: true }
+    light "FgCrystalLight" point at 1.3 2.7 5.0 { color: "#ff9429" intensity: 4.8 range: 8.0 on_terrain: true }
+
+    // Subtle stone waypoint rune rim + heraldic Eye banner fully framed on the left
+    object "WaypointRim" cylinder { x: 0.0 y: 0.05 z: -0.5 sx: 0.82 sy: 0.10 sz: 0.82 color: "#363330" roughness: 0.90 on_terrain: true }
+    object "WaypointEmber" sphere { x: 0.0 y: 0.12 z: -0.5 sx: 0.50 sy: 0.18 sz: 0.50 color: "#ff7e14" glow: 0.95 roughness: 0.26 on_terrain: true }
+
+    object "OvPole1" cylinder { x: -2.6 y: 1.65 z: -1.6 sx: 0.10 sy: 3.5 sz: 0.10 color: "#523b26" roughness: 0.82 on_terrain: true }
+    object "OvBar1" cube { x: -2.6 y: 3.15 z: -1.6 sx: 0.92 sy: 0.08 sz: 0.08 ry: -12.0 color: "#523b26" roughness: 0.80 on_terrain: true }
+    object "OvBanner1" cube { x: -2.6 y: 2.45 z: -1.55 sx: 0.76 sy: 1.36 sz: 0.04 ry: -12.0 color: "#192657" roughness: 0.86 on_terrain: true }
+    object "OvEye1" sphere { x: -2.6 y: 2.52 z: -1.52 sx: 0.44 sy: 0.25 sz: 0.08 ry: -12.0 color: "#dbbd66" roughness: 0.60 on_terrain: true }
+    object "OvPupil1" sphere { x: -2.6 y: 2.52 z: -1.49 sx: 0.15 sy: 0.15 sz: 0.09 ry: -12.0 color: "#141c3d" roughness: 0.50 on_terrain: true }
+
+    // Slender cliffside birch/pines & clustered autumn shrub on the right rim
+    object "OvTree1Trunk" cylinder { x: 4.1 y: 2.4 z: -3.4 sx: 0.20 sy: 5.0 sz: 0.20 rz: -7.0 color: "#695542" roughness: 0.90 on_terrain: true }
+    object "OvTree1CrownA" sphere { x: 4.3 y: 4.5 z: -3.4 sx: 2.0 sy: 0.85 sz: 1.8 color: "#284d20" roughness: 0.86 on_terrain: true }
+    object "OvTree1CrownB" sphere { x: 4.7 y: 5.1 z: -3.2 sx: 1.6 sy: 0.75 sz: 1.5 color: "#386327" roughness: 0.84 on_terrain: true }
+    object "OvTree2Trunk" cylinder { x: 5.6 y: 2.2 z: -1.8 sx: 0.18 sy: 4.6 sz: 0.18 rz: 6.0 color: "#735f4a" roughness: 0.90 on_terrain: true }
+    object "OvTree2CrownA" sphere { x: 5.4 y: 4.2 z: -1.8 sx: 1.8 sy: 0.80 sz: 1.6 color: "#305724" roughness: 0.86 on_terrain: true }
+    object "OvAutumnStem" cylinder { x: 3.8 y: 0.28 z: 0.1 sx: 0.14 sy: 0.60 sz: 0.14 rz: 14.0 color: "#4a3320" roughness: 0.90 on_terrain: true }
+    object "OvAutumnA" cube { x: 3.6 y: 0.50 z: -0.1 sx: 0.88 sy: 0.42 sz: 0.82 rx: 14.0 ry: 22.0 color: "#6e3222" roughness: 0.90 on_terrain: true }
+    object "OvAutumnB" cube { x: 4.1 y: 0.62 z: 0.2 sx: 0.76 sy: 0.36 sz: 0.74 rx: -12.0 ry: 58.0 color: "#873e28" roughness: 0.90 on_terrain: true }
+    object "OvAutumnC" cube { x: 3.6 y: 0.44 z: 0.4 sx: 0.68 sy: 0.32 sz: 0.64 rx: 18.0 ry: 112.0 color: "#4a5c28" roughness: 0.90 on_terrain: true }
+    object "OvAutumnD" cube { x: 3.9 y: 0.76 z: 0.0 sx: 0.54 sy: 0.28 sz: 0.52 ry: 36.0 color: "#9c4a2e" roughness: 0.88 on_terrain: true }
+
+    // 3-hero party arranged cleanly around the stone waypoint circle
+    place_character "OverlookKael" "Kael" at -1.2 0.02 -0.4 { ry: 170.0 scale: 0.90 ring_color: "#38bdf8" ring_radius: 0.62 on_terrain: true }
+    place_character "OverlookLyra" "Lyra" at 0.3 0.02 -1.6 { ry: 190.0 scale: 0.90 ring_color: "#38bdf8" ring_radius: 0.62 on_terrain: true }
+    place_character "OverlookOrin" "Orin" at 1.1 0.02 -0.1 { ry: 180.0 scale: 0.90 ring_color: "#38bdf8" ring_radius: 0.62 on_terrain: true }
 }
 
 // ── 4. Thatch Village (Middle-Right) ─────────────────────────────────────────
@@ -374,224 +629,526 @@ scene3d S03_CliffsideOverlook {
 scene3d S04_ThatchVillage {
     sky: day
     floor: none
-    ao: 0.85
+    ao: 0.46
     ssr: 0.08
-    exposure: 0.08
-    soft_penumbra: 0.45
-    post: cinematic
+    exposure: 0.05
+    soft_penumbra: 1.30
+    post: neutral
 
-    camera { yaw: 0.62 pitch: 0.86 distance: 21.0 fov: 35.0 tx: 0.0 ty: 0.8 tz: 0.0 }
+    camera { yaw: 0.24 pitch: 0.78 distance: 22.8 fov: 32.0 tx: 0.2 ty: 2.25 tz: 0.6 }
+    sun { dx: 0.46 dy: 0.72 dz: 0.52 color: "#fff2db" intensity: 1.56 ambient: 0.20 softness: 0.028 }
+    sky_palette { top: "#2970d6" horizon: "#bdddf5" fog: 0.12 }
+    post_fx { vignette: 0.12 contrast: 1.05 saturation: 1.06 }
+    taa { enabled: true }
 
     terrain {
         size: 64.0
         resolution: 96
-        height_scale: 0.75
-        seed: 404
+        height_scale: 0.9
+        base_height: 1.90
+        seed: 4404
         octaves: 3
         frequency: 0.045
-        grass_color: "#62733a"
-        rock_color: "#7a6e58"
-        snow_color: "#8b8f86"
+        grass_color: "#3d6b2b"
+        rock_color: "#6b6457"
+        snow_color: "#eae6d6"
         snow_height: 30.0
-        rock_slope: 0.40
-        foliage {
-            density: 2.5
-            blade_height: 0.34
-            wind_strength: 0.10
-            seed: 404
-            color_base: "#425424"
-            color_tip: "#99a844"
+        rock_slope: 0.32
+
+        sculpt flatten at 0.0 0.0 { radius: 12.0 height: 1.90 strength: 0.96 }
+        sculpt raise at -13.5 -4.0 { radius: 7.5 height: 2.2 }
+
+        materials {
+            preset: coastal_village
+            tile_resolution: 256
+            splat_resolution: 256
+            blend_sharpness: 0.11
+            cliff_slope_start: 0.24
+            cliff_slope_end: 0.46
+            triplanar_sharpness: 4.5
+            tint 0 0.96 1.04 0.92
+            tint 1 1.24 1.15 0.96
+            tint 2 1.06 1.03 0.97
+
+            // Lush grassy village perimeter with organic ochre dirt square & footpath
+            paint_circle 0 at 0.0 0.0 { radius: 22.0 falloff: 0.15 strength: 0.98 }
+            paint_circle 1 at 0.8 0.8 { radius: 5.4 falloff: 0.58 strength: 0.86 }
+            paint_circle 1 at 4.8 1.6 { radius: 4.2 falloff: 0.60 strength: 0.80 }
+            paint_circle 1 at -1.2 4.4 { radius: 3.4 falloff: 0.58 strength: 0.78 }
+            paint_circle 1 at 2.2 5.6 { radius: 2.8 falloff: 0.58 strength: 0.74 }
+            paint_circle 2 at 0.6 0.4 { radius: 2.4 falloff: 0.55 strength: 0.36 }
         }
-        sculpt flatten at 0.0 0.0 { radius: 15.0 height: 0.0 strength: 0.96 }
     }
 
-    // Dirt village square patch
-    object "VillageRoad" cylinder { x: 0.5 y: 0.02 z: 0.5 sx: 11.0 sy: 0.08 sz: 8.5 color: "#8c7a5c" roughness: 0.94 }
+    vegetation {
+        preset: coastal_meadow
+        seed: 4404
+        wind_time: 1.6
+        wind_strength: 0.20
+        transmission_strength: 0.78
+        max_chunks: 64
+        max_instances: 34000
+        min_elevation: 0.5
+        max_elevation: 14.0
+        tree_min_elevation: 2.5
+        tree_max_elevation: 8.0
+        tree_density: 1.25
+        grass_density: 3.2
+        wildflower_density: 3.0
+        fern_density: 2.4
+        shrub_density: 1.5
 
-    // Main thatched-roof stone cottage (upper-left)
-    object "Cottage1Wall" cube { x: -4.0 y: 1.45 z: -4.2 sx: 5.6 sy: 2.9 sz: 3.6 ry: -8.0 color: "#787064" surface: brick_wall roughness: 0.90 }
-    object "Cottage1RoofL" cube { x: -4.1 y: 3.45 z: -5.1 sx: 6.2 sy: 0.45 sz: 2.7 rx: -32.0 ry: -8.0 color: "#8a7046" material: "WeatheredThatch" roughness: 0.94 }
-    object "Cottage1RoofR" cube { x: -3.9 y: 3.45 z: -3.3 sx: 6.2 sy: 0.45 sz: 2.7 rx: 32.0 ry: -8.0 color: "#7c633c" material: "WeatheredThatch" roughness: 0.94 }
-    object "Cottage1Door" cube { x: -4.0 y: 1.0 z: -2.36 sx: 0.95 sy: 1.9 sz: 0.12 ry: -8.0 color: "#4e3620" surface: wood_planks }
+        exclude_circle at -3.6 -3.8 { radius: 4.2 falloff: 0.22 }
+        exclude_circle at 4.8 -3.2 { radius: 4.0 falloff: 0.22 }
+        exclude_circle at -7.8 4.4 { radius: 3.8 falloff: 0.22 }
+        exclude_circle at 2.2 5.6 { radius: 2.4 falloff: 0.28 }
+        exclude_circle at 0.8 0.8 { radius: 3.8 falloff: 0.48 }
+        exclude_circle at 5.2 1.8 { radius: 3.0 falloff: 0.50 }
+        density_circle at -4.4 2.2 { radius: 5.5 density: 1.0 falloff: 0.5 }
+        density_circle at 6.4 4.8 { radius: 5.5 density: 1.0 falloff: 0.5 }
+        density_circle at -0.4 6.2 { radius: 4.8 density: 1.0 falloff: 0.5 }
+    }
 
-    // Second cottage (upper-right)
-    object "Cottage2Wall" cube { x: 4.5 y: 1.35 z: -4.4 sx: 4.4 sy: 2.7 sz: 3.4 ry: 12.0 color: "#736b60" surface: brick_wall roughness: 0.90 }
-    object "Cottage2RoofL" cube { x: 4.3 y: 3.20 z: -5.2 sx: 5.0 sy: 0.42 sz: 2.5 rx: -34.0 ry: 12.0 color: "#685c48" material: "WeatheredThatch" roughness: 0.94 }
-    object "Cottage2RoofR" cube { x: 4.7 y: 3.20 z: -3.6 sx: 5.0 sy: 0.42 sz: 2.5 rx: 34.0 ry: 12.0 color: "#5c513f" material: "WeatheredThatch" roughness: 0.94 }
+    lightmap {
+        resolution: 64
+        samples: 16
+        ao_radius: 4.5
+        ao_strength: 0.74
+        bounce_strength: 0.88
+        sun_bounce: 1.30
+        sky_intensity: 0.50
+        denoise_passes: 2
+        seed: 4404
+        probe_grid_x: 3
+        probe_grid_z: 3
+    }
 
-    // Foreground wooden canopy / cooking pavilion
-    object "CanopyPost1" cylinder { x: 0.2 y: 1.1 z: 4.2 sx: 0.14 sy: 2.2 sz: 0.14 color: "#5c4328" surface: wood_planks }
-    object "CanopyPost2" cylinder { x: 2.6 y: 1.1 z: 4.2 sx: 0.14 sy: 2.2 sz: 0.14 color: "#5c4328" surface: wood_planks }
-    object "CanopyPost3" cylinder { x: 0.2 y: 1.1 z: 6.2 sx: 0.14 sy: 2.2 sz: 0.14 color: "#5c4328" surface: wood_planks }
-    object "CanopyPost4" cylinder { x: 2.6 y: 1.1 z: 6.2 sx: 0.14 sy: 2.2 sz: 0.14 color: "#5c4328" surface: wood_planks }
-    object "CanopyRoof" cube { x: 1.4 y: 2.3 z: 5.2 sx: 3.1 sy: 0.28 sz: 2.6 rx: 6.0 color: "#967e52" material: "WeatheredThatch" roughness: 0.94 }
+    // Real HalfEdge thatched cottages with overhanging straw roofs & stone plinths!
+    thatch_cottage "CottageNW" at -3.6 -3.8 { ry: -8.0 width: 5.4 depth: 4.2 wall_height: 2.55 plinth_height: 0.56 roof_pitch_height: 2.25 roof_overhang: 0.56 thatch_thickness: 0.36 texture_size: 128 seed: 4601 }
+    thatch_cottage "CottageNE" at 4.8 -3.2 { ry: -16.0 width: 4.8 depth: 3.9 wall_height: 2.40 roof_pitch_height: 2.10 texture_size: 128 seed: 4602 }
+    thatch_cottage "CottageSW" at -7.8 4.4 { ry: 24.0 width: 4.6 depth: 3.7 wall_height: 2.35 roof_pitch_height: 2.05 texture_size: 128 seed: 4603 }
 
-    // Stacked pale timber lumber piles & wattle fences
-    object "LumberPile1" cube { x: -1.4 y: 0.35 z: -0.9 sx: 2.2 sy: 0.55 sz: 0.95 ry: 6.0 color: "#d4b97a" surface: wood_planks roughness: 0.82 }
-    object "LumberPile2" cube { x: 0.6 y: 0.35 z: -1.2 sx: 2.0 sy: 0.45 sz: 0.85 ry: -8.0 color: "#dfca8c" surface: wood_planks roughness: 0.82 }
-    object "WattleFenceL" cube { x: -5.4 y: 0.55 z: 0.6 sx: 4.8 sy: 0.95 sz: 0.18 ry: -28.0 color: "#6e5538" surface: wood_planks }
-    object "WattleFenceR" cube { x: 5.8 y: 0.55 z: 2.2 sx: 0.18 sy: 0.95 sz: 5.2 ry: 18.0 color: "#6e5538" surface: wood_planks }
+    // Thatched timber cooking canopy positioned cleanly in lower-right foreground + far-right forge pergola
+    timber_structure "VillagePavilion" pergola at 2.2 5.6 { ry: -14.0 width: 2.8 depth: 2.2 height: 2.15 texture_size: 128 seed: 4701 }
+    object "PavilionThatch" cube { x: 2.2 y: 2.26 z: 5.6 sx: 3.05 sy: 0.22 sz: 2.45 rx: 5.0 ry: -14.0 color: "#8c754a" material: "WeatheredThatch" roughness: 0.94 on_terrain: true }
+    timber_structure "VillageForgePergola" pergola at 8.4 -2.2 { ry: 12.0 width: 3.0 depth: 2.2 height: 2.35 texture_size: 128 seed: 4702 }
 
-    // Campfire & iron cauldron in village clearing
-    object "Cauldron" sphere { x: -1.6 y: 0.45 z: 4.5 sx: 0.95 sy: 0.75 sz: 0.95 color: "#2b2c30" surface: rusted_iron roughness: 0.65 }
-    object "CampfireRing" cylinder { x: 0.2 y: 0.12 z: 2.8 sx: 1.2 sy: 0.22 sz: 1.2 color: "#5e5a54" surface: cobblestone }
-    emitter "VillageFire" fire at 0.2 0.35 2.8 { rate: 55.0 steps: 60 }
-    light "CampLight" point at 0.2 1.2 2.8 { color: "#ff8524" intensity: 6.5 range: 9.0 }
+    // Rustic wattle/timber yard fences enclosing the cottage plots
+    spline_fence "VillageFenceW" {
+        post_spacing: 1.75 post_height: 1.02 gate_start: 0.44 gate_end: 0.58 texture_size: 128 seed: 4303
+        point -7.2 -0.6
+        point -4.0 1.4
+        point -2.4 5.2
+    }
+    spline_fence "VillageFenceE" {
+        post_spacing: 1.80 post_height: 1.02 texture_size: 128 seed: 4304
+        point 5.4 1.8
+        point 6.4 4.8
+        point 5.0 7.2
+    }
 
-    // Market stall on far right
-    object "StallTable" cube { x: 7.4 y: 0.65 z: -1.6 sx: 1.8 sy: 0.95 sz: 2.6 color: "#6e4e2e" surface: wood_planks }
-    object "StallAwning" cube { x: 7.4 y: 2.4 z: -1.6 sx: 2.2 sy: 0.15 sz: 3.0 rz: 16.0 color: "#8c3b32" roughness: 0.86 }
+    // Low stone boundary wall at back of village
+    stone_ruins "VillageBackWall" ruined_wall at 0.8 -6.8 { ry: 5.0 width: 5.2 height: 1.35 depth: 0.80 weathering: 0.72 texture_size: 128 seed: 4804 }
 
-    // 3-hero party exploring the village
-    place_character "VillKael" "Kael" at 0.6 0.06 0.2 { ry: 205.0 scale: 0.95 ring_color: "#38bdf8" ring_radius: 0.62 }
-    place_character "VillLyra" "Lyra" at 1.9 0.06 0.8 { ry: 225.0 scale: 0.95 ring_color: "#38bdf8" ring_radius: 0.62 }
-    place_character "VillOrin" "Orin" at 2.4 0.06 2.0 { ry: 250.0 scale: 0.95 ring_color: "#38bdf8" ring_radius: 0.62 }
+    // Stacked pale timber planks & split lumber logs in the central village clearing
+    object "LumberStackA" cube { x: -0.6 y: 0.24 z: -1.4 sx: 1.80 sy: 0.48 sz: 0.78 ry: 8.0 color: "#ccb176" roughness: 0.84 on_terrain: true }
+    object "LumberStackB" cube { x: 0.9 y: 0.20 z: -1.5 sx: 1.45 sy: 0.40 sz: 0.68 ry: -12.0 color: "#d9c286" roughness: 0.84 on_terrain: true }
+    object "LumberLog1" cylinder { x: 1.65 y: 0.14 z: -1.15 sx: 0.22 sy: 1.05 sz: 0.22 rx: 90.0 color: "#d4bc7d" roughness: 0.86 on_terrain: true }
+    object "LumberLog2" cylinder { x: 1.90 y: 0.14 z: -1.15 sx: 0.22 sy: 1.05 sz: 0.22 rx: 90.0 color: "#c2a667" roughness: 0.86 on_terrain: true }
+    object "LumberLog3" cylinder { x: 1.78 y: 0.32 z: -1.15 sx: 0.22 sy: 1.05 sz: 0.22 rx: 90.0 color: "#dec585" roughness: 0.86 on_terrain: true }
+
+    // Iron tripod cooking cauldron over glowing campfire embers in the foreground square
+    object "CampEmbers" sphere { x: -1.2 y: 0.12 z: 4.2 sx: 0.58 sy: 0.20 sz: 0.58 color: "#ff7a1a" glow: 0.95 roughness: 0.30 on_terrain: true }
+    object "IronCauldron" sphere { x: -1.2 y: 0.46 z: 4.2 sx: 0.58 sy: 0.50 sz: 0.58 color: "#282a2e" metallic: 0.65 roughness: 0.48 on_terrain: true }
+    object "TripodA" cylinder { x: -0.94 y: 0.58 z: 4.2 sx: 0.06 sy: 1.32 sz: 0.06 rz: 15.0 color: "#5e4228" roughness: 0.84 on_terrain: true }
+    object "TripodB" cylinder { x: -1.34 y: 0.58 z: 4.44 sx: 0.06 sy: 1.32 sz: 0.06 rx: -14.0 rz: -10.0 color: "#5e4228" roughness: 0.84 on_terrain: true }
+    object "TripodC" cylinder { x: -1.34 y: 0.58 z: 3.96 sx: 0.06 sy: 1.32 sz: 0.06 rx: 14.0 rz: -10.0 color: "#5e4228" roughness: 0.84 on_terrain: true }
+    emitter "VillageCampfire" fire at -1.2 0.26 4.2 { rate: 48.0 steps: 50 on_terrain: true }
+    light "VillageCampLight" point at -1.2 1.1 4.2 { color: "#ff8c2e" intensity: 4.5 range: 8.5 on_terrain: true }
+
+    object "ClayJar1" sphere { x: 0.05 y: 0.28 z: 4.8 sx: 0.38 sy: 0.54 sz: 0.38 color: "#9e5c38" roughness: 0.66 on_terrain: true }
+    object "ClayJar2" sphere { x: 0.55 y: 0.22 z: 5.1 sx: 0.30 sy: 0.42 sz: 0.30 color: "#945230" roughness: 0.66 on_terrain: true }
+    object "VillBarrel" cylinder { x: 3.6 y: 0.36 z: 4.8 sx: 0.56 sy: 0.72 sz: 0.56 color: "#5e3f24" roughness: 0.82 on_terrain: true }
+    object "VillCrate" cube { x: 4.2 y: 0.30 z: 5.3 sx: 0.64 sy: 0.58 sz: 0.60 ry: -24.0 color: "#6e4e2e" roughness: 0.84 on_terrain: true }
+
+    // World-space village dirt, wear & moss decals
+    decal dirt at 0.4 0.0 0.8 { sx: 2.6 sy: 0.5 sz: 2.1 on_terrain: true }
+    decal wear at 3.2 0.0 1.6 { sx: 2.0 sy: 0.5 sz: 1.6 on_terrain: true }
+    decal moss at -3.4 0.0 -1.4 { sx: 1.3 sy: 0.5 sz: 1.2 on_terrain: true }
+
+    // 3-hero party exploring the sunlit thatched village (wide open clearing, unobstructed!)
+    place_character "VillKael" "Kael" at 0.2 0.02 0.4 { ry: 205.0 scale: 0.90 ring_color: "#38bdf8" ring_radius: 0.62 on_terrain: true }
+    place_character "VillLyra" "Lyra" at 1.4 0.02 0.9 { ry: 225.0 scale: 0.90 ring_color: "#38bdf8" ring_radius: 0.62 on_terrain: true }
+    place_character "VillOrin" "Orin" at 1.9 0.02 2.0 { ry: 245.0 scale: 0.90 ring_color: "#38bdf8" ring_radius: 0.62 on_terrain: true }
 }
 
-// ── 5. Coastal Outpost (Bottom-Left) ─────────────────────────────────────────
+// ── 5. Coastal Outpost — True Orthographic Camera (Bottom-Left) ──────────────
 
 scene3d S05_CoastalOutpost {
     sky: day
     floor: none
-    ao: 0.84
-    ssr: 0.65
-    exposure: 0.08
-    soft_penumbra: 0.45
-    post: cinematic
+    ao: 0.46
+    ssr: 0.25
+    exposure: 0.05
+    soft_penumbra: 1.30
+    post: neutral
 
-    camera { yaw: 0.55 pitch: 0.78 distance: 19.5 fov: 36.0 tx: 0.0 ty: 1.8 tz: 0.0 }
+    camera { yaw: 0.22 pitch: 0.74 distance: 18.0 ortho_height: 13.4 tx: 0.6 ty: 6.4 tz: -0.2 }
+    sun { dx: 0.46 dy: 0.72 dz: 0.52 color: "#fff2db" intensity: 1.56 ambient: 0.20 softness: 0.028 }
+    sky_palette { top: "#2970d6" horizon: "#bdddf5" fog: 0.14 }
+    post_fx { vignette: 0.12 contrast: 1.05 saturation: 1.06 }
+    taa { enabled: true }
 
     terrain {
         size: 64.0
         resolution: 96
-        height_scale: 1.8
-        seed: 505
+        height_scale: 1.4
+        base_height: 6.65
+        seed: 4505
         octaves: 4
         frequency: 0.05
-        grass_color: "#5e7535"
-        rock_color: "#7c7a72"
-        snow_color: "#8b8f86"
+        grass_color: "#3d6b2b"
+        rock_color: "#6b6457"
+        snow_color: "#eae6d6"
         snow_height: 35.0
         rock_slope: 0.26
-        foliage {
-            density: 2.6
-            blade_height: 0.38
-            wind_strength: 0.14
-            seed: 505
-            color_base: "#3c5220"
-            color_tip: "#9ab044"
+
+        // Sheer wave-carved limestone cliff plunging into the deep eastern ocean + rocky sea stack!
+        sculpt cliff_drop at 4.0 0.0 { dx: 1.0 dz: 0.0 span: 3.1 height_to: -4.4 wave_amp: 1.25 }
+        sculpt raise at 9.8 -2.8 { radius: 3.6 height: 7.4 }
+        sculpt flatten at 0.0 -0.2 { radius: 5.5 height: 6.65 strength: 0.92 }
+
+        materials {
+            preset: coastal_village
+            tile_resolution: 256
+            splat_resolution: 256
+            blend_sharpness: 0.11
+            cliff_slope_start: 0.24
+            cliff_slope_end: 0.46
+            triplanar_sharpness: 4.5
+            tint 0 0.96 1.04 0.92
+            tint 1 1.32 1.22 1.02
+            tint 2 1.06 1.03 0.97
+
+            paint_circle 1 at -2.0 -1.6 { radius: 3.3 falloff: 0.58 strength: 0.74 }
+            paint_circle 1 at 0.2 0.8 { radius: 2.5 falloff: 0.62 strength: 0.52 }
+            paint_circle 3 at 4.8 -2.5 { radius: 3.4 falloff: 0.42 strength: 0.96 }
+            paint_circle 3 at 4.6 2.0 { radius: 3.4 falloff: 0.42 strength: 0.96 }
+            paint_circle 3 at 9.8 -2.8 { radius: 3.2 falloff: 0.40 strength: 0.96 }
         }
-        sculpt flatten at -2.5 1.0 { radius: 8.5 height: 2.2 strength: 0.92 }
-        sculpt raise at 12.0 -4.0 { radius: 14.0 height: -8.0 }
-        sculpt raise at 10.0 6.0 { radius: 12.0 height: -8.0 }
     }
 
-    // Deep sapphire ocean far below the cliff
-    object "DeepOcean" plane { x: 14.0 y: -3.2 z: 0.0 sx: 48.0 sy: 1.0 sz: 48.0 color: "#1c4e80" roughness: 0.12 metallic: 0.15 shine: 0.85 }
+    // Real Wave 1 tropical deep ocean below the eastern headland cliff
+    water {
+        preset: tropical_cove
+        level: 0.0
+        min_x: 0.0 min_z: -32.0 max_x: 32.0 max_z: 32.0
+        time: 2.40
+        caustics_intensity: 0.95
+        caustics_scale: 0.82
+        foam_width: 0.75
+        foam_intensity: 1.20
+        wet_band_height: 0.55
+        wet_darkening: 0.48
+        shallow_color: "#0da8a3"
+        deep_color: "#05204d"
+    }
 
-    // Cliff edge boulders & dirt plateau
-    object "OutpostPad" cylinder { x: -2.2 y: 2.22 z: 0.5 sx: 9.5 sy: 0.18 sz: 8.5 color: "#9c8b6e" roughness: 0.92 }
-    object "CliffShelf1" sphere { x: 4.5 y: 1.5 z: 1.8 sx: 4.2 sy: 3.0 sz: 4.6 color: "#7c7b74" surface: cobblestone roughness: 0.92 }
-    object "CliffShelf2" sphere { x: 3.8 y: 1.2 z: -3.5 sx: 4.0 sy: 2.8 sz: 4.2 color: "#75756e" surface: cobblestone roughness: 0.92 }
+    vegetation {
+        preset: coastal_meadow
+        seed: 4505
+        wind_time: 1.7
+        wind_strength: 0.24
+        transmission_strength: 0.78
+        max_chunks: 64
+        max_instances: 30000
+        min_elevation: 0.85
+        max_elevation: 14.0
+        tree_min_elevation: 2.0
+        tree_max_elevation: 5.0
+        tree_density: 1.20
+        grass_density: 2.2
+        wildflower_density: 2.2
+        fern_density: 1.9
+        shrub_density: 1.3
 
-    // Massive glowing golden-amber crystal cluster on boulder (upper-left)
-    object "CrystalBoulder" sphere { x: -6.0 y: 3.2 z: -3.2 sx: 3.2 sy: 2.4 sz: 3.0 color: "#72756e" surface: cobblestone roughness: 0.92 }
-    object "GoldCrystal1" cube { x: -6.0 y: 4.8 z: -3.2 sx: 0.85 sy: 2.1 sz: 0.85 rx: 14.0 ry: 25.0 rz: -12.0 color: "#ffaa00" material: "AmberCrystal" glow: 3.2 }
-    object "GoldCrystal2" cube { x: -5.3 y: 4.5 z: -2.8 sx: 0.65 sy: 1.6 sz: 0.60 rx: -20.0 ry: 10.0 rz: -28.0 color: "#ff8800" material: "AmberCrystal" glow: 2.8 }
-    object "GoldCrystal3" cube { x: -6.6 y: 4.4 z: -3.6 sx: 0.60 sy: 1.5 sz: 0.55 rx: 24.0 ry: -18.0 rz: 22.0 color: "#ffc226" material: "AmberCrystal" glow: 2.8 }
-    light "GoldCrystalGlow" point at -6.0 5.4 -3.2 { color: "#ffaa1a" intensity: 11.0 range: 13.0 }
+        exclude_circle at 0.0 0.8 { radius: 2.4 falloff: 0.45 }
+        exclude_circle at -3.2 -2.8 { radius: 2.6 falloff: 0.35 }
+        density_circle at 0.2 3.2 { radius: 4.8 density: 1.0 falloff: 0.5 }
+        density_circle at -4.2 1.2 { radius: 5.0 density: 1.0 falloff: 0.5 }
+    }
 
-    // Second smaller amber crystal near center ridge
-    object "SmallCrystal" cube { x: -1.4 y: 3.2 z: -2.6 sx: 0.45 sy: 1.25 sz: 0.45 rx: 16.0 rz: -15.0 color: "#ff8c00" material: "AmberCrystal" glow: 2.6 }
+    lightmap {
+        resolution: 64
+        samples: 16
+        ao_radius: 4.5
+        ao_strength: 0.74
+        bounce_strength: 0.88
+        sun_bounce: 1.30
+        sky_intensity: 0.50
+        denoise_passes: 2
+        seed: 4505
+        probe_grid_x: 3
+        probe_grid_z: 3
+    }
 
-    // Stone outpost cabin & blue Eye banner
-    object "OutpostCabin" cube { x: -4.2 y: 3.6 z: -6.0 sx: 4.6 sy: 2.6 sz: 3.2 ry: 18.0 color: "#787066" surface: brick_wall roughness: 0.90 }
-    object "OutpostRoof" cube { x: -4.2 y: 5.1 z: -6.0 sx: 5.0 sy: 0.55 sz: 3.6 ry: 18.0 color: "#5e4a35" surface: wood_planks }
-    object "OutpostPole" cylinder { x: -2.4 y: 4.2 z: -4.2 sx: 0.12 sy: 3.8 sz: 0.12 color: "#5e462e" surface: wood_planks }
-    object "OutpostBanner" cube { x: -2.4 y: 5.0 z: -4.0 sx: 0.95 sy: 1.9 sz: 0.08 color: "#1d356b" roughness: 0.80 }
-    object "OutpostEye" sphere { x: -2.4 y: 5.0 z: -3.92 sx: 0.38 sy: 0.25 sz: 0.08 color: "#f5b841" glow: 1.1 }
+    // Mossy stratified SDF cliff-brink rock outcrops & crystal cairn boulder
+    rock_formation "CliffOutcrop1" at -2.2 3.4 { sx: 2.65 sy: 1.45 sz: 2.10 boulders: 6 strata: 3 voxel_size: 0.22 smooth_blend: 0.36 moss: 0.74 sink: -0.32 ry: 24.0 seed: 4502 }
+    rock_formation "CliffOutcrop2" at 2.4 3.0 { sx: 2.35 sy: 2.15 sz: 2.05 boulders: 7 strata: 4 voxel_size: 0.22 smooth_blend: 0.38 moss: 0.74 sink: -0.35 ry: -42.0 seed: 4501 }
+    rock_formation "CliffButtress" at 3.2 -3.6 { sx: 2.80 sy: 2.50 sz: 2.25 boulders: 8 strata: 4 voxel_size: 0.24 smooth_blend: 0.40 moss: 0.66 sink: -0.45 ry: 18.0 seed: 4504 }
+    rock_formation "CrystalCairnRock" at -4.6 -2.2 { sx: 2.55 sy: 1.55 sz: 2.05 boulders: 6 strata: 3 voxel_size: 0.22 smooth_blend: 0.36 moss: 0.74 sink: -0.30 ry: 105.0 seed: 4502 }
 
-    // Tall coastal pines
-    object "PineTrunk1" cylinder { x: 2.2 y: 5.2 z: -3.2 sx: 0.28 sy: 6.4 sz: 0.28 color: "#6e4e34" surface: wood_planks }
-    object "PineTop1" sphere { x: 2.2 y: 8.2 z: -3.2 sx: 2.4 sy: 2.8 sz: 2.4 color: "#3d5e28" roughness: 0.90 }
-    object "PineTrunk2" cylinder { x: 3.0 y: 4.8 z: -1.6 sx: 0.25 sy: 5.8 sz: 0.25 color: "#6e4e34" surface: wood_planks }
-    object "PineTop2" sphere { x: 3.0 y: 7.4 z: -1.6 sx: 2.2 sy: 2.5 sz: 2.2 color: "#46682d" roughness: 0.90 }
+    // Framed timber cliff watchpost wall (clean weathered oak + stone plinth) + dark-blue Eye banner
+    object "WatchpostPlinth" cube { x: -3.2 y: 0.25 z: -4.2 sx: 3.7 sy: 0.55 sz: 0.34 ry: 14.0 color: "#68665f" roughness: 0.90 on_terrain: true }
+    object "WatchpostWall" cube { x: -3.2 y: 1.25 z: -4.2 sx: 3.6 sy: 1.85 sz: 0.24 ry: 14.0 color: "#786650" roughness: 0.88 on_terrain: true }
+    object "WatchpostStud1" cube { x: -4.8 y: 1.15 z: -3.7 sx: 0.18 sy: 2.45 sz: 0.22 ry: 14.0 color: "#422e1d" roughness: 0.84 on_terrain: true }
+    object "WatchpostStud2" cube { x: -3.2 y: 1.15 z: -4.1 sx: 0.18 sy: 2.45 sz: 0.22 ry: 14.0 color: "#422e1d" roughness: 0.84 on_terrain: true }
+    object "WatchpostStud3" cube { x: -1.6 y: 1.15 z: -4.5 sx: 0.18 sy: 2.45 sz: 0.22 ry: 14.0 color: "#422e1d" roughness: 0.84 on_terrain: true }
+
+    object "CliffPole" cylinder { x: -1.4 y: 1.65 z: -3.5 sx: 0.11 sy: 3.4 sz: 0.11 color: "#523b26" roughness: 0.82 on_terrain: true }
+    object "CliffBar" cube { x: -1.4 y: 3.10 z: -3.5 sx: 0.92 sy: 0.08 sz: 0.08 ry: 10.0 color: "#523b26" roughness: 0.80 on_terrain: true }
+    object "CliffBanner" cube { x: -1.4 y: 2.40 z: -3.45 sx: 0.74 sy: 1.32 sz: 0.04 ry: 10.0 color: "#192657" roughness: 0.86 on_terrain: true }
+    object "CliffEye" sphere { x: -1.4 y: 2.48 z: -3.42 sx: 0.42 sy: 0.24 sz: 0.08 ry: 10.0 color: "#dbbd66" roughness: 0.60 on_terrain: true }
+
+    // Massive glowing golden-amber faceted crystal cluster on cairn boulder + secondary beacon crystal
+    object "GoldCrys1" cube { x: -4.6 y: 2.00 z: -2.2 sx: 0.42 sy: 1.48 sz: 0.38 rx: 10.0 ry: 22.0 rz: -14.0 color: "#ffc93d" glow: 1.0 roughness: 0.16 on_terrain: true }
+    object "GoldCrys2" cube { x: -4.25 y: 1.82 z: -2.05 sx: 0.32 sy: 1.15 sz: 0.30 rx: 24.0 ry: 45.0 rz: -26.0 color: "#ff8c12" glow: 0.96 roughness: 0.18 on_terrain: true }
+    object "GoldCrys3" cube { x: -4.92 y: 1.80 z: -2.08 sx: 0.30 sy: 1.08 sz: 0.28 rx: -18.0 ry: 68.0 rz: 28.0 color: "#ff7a0a" glow: 0.95 roughness: 0.18 on_terrain: true }
+    object "GoldCrys4" cube { x: -4.48 y: 1.72 z: -2.52 sx: 0.28 sy: 0.98 sz: 0.26 rx: -28.0 ry: 20.0 rz: -14.0 color: "#ffa31f" glow: 0.96 roughness: 0.18 on_terrain: true }
+    light "GoldCrysGlow" point at -4.6 2.65 -2.2 { color: "#ff9d2b" intensity: 5.5 range: 10.0 on_terrain: true }
+
+    object "SmallCrys1" cube { x: -0.2 y: 0.55 z: -1.8 sx: 0.24 sy: 0.85 sz: 0.22 rx: 12.0 rz: -16.0 color: "#ff941a" glow: 0.95 roughness: 0.18 on_terrain: true }
+    object "SmallCrys2" cube { x: 0.02 y: 0.45 z: -1.7 sx: 0.18 sy: 0.65 sz: 0.18 rx: -16.0 rz: -28.0 color: "#ffc73d" glow: 0.95 roughness: 0.18 on_terrain: true }
+
+    // Organic windswept Mediterranean coastal pines with layered rounded umbrella needle clusters
+    object "Pine1TrunkA" cylinder { x: 2.3 y: 1.55 z: -3.2 sx: 0.32 sy: 3.4 sz: 0.32 rz: -7.0 color: "#5c3d29" roughness: 0.90 on_terrain: true }
+    object "Pine1TrunkB" cylinder { x: 2.60 y: 4.35 z: -3.1 sx: 0.22 sy: 3.0 sz: 0.22 rz: -9.0 color: "#5c3d29" roughness: 0.90 on_terrain: true }
+    object "Pine1CanopyA" sphere { x: 2.9 y: 4.8 z: -2.9 sx: 2.2 sy: 0.82 sz: 1.9 color: "#1e421a" roughness: 0.88 on_terrain: true }
+    object "Pine1CanopyB" sphere { x: 2.1 y: 5.2 z: -3.5 sx: 1.9 sy: 0.78 sz: 1.7 color: "#295220" roughness: 0.86 on_terrain: true }
+    object "Pine1CanopyC" sphere { x: 2.7 y: 5.6 z: -3.1 sx: 1.7 sy: 0.70 sz: 1.5 color: "#366327" roughness: 0.84 on_terrain: true }
+
+    object "Pine2TrunkA" cylinder { x: 1.3 y: 1.40 z: -4.5 sx: 0.28 sy: 3.0 sz: 0.28 rz: -8.0 color: "#5c3d29" roughness: 0.90 on_terrain: true }
+    object "Pine2TrunkB" cylinder { x: 1.60 y: 3.90 z: -4.4 sx: 0.20 sy: 2.7 sz: 0.20 rz: -10.0 color: "#5c3d29" roughness: 0.90 on_terrain: true }
+    object "Pine2CanopyA" sphere { x: 1.9 y: 4.4 z: -4.3 sx: 1.9 sy: 0.75 sz: 1.7 color: "#224a1d" roughness: 0.88 on_terrain: true }
+    object "Pine2CanopyB" sphere { x: 1.5 y: 4.9 z: -4.6 sx: 1.6 sy: 0.68 sz: 1.5 color: "#335e25" roughness: 0.85 on_terrain: true }
+
+    decal moss at -0.2 0.0 1.8 { sx: 1.3 sy: 0.5 sz: 1.2 on_terrain: true }
 
     // 3-hero party on the coastal cliff ridge
-    place_character "CliffKael" "Kael" at -0.8 2.30 1.4 { ry: 120.0 scale: 0.95 ring_color: "#38bdf8" ring_radius: 0.62 }
-    place_character "CliffLyra" "Lyra" at 0.5 2.30 1.8 { ry: 140.0 scale: 0.95 ring_color: "#38bdf8" ring_radius: 0.62 }
-    place_character "CliffOrin" "Orin" at 0.1 2.30 2.9 { ry: 110.0 scale: 0.95 ring_color: "#38bdf8" ring_radius: 0.62 }
+    place_character "CliffKael" "Kael" at -0.4 0.02 -0.2 { ry: 72.0 scale: 0.90 ring_color: "#38bdf8" ring_radius: 0.62 on_terrain: true }
+    place_character "CliffLyra" "Lyra" at 0.6 0.02 0.3 { ry: 80.0 scale: 0.90 ring_color: "#38bdf8" ring_radius: 0.62 on_terrain: true }
+    place_character "CliffOrin" "Orin" at 0.1 0.02 1.3 { ry: 66.0 scale: 0.90 ring_color: "#38bdf8" ring_radius: 0.62 on_terrain: true }
 }
 
-// ── 6. Harbor Docks (Bottom-Right) ───────────────────────────────────────────
+// ── 6. Harbor Docks & Tropical Cove (Bottom-Right) ───────────────────────────
 
 scene3d S06_HarborDocks {
     sky: day
     floor: none
-    ao: 0.80
-    ssr: 0.88
-    exposure: 0.12
-    soft_penumbra: 0.40
-    post: cinematic
+    ao: 0.44
+    ssr: 0.30
+    exposure: 0.06
+    soft_penumbra: 1.30
+    post: neutral
 
-    camera { yaw: 0.52 pitch: 0.82 distance: 20.5 fov: 36.0 tx: 0.0 ty: 0.6 tz: 0.0 }
+    camera { yaw: -0.34 pitch: 0.74 distance: 22.0 fov: 32.0 tx: 0.6 ty: 0.60 tz: -0.6 }
+    sun { dx: 0.46 dy: 0.72 dz: 0.52 color: "#fff4e0" intensity: 1.58 ambient: 0.22 softness: 0.026 }
+    sky_palette { top: "#2670d9" horizon: "#bfe0f7" fog: 0.10 }
+    post_fx { vignette: 0.10 contrast: 1.05 saturation: 1.08 }
+    taa { enabled: true }
 
-    // Reflective turquoise coastal bay & sandy beach
-    object "TurquoiseSea" plane { x: 0.0 y: 0.0 z: 0.0 sx: 70.0 sy: 1.0 sz: 70.0 color: "#1fa8a8" roughness: 0.08 metallic: 0.12 shine: 0.92 clearcoat: 0.85 }
-    object "ShallowShoal" cylinder { x: 2.0 y: 0.03 z: -1.5 sx: 14.0 sy: 0.04 sz: 12.0 color: "#4fd1c5" roughness: 0.14 shine: 0.88 }
-    object "SandyBeach" sphere { x: 8.5 y: -1.2 z: -7.5 sx: 16.0 sy: 3.4 sz: 15.0 color: "#d8c39e" roughness: 0.94 }
+    terrain {
+        size: 64.0
+        resolution: 96
+        height_scale: 1.0
+        base_height: 0.0
+        seed: 4606
+        octaves: 3
+        frequency: 0.04
+        grass_color: "#3d6b2b"
+        rock_color: "#6b6457"
+        snow_color: "#eae6d6"
+        snow_height: 30.0
+        rock_slope: 0.32
 
-    // Sea boulders & white surf foam rings
-    object "SeaRock1" sphere { x: -4.2 y: 0.45 z: 1.2 sx: 2.6 sy: 1.4 sz: 2.4 color: "#8c877c" surface: cobblestone roughness: 0.90 }
-    object "SeaFoam1" cylinder { x: -4.2 y: 0.04 z: 1.2 sx: 3.6 sy: 0.03 sz: 3.4 color: "#e6f7f7" roughness: 0.45 glow: 0.35 }
-    object "SeaRock2" sphere { x: 3.8 y: 0.35 z: -6.8 sx: 3.2 sy: 1.6 sz: 2.8 color: "#858278" surface: cobblestone roughness: 0.90 }
+        // Curved golden tropical cove shoreline: dry sandy beach upper-right, luminous shallows & deep bay lower-left!
+        sculpt cove_shore at 0.5 -4.5 { dx: 0.68 dz: -0.73 wave_amp: 0.72 beach_slope: 0.26 shallow_slope: 0.22 deep_depth: -4.15 height: 2.45 }
+        sculpt raise at 10.5 -8.5 { radius: 6.5 height: 1.65 }
 
-    // Multi-level weathered wooden plank pier
-    object "MainPier" cube { x: 0.0 y: 1.15 z: 2.5 sx: 14.5 sy: 0.32 sz: 3.4 ry: -6.0 color: "#8a7862" surface: wood_planks roughness: 0.88 }
-    object "NorthJetty" cube { x: -2.2 y: 1.15 z: -2.2 sx: 3.0 sy: 0.32 sz: 6.4 ry: -6.0 color: "#84725d" surface: wood_planks roughness: 0.88 }
-    object "CargoDeck" cube { x: -5.4 y: 1.25 z: -4.2 sx: 4.8 sy: 0.35 sz: 3.8 ry: -6.0 color: "#7c6b57" surface: wood_planks roughness: 0.88 }
-    object "SouthSpur" cube { x: 4.2 y: 1.15 z: 6.0 sx: 3.4 sy: 0.32 sz: 4.6 ry: -6.0 color: "#86745f" surface: wood_planks roughness: 0.88 }
+        materials {
+            preset: coastal_village
+            tile_resolution: 256
+            splat_resolution: 256
+            blend_sharpness: 0.12
+            cliff_slope_start: 0.28
+            cliff_slope_end: 0.52
+            triplanar_sharpness: 4.5
+            layer 1 beach_sand { tile_scale: 0.24 }
+            tint 0 0.96 1.04 0.92
+            tint 1 1.24 1.15 0.98
+            tint 2 1.06 1.03 0.97
 
-    // Timber pilings anchoring the pier in the water
-    object "Piling1" cylinder { x: -6.2 y: 0.45 z: 3.8 sx: 0.35 sy: 2.2 sz: 0.35 color: "#4d3e2e" surface: wood_planks }
-    object "Piling2" cylinder { x: -1.5 y: 0.45 z: 3.6 sx: 0.35 sy: 2.2 sz: 0.35 color: "#4d3e2e" surface: wood_planks }
-    object "Piling3" cylinder { x: 3.5 y: 0.45 z: 3.3 sx: 0.35 sy: 2.2 sz: 0.35 color: "#4d3e2e" surface: wood_planks }
-    object "Piling4" cylinder { x: -7.2 y: 0.50 z: -5.6 sx: 0.35 sy: 2.4 sz: 0.35 color: "#4d3e2e" surface: wood_planks }
-    object "Piling5" cylinder { x: -3.6 y: 0.50 z: -5.4 sx: 0.35 sy: 2.4 sz: 0.35 color: "#4d3e2e" surface: wood_planks }
+            // Warm golden beach sand across cove beach & seabed
+            paint_circle 1 at 4.5 -4.5 { radius: 11.5 falloff: 0.38 strength: 0.98 }
+            paint_circle 1 at -2.0 1.5 { radius: 12.5 falloff: 0.35 strength: 1.0 }
+            paint_circle 1 at 8.5 0.5 { radius: 9.5 falloff: 0.40 strength: 0.98 }
+            paint_circle 1 at -5.5 7.0 { radius: 11.0 falloff: 0.35 strength: 1.0 }
+            paint_circle 1 at 3.5 7.5 { radius: 11.0 falloff: 0.35 strength: 1.0 }
+        }
+    }
 
-    // Crimson canvas awning & cargo barrels/crates on the upper dock
-    object "AwningPostL" cylinder { x: -7.2 y: 2.6 z: -5.5 sx: 0.14 sy: 2.8 sz: 0.14 color: "#5e462e" surface: wood_planks }
-    object "AwningPostR" cylinder { x: -4.2 y: 2.6 z: -5.2 sx: 0.14 sy: 2.8 sz: 0.14 color: "#5e462e" surface: wood_planks }
-    object "RedAwning" cube { x: -5.7 y: 3.5 z: -4.7 sx: 3.6 sy: 0.10 sz: 2.4 rx: 18.0 ry: -6.0 color: "#8c2f2b" roughness: 0.85 }
-    object "DockBarrel1" cylinder { x: -6.2 y: 1.85 z: -3.6 sx: 0.65 sy: 0.95 sz: 0.65 color: "#6e4e30" surface: wood_planks }
-    object "DockBarrel2" cylinder { x: -5.4 y: 1.85 z: -3.4 sx: 0.65 sy: 0.95 sz: 0.65 color: "#63462a" surface: wood_planks }
-    object "DockCrate1" cube { x: -1.6 y: 1.80 z: 0.2 sx: 1.05 sy: 1.05 sz: 1.05 ry: 12.0 color: "#785838" surface: wood_planks }
-    object "DockCrate2" cube { x: -1.5 y: 2.75 z: 0.2 sx: 0.85 sy: 0.85 sz: 0.85 ry: -8.0 color: "#82613f" surface: wood_planks }
-    object "DockBarrel3" cylinder { x: 1.8 y: 1.80 z: 3.2 sx: 0.65 sy: 0.95 sz: 0.65 color: "#6a4c2f" surface: wood_planks }
+    // Real Wave 1 Tropical Cove Water (Beer-Lambert turquoise -> sapphire, caustics, surf foam, wet sand!)
+    water {
+        preset: tropical_cove
+        level: 0.0
+        min_x: -32.0 min_z: -32.0 max_x: 32.0 max_z: 32.0
+        time: 2.40
+        caustics_intensity: 1.22
+        caustics_scale: 0.82
+        foam_width: 0.72
+        foam_intensity: 1.16
+        wet_band_height: 0.56
+        wet_darkening: 0.48
+        shallow_color: "#0da8a3"
+        deep_color: "#031f4d"
+    }
 
-    // Beach palm tree
-    object "PalmTrunk" cylinder { x: 6.4 y: 2.2 z: -4.4 sx: 0.34 sy: 3.8 sz: 0.34 rx: 14.0 rz: -10.0 color: "#7d6245" surface: wood_planks }
-    object "PalmFrond1" cube { x: 6.2 y: 4.1 z: -3.2 sx: 0.75 sy: 0.14 sz: 2.8 rx: 22.0 color: "#4c7a2e" roughness: 0.82 }
-    object "PalmFrond2" cube { x: 6.2 y: 4.1 z: -5.6 sx: 0.75 sy: 0.14 sz: 2.8 rx: -22.0 color: "#568534" roughness: 0.82 }
-    object "PalmFrond3" cube { x: 7.6 y: 4.1 z: -4.4 sx: 2.8 sy: 0.14 sz: 0.75 rz: -22.0 color: "#4a782c" roughness: 0.82 }
-    object "PalmFrond4" cube { x: 4.8 y: 4.1 z: -4.4 sx: 2.8 sy: 0.14 sz: 0.75 rz: 22.0 color: "#5b8a36" roughness: 0.82 }
+    vegetation {
+        preset: coastal_meadow
+        seed: 4606
+        wind_time: 1.6
+        wind_strength: 0.22
+        transmission_strength: 0.78
+        max_chunks: 32
+        max_instances: 12000
+        min_elevation: 1.45
+        max_elevation: 10.0
+        tree_min_elevation: 2.4
+        tree_max_elevation: 10.0
+        tree_density: 0.8
 
-    // 3-hero party on the wooden pier (blue selection rings)
-    place_character "DockKael" "Kael" at 0.8 1.32 1.8 { ry: 45.0 scale: 0.95 ring_color: "#38bdf8" ring_radius: 0.62 }
-    place_character "DockLyra" "Lyra" at 1.9 1.32 2.2 { ry: 30.0 scale: 0.95 ring_color: "#38bdf8" ring_radius: 0.62 }
-    place_character "DockOrin" "Orin" at 1.2 1.32 2.9 { ry: 55.0 scale: 0.95 ring_color: "#38bdf8" ring_radius: 0.62 }
+        exclude_circle at 0.0 0.0 { radius: 11.5 falloff: 0.25 }
+        exclude_circle at 7.0 -4.5 { radius: 6.5 falloff: 0.30 }
+    }
 
-    // 2 enemy raiders patrolling the sandy beach (RED selection rings!)
-    place_character "BeachRaider1" "Raider" at 5.2 0.45 -8.2 { ry: 185.0 scale: 0.95 ring_color: "#ef4444" ring_radius: 0.68 }
-    place_character "BeachRaider2" "Raider" at 7.4 0.45 -7.8 { ry: 205.0 scale: 0.95 ring_color: "#ef4444" ring_radius: 0.68 }
+    lightmap {
+        resolution: 64
+        samples: 16
+        ao_radius: 4.0
+        ao_strength: 0.70
+        bounce_strength: 0.85
+        sun_bounce: 1.30
+        sky_intensity: 0.52
+        denoise_passes: 2
+        seed: 4606
+        probe_grid_x: 3
+        probe_grid_z: 3
+    }
+
+    // Branching weathered coastal timber docks with seabed-anchored pilings!
+    spline_dock "CoveDockMain" {
+        water_level: 0.0 deck_width: 2.85 deck_elevation: 0.88 piling_spacing: 2.4 piling_diameter: 0.28 texture_size: 128 seed: 4401
+        point -9.2 6.4
+        point -0.8 4.0
+        point 8.4 1.5
+    }
+    spline_dock "CoveDockCargoPier" {
+        water_level: 0.0 deck_width: 3.05 deck_elevation: 0.90 piling_spacing: 2.3 piling_diameter: 0.28 texture_size: 128 seed: 4402
+        point -2.4 4.3
+        point -3.7 0.2
+        point -4.8 -3.6
+    }
+    spline_dock "CoveDockSpur" {
+        water_level: 0.0 deck_width: 2.35 deck_elevation: 0.86 piling_spacing: 2.2 piling_diameter: 0.26 texture_size: 128 seed: 4403
+        point 3.5 2.8
+        point 5.6 6.4
+        point 7.4 9.4
+    }
+
+    // Emergent SDF coastal sea boulders rising out of the shallow turquoise water (generating real surf foam!)
+    rock_formation "CoveSeaRock1" at -7.2 2.4 { sx: 1.85 sy: 1.25 sz: 1.65 boulders: 5 strata: 3 voxel_size: 0.20 smooth_blend: 0.34 moss: 0.40 sink: -0.25 ry: 20.0 seed: 4503 }
+    rock_formation "CoveSeaRock2" at -1.4 -1.6 { sx: 1.85 sy: 1.25 sz: 1.65 boulders: 5 strata: 3 voxel_size: 0.20 smooth_blend: 0.34 moss: 0.40 sink: -0.35 ry: 92.0 seed: 4503 }
+    rock_formation "CoveSeaRock3" at -0.2 -7.0 { sx: 2.15 sy: 1.45 sz: 1.85 boulders: 6 strata: 3 voxel_size: 0.20 smooth_blend: 0.36 moss: 0.45 sink: -0.28 ry: -48.0 seed: 4503 }
+    rock_formation "CoveHeadlandRock" at -3.8 -8.2 { sx: 2.65 sy: 1.65 sz: 2.15 boulders: 6 strata: 3 voxel_size: 0.22 smooth_blend: 0.36 moss: 0.62 sink: -0.32 ry: 28.0 seed: 4502 }
+
+    // Beach timber pergola shelter on upper-right sandy shore
+    timber_structure "BeachPergola" pergola at 9.8 -4.4 { ry: -42.0 width: 3.4 depth: 2.4 height: 2.45 texture_size: 128 seed: 4703 }
+
+    // Dock timber guard railings along south edge of main boardwalk
+    object "RailPost1" cube { x: -7.8 y: 1.32 z: 7.0 sx: 0.14 sy: 0.94 sz: 0.14 color: "#6b5238" roughness: 0.84 }
+    object "RailPost2" cube { x: -4.4 y: 1.32 z: 6.0 sx: 0.14 sy: 0.94 sz: 0.14 color: "#6b5238" roughness: 0.84 }
+    object "RailPost3" cube { x: -1.0 y: 1.32 z: 5.0 sx: 0.14 sy: 0.94 sz: 0.14 color: "#6b5238" roughness: 0.84 }
+    object "RailPost4" cube { x: 2.5 y: 1.32 z: 4.0 sx: 0.14 sy: 0.94 sz: 0.14 color: "#6b5238" roughness: 0.84 }
+    object "RailPost5" cube { x: 6.0 y: 1.32 z: 3.0 sx: 0.14 sy: 0.94 sz: 0.14 color: "#6b5238" roughness: 0.84 }
+    object "RailTopBeam" cube { x: -0.9 y: 1.68 z: 5.0 sx: 14.5 sy: 0.09 sz: 0.08 ry: 16.0 color: "#6b5238" roughness: 0.84 }
+    object "RailMidBeam" cube { x: -0.9 y: 1.30 z: 5.0 sx: 14.5 sy: 0.08 sz: 0.08 ry: 16.0 color: "#6b5238" roughness: 0.84 }
+
+    // Seaward cargo pier draped crimson-burgundy cloth sail awning, coopered barrels, strapped crates & burlap sacks!
+    object "AwningPoleA" cylinder { x: -5.85 y: 2.08 z: -4.4 sx: 0.11 sy: 2.38 sz: 0.11 rz: 5.0 color: "#6b5238" roughness: 0.84 }
+    object "AwningPoleB" cylinder { x: -3.65 y: 2.14 z: -3.8 sx: 0.11 sy: 2.50 sz: 0.11 rz: -4.0 color: "#6b5238" roughness: 0.84 }
+    object "AwningPoleC" cylinder { x: -5.75 y: 1.72 z: -2.6 sx: 0.10 sy: 1.66 sz: 0.10 rx: 4.0 color: "#6b5238" roughness: 0.84 }
+    object "AwningRidge" cube { x: -4.75 y: 3.16 z: -4.1 sx: 2.55 sy: 0.08 sz: 0.08 ry: -16.0 color: "#6b5238" roughness: 0.84 }
+    object "RedSailAwning" cube { x: -4.90 y: 2.86 z: -3.45 sx: 2.50 sy: 0.06 sz: 1.80 rx: 19.0 ry: -10.0 rz: -9.0 color: "#8f2124" roughness: 0.82 }
+
+    object "PierBarrel1" cylinder { x: -5.55 y: 1.29 z: -2.90 sx: 0.62 sy: 0.78 sz: 0.62 color: "#5e3f24" roughness: 0.82 }
+    object "PierBarrel1Hoop" cylinder { x: -5.55 y: 1.48 z: -2.90 sx: 0.65 sy: 0.07 sz: 0.65 color: "#2d2f33" metallic: 0.70 roughness: 0.42 }
+    object "PierBarrel2" cylinder { x: -4.95 y: 1.26 z: -2.70 sx: 0.58 sy: 0.72 sz: 0.58 color: "#573920" roughness: 0.82 }
+    object "PierBarrel3" cylinder { x: -5.25 y: 1.27 z: -3.50 sx: 0.60 sy: 0.74 sz: 0.60 color: "#634326" roughness: 0.82 }
+    object "PierCrate1" cube { x: -4.10 y: 1.23 z: -3.15 sx: 0.76 sy: 0.66 sz: 0.70 ry: -8.0 color: "#6e4e2e" roughness: 0.84 }
+    object "PierCrate1Trim" cube { x: -4.10 y: 1.23 z: -3.15 sx: 0.80 sy: 0.12 sz: 0.74 ry: -8.0 color: "#4a331d" roughness: 0.82 }
+    object "PierCrate2" cube { x: -4.08 y: 1.78 z: -3.12 sx: 0.52 sy: 0.46 sz: 0.50 ry: 16.0 color: "#785635" roughness: 0.84 }
+    object "PierSack" sphere { x: -4.45 y: 1.14 z: -2.42 sx: 0.54 sy: 0.46 sz: 0.44 color: "#9e8559" roughness: 0.90 }
+
+    // Mid-dock crates & coopered barrels along the boardwalk
+    object "MidDockCrate" cube { x: -3.4 y: 1.24 z: 1.5 sx: 0.74 sy: 0.68 sz: 0.68 ry: 14.0 color: "#6e4e2e" roughness: 0.84 }
+    object "MidDockCrateTrim" cube { x: -3.4 y: 1.24 z: 1.5 sx: 0.78 sy: 0.12 sz: 0.72 ry: 14.0 color: "#4a331d" roughness: 0.82 }
+    object "MidDockBarrel" cylinder { x: 0.7 y: 1.28 z: 4.3 sx: 0.60 sy: 0.76 sz: 0.60 color: "#5e3f24" roughness: 0.82 }
+    object "MidDockBarrelHoop" cylinder { x: 0.7 y: 1.48 z: 4.3 sx: 0.63 sy: 0.07 sz: 0.63 color: "#2d2f33" metallic: 0.70 roughness: 0.42 }
+    object "EastDockCrate" cube { x: 6.6 y: 1.20 z: 1.8 sx: 0.72 sy: 0.60 sz: 0.64 ry: -18.0 color: "#6e4e2e" roughness: 0.84 }
+    object "EastDockBarrel" cylinder { x: 7.4 y: 1.25 z: 2.3 sx: 0.56 sy: 0.70 sz: 0.56 color: "#5e3f24" roughness: 0.82 }
+
+    // Graceful leaning tropical coconut palm tree on the golden sandy beach (connected arched fronds!)
+    object "PalmSeg1" cylinder { x: 4.20 y: 0.30 z: -2.40 sx: 0.42 sy: 0.75 sz: 0.42 rx: -10.0 rz: 14.0 color: "#6b543b" roughness: 0.88 on_terrain: true }
+    object "PalmSeg2" cylinder { x: 4.02 y: 0.92 z: -2.55 sx: 0.38 sy: 0.78 sz: 0.38 rx: -14.0 rz: 18.0 color: "#6b543b" roughness: 0.88 on_terrain: true }
+    object "PalmSeg3" cylinder { x: 3.75 y: 1.54 z: -2.75 sx: 0.34 sy: 0.80 sz: 0.34 rx: -18.0 rz: 22.0 color: "#6b543b" roughness: 0.88 on_terrain: true }
+    object "PalmSeg4" cylinder { x: 3.40 y: 2.12 z: -2.98 sx: 0.28 sy: 0.82 sz: 0.28 rx: -22.0 rz: 26.0 color: "#6b543b" roughness: 0.88 on_terrain: true }
+    object "PalmSeg5" cylinder { x: 3.00 y: 2.66 z: -3.24 sx: 0.24 sy: 0.80 sz: 0.24 rx: -24.0 rz: 28.0 color: "#6b543b" roughness: 0.88 on_terrain: true }
+    object "PalmNut1" sphere { x: 2.90 y: 2.86 z: -3.38 sx: 0.20 sy: 0.20 sz: 0.20 color: "#57381f" roughness: 0.82 on_terrain: true }
+    object "PalmNut2" sphere { x: 2.72 y: 2.86 z: -3.26 sx: 0.20 sy: 0.20 sz: 0.20 color: "#57381f" roughness: 0.82 on_terrain: true }
+    object "PalmFrond1In" cube { x: 2.82 y: 3.16 z: -2.85 sx: 0.44 sy: 0.05 sz: 1.10 rx: 14.0 ry: 0.0 color: "#387022" roughness: 0.68 on_terrain: true }
+    object "PalmFrond1Out" cube { x: 2.82 y: 2.92 z: -1.98 sx: 0.28 sy: 0.04 sz: 0.96 rx: 46.0 ry: 0.0 color: "#4c8a2d" roughness: 0.65 on_terrain: true }
+    object "PalmFrond2In" cube { x: 3.25 y: 3.14 z: -3.10 sx: 0.44 sy: 0.05 sz: 1.10 rx: 18.0 ry: 60.0 color: "#285c1e" roughness: 0.70 on_terrain: true }
+    object "PalmFrond2Out" cube { x: 4.00 y: 2.88 z: -2.67 sx: 0.28 sy: 0.04 sz: 0.96 rx: 48.0 ry: 60.0 color: "#458029" roughness: 0.66 on_terrain: true }
+    object "PalmFrond3In" cube { x: 3.25 y: 3.16 z: -3.60 sx: 0.44 sy: 0.05 sz: 1.10 rx: 14.0 ry: 120.0 color: "#387022" roughness: 0.68 on_terrain: true }
+    object "PalmFrond3Out" cube { x: 4.00 y: 2.92 z: -4.03 sx: 0.28 sy: 0.04 sz: 0.96 rx: 46.0 ry: 120.0 color: "#4c8a2d" roughness: 0.65 on_terrain: true }
+    object "PalmFrond4In" cube { x: 2.82 y: 3.14 z: -3.85 sx: 0.44 sy: 0.05 sz: 1.10 rx: 18.0 ry: 180.0 color: "#285c1e" roughness: 0.70 on_terrain: true }
+    object "PalmFrond4Out" cube { x: 2.82 y: 2.88 z: -4.72 sx: 0.28 sy: 0.04 sz: 0.96 rx: 48.0 ry: 180.0 color: "#458029" roughness: 0.66 on_terrain: true }
+    object "PalmFrond5In" cube { x: 2.39 y: 3.16 z: -3.60 sx: 0.44 sy: 0.05 sz: 1.10 rx: 14.0 ry: 240.0 color: "#387022" roughness: 0.68 on_terrain: true }
+    object "PalmFrond5Out" cube { x: 1.64 y: 2.92 z: -4.03 sx: 0.28 sy: 0.04 sz: 0.96 rx: 46.0 ry: 240.0 color: "#4c8a2d" roughness: 0.65 on_terrain: true }
+    object "PalmFrond6In" cube { x: 2.39 y: 3.14 z: -3.10 sx: 0.44 sy: 0.05 sz: 1.10 rx: 18.0 ry: 300.0 color: "#285c1e" roughness: 0.70 on_terrain: true }
+    object "PalmFrond6Out" cube { x: 1.64 y: 2.88 z: -2.67 sx: 0.28 sy: 0.04 sz: 0.96 rx: 48.0 ry: 300.0 color: "#458029" roughness: 0.66 on_terrain: true }
+    object "PalmFrondTop1" cube { x: 3.05 y: 3.28 z: -2.98 sx: 0.34 sy: 0.04 sz: 1.12 rx: 10.0 ry: 30.0 color: "#549632" roughness: 0.64 on_terrain: true }
+    object "PalmFrondTop2" cube { x: 2.58 y: 3.28 z: -3.72 sx: 0.34 sy: 0.04 sz: 1.12 rx: 10.0 ry: 210.0 color: "#549632" roughness: 0.64 on_terrain: true }
+
+    // Damp seawater puddle on the wooden dock planks
+    decal puddle at -2.6 0.90 3.8 { sx: 1.1 sy: 0.4 sz: 1.0 }
+
+    // 3-hero party on the wooden pier (crisp cyan selection rings at deck height!)
+    place_character "DockKael" "Kael" at -0.8 0.90 3.0 { ry: 42.0 scale: 0.90 ring_color: "#38bdf8" ring_radius: 0.62 }
+    place_character "DockLyra" "Lyra" at -1.9 0.90 3.8 { ry: 38.0 scale: 0.90 ring_color: "#38bdf8" ring_radius: 0.62 }
+    place_character "DockOrin" "Orin" at 0.2 0.90 3.6 { ry: 32.0 scale: 0.90 ring_color: "#38bdf8" ring_radius: 0.62 }
+
+    // 2 enemy raiders patrolling the golden sandy beach (crisp CRIMSON deferred selection rings!)
+    place_character "BeachRaider1" "Raider" at 5.8 0.02 -4.8 { ry: -135.0 scale: 0.90 ring_color: "#ef4444" ring_radius: 0.66 on_terrain: true }
+    place_character "BeachRaider2" "Raider" at 7.6 0.02 -4.0 { ry: -145.0 scale: 0.90 ring_color: "#ef4444" ring_radius: 0.66 on_terrain: true }
 }
 
 // ── CRPG Controls, Tactical HUD, Open-World Streamer & App Manifest ─────────
 
 controls IsometricPartyRig {
     perspective: third_person
-    distance: 19.5
-    fov: 36.0
+    distance: 21.8
+    fov: 31.0
     sensitivity: 1.0
     bind "pan_north" keys("W", "Up")
     bind "pan_south" keys("S", "Down")

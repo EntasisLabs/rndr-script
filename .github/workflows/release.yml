@@ -1,0 +1,184 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v0.4.0); leave blank to use Cargo.toml version"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    name: Build (${{ matrix.target }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: aarch64-apple-darwin
+            os: macos-14
+            bin_name: rndr-script
+            cross: false
+          - target: x86_64-apple-darwin
+            os: macos-14
+            bin_name: rndr-script
+            cross: true
+          - target: x86_64-unknown-linux-gnu
+            os: ubuntu-24.04
+            bin_name: rndr-script
+            cross: false
+          - target: x86_64-pc-windows-msvc
+            os: windows-latest
+            bin_name: rndr-script.exe
+            cross: false
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Linux render system libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libfontconfig1-dev libxkbcommon-dev libxcb1-dev pkg-config
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@1.95
+        with:
+          targets: ${{ matrix.target }}
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: release-${{ matrix.target }}
+
+      - name: Resolve release version
+        id: meta
+        shell: bash
+        run: |
+          if [[ "${{ github.ref_type }}" == "tag" ]]; then
+            TAG="${{ github.ref_name }}"
+          elif [[ -n "${{ inputs.tag }}" ]]; then
+            TAG="${{ inputs.tag }}"
+          else
+            VER="$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml","rb"))["package"]["version"])')"
+            TAG="v${VER}"
+          fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+
+      - name: Build release binary (--features render)
+        shell: bash
+        run: |
+          cargo build --release --locked --features render --target "${{ matrix.target }}"
+
+      - name: Build host catalog helper (for cross-compile targets)
+        if: matrix.cross
+        shell: bash
+        run: |
+          cargo build --release --locked
+
+      - name: Package standalone CLI + Grapheme native capability archive
+        shell: bash
+        run: |
+          BIN="target/${{ matrix.target }}/release/${{ matrix.bin_name }}"
+          if [[ "${{ matrix.cross }}" == "true" ]]; then
+            CATALOG_BIN="target/release/rndr-script"
+          else
+            CATALOG_BIN="${BIN}"
+          fi
+          bash scripts/package-capability.sh \
+            "${BIN}" \
+            "${{ matrix.target }}" \
+            "${{ steps.meta.outputs.tag }}" \
+            dist/release \
+            "${CATALOG_BIN}"
+
+      - name: Upload target release assets
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.target }}
+          path: dist/release/*
+          if-no-files-found: error
+
+  publish:
+    name: Checksums & GitHub Release
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Resolve release tag
+        id: meta
+        shell: bash
+        run: |
+          if [[ "${{ github.ref_type }}" == "tag" ]]; then
+            TAG="${{ github.ref_name }}"
+          elif [[ -n "${{ inputs.tag }}" ]]; then
+            TAG="${{ inputs.tag }}"
+          else
+            VER="$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml","rb"))["package"]["version"])')"
+            TAG="v${VER}"
+          fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+
+      - name: Download all target artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist/artifacts
+          pattern: release-*
+          merge-multiple: true
+
+      - name: Verify archive sizes (< 64 MiB Grapheme limit) & generate SHA256SUMS
+        shell: bash
+        run: |
+          cd dist/artifacts
+          for f in *.tar.gz *.zip; do
+            [[ -f "$f" ]] || continue
+            bytes="$(stat -c%s "$f")"
+            echo "$f: $bytes bytes"
+            if (( bytes > 67108864 )); then
+              echo "error: $f exceeds Grapheme's 64 MiB capability archive limit" >&2
+              exit 1
+            fi
+          done
+          sha256sum *.tar.gz *.zip > SHA256SUMS
+          cat SHA256SUMS
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: rndr-script ${{ steps.meta.outputs.tag }}
+          generate_release_notes: true
+          files: |
+            dist/artifacts/*.tar.gz
+            dist/artifacts/*.zip
+            dist/artifacts/SHA256SUMS
+          body: |
+            ## Zero-Toolchain Install (CLI + Grapheme Capability)
+
+            **macOS / Linux:**
+            ```bash
+            curl -fsSL https://raw.githubusercontent.com/EntasisLabs/rndr-script/main/scripts/install.sh | sh
+            ```
+
+            **Windows (PowerShell):**
+            ```powershell
+            irm https://raw.githubusercontent.com/EntasisLabs/rndr-script/main/scripts/install.ps1 | iex
+            ```
+
+            Then run any `.gr` scene directly or through Grapheme:
+            ```bash
+            rndr-script run examples/isle_of_embers.gr
+            grapheme rndr-script run examples/isle_of_embers.gr
+            ```
+
+            Every `.tar.gz` archive is a self-contained `grapheme.capability/v1` native package verified by `SHA256SUMS`.
