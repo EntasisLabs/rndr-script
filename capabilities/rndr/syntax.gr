@@ -853,15 +853,35 @@ syntax character {
     prop muscle: Float?
     prop weight: Float?
     prop age: Float?
-    prop hair: buzz | short | swept | spiky | bob | long | ponytail | bun?
-    prop beard: moustache | goatee | short | full?
+    prop ideal: Float?
+    prop african: Float?
+    prop asian: Float?
+    prop european: Float?
+    prop skin_color: String?
+    prop skin_roughness: Float?
+    prop hair: none | buzz | short | swept | spiky | bob | long | ponytail | bun?
+    prop hair_color: String?
+    prop hair_roughness: Float?
+    prop eye_color: String?
+    prop beard: none | moustache | goatee | short | full?
     prop fringe: Float?
     prop locks: Float?
     prop freckles: Float?
+    prop blush: Float?
     prop liner: Float?
+    prop lipstick: Float?
+    prop lip_color: String?
 
     clause slider <name: String> <value: Float>
-    clause wear <cut: tank | tee | shirt | jacket | hoodie | blazer | turtleneck | trousers | leggings | skirt | shoes | boots | gloves | belt | tie | glasses | headphones | headband> <material: cloth | leather | metal> <color: String>
+    clause wear <cut: tank | tee | shirt | jacket | hoodie | blazer | turtleneck | trousers | leggings | skirt | shoes | boots | gloves | belt | tie | glasses | headphones | headband> <material: cloth | leather | metal | silk | wool | denim | velvet | gold | steel | rubber> <color: String> block GarmentFit?
+}
+
+block GarmentFit {
+    prop sleeves: Float?
+    prop length: Float?
+    prop loose: Float?
+    prop roughness: Float?
+    prop metallic: Float?
 }
 
 // ── 11. Embedded Native Surfaces (`rndr_term`, `rndr_browser`, `rndr_media`) ─
@@ -887,7 +907,7 @@ syntax surface {
 // ── 12. Geometry-Aware PBR Smart Materials (`rndr_pipeline::material_stack`) ─
 
 syntax material {
-    prop preset: custom | worn_robot_armor | organic_creature_hide | tactical_woven_cloth?
+    prop preset: custom | worn_robot_armor | organic_creature_hide | tactical_woven_cloth | cobalt_axle_mech | ossified_brute_flesh | forged_steel | brushed_brass | aged_wood | carved_marble | oiled_leather | glazed_ceramic | velvet_cloth | human_skin | obsidian_glass?
     prop bump_strength: Float?
     prop patina: Float?
     prop primary_color: String?
@@ -911,9 +931,12 @@ block MatLayer {
     prop roughness: Float?
     prop metallic: Float?
     prop height: Float?
+    prop color_variation: Float?
+    prop variation_scale: Float?
+    prop variation_seed: Int(0..=1000000)?
     prop opacity: Float?
     prop enabled: Bool?
-    prop blend: normal | multiply | screen | overlay | add?
+    prop blend: normal | multiply | screen | overlay | add | darken | lighten?
     prop mask: full | chamfer_wear | chipped_paint | recess_grime | top_dust | subsurface_thin | triplanar_noise | fabric_weave | height_band | decal?
     prop threshold: Float?
     prop sharpness: Float?
@@ -925,22 +948,33 @@ block MatLayer {
 // ── 13. 7-Stage 3D Asset Production Pipeline (`rndr_pipeline::recipe`) ───────
 
 syntax asset {
+    prop quality: draft | standard | hero | ultra?
     prop voxel_size: Float?
+    prop narrow_band: Float?
     prop smooth_iterations: Int(0..=32)?
+    prop auto_smooth: Float?
+    prop subdivision_levels: Int(1..=4)?
     prop retopo_triangles: Int(0..=100000)?
     prop uv_atlas: Int(64..=4096)?
     prop bake_size: Int(32..=2048)?
     prop ao_samples: Int(1..=128)?
+    prop supersample: Int(1..=2)?
+    prop cage_offset: Float?
+    prop max_ray_distance: Float?
+    prop dilation_px: Int(0..=32)?
     prop material: String?
     prop rig: none | biped | quadruped | winged_dragon | serpentine | asymmetric_mech?
     prop lod_ratios: Call?
     prop streaming_bundle: Bool?
     prop collision_proxy: none | convex_hull | compound_box?
 
-    clause sdf <op: union | smooth_union | subtract | smooth_subtract> <shape: sphere | ellipsoid | capsule | rounded_box | tapered_limb | curved_horn | torus> block SdfShape
+    clause sdf <op: union | smooth_union | subtract | smooth_subtract | intersect | smooth_intersect> <shape: sphere | ellipsoid | capsule | rounded_box | tapered_limb | curved_horn | torus> block SdfShape
+    clause poly <shape: box | cylinder | grid | lathe | extrude> block PolyShape
+    clause modifier <kind: bevel | subdivide | mirror | solidify | linear_array | radial_array> block PolyModifier
+    clause part <name: String> <shape: box | cylinder | grid | lathe | extrude> block KitbashPartSpec
+    clause stamp <alpha: soft_dome | scales | rivet_ring | crease_line> at <x: Float> <y: Float> <z: Float> block MultiresStampBlock
     clause attach <name: String> <kind: curved_horn | fang_tooth | claw | tail_spike | armor_plate | wing_membrane> on <bone: String> block AttachSpec?
     clause cloth <name: String> on <bone: String> block ClothSpec?
-    required sdf
 }
 
 block SdfShape {
@@ -955,17 +989,105 @@ block SdfShape {
     prop ex: Float?
     prop ey: Float?
     prop ez: Float?
+    prop mx: Float?
+    prop my: Float?
+    prop mz: Float?
+    prop ax: Float?
+    prop ay: Float?
+    prop az: Float?
     prop rounding: Float?
     prop thickness: Float?
     prop tip_thickness: Float?
+    prop material_slot: Int(0..=15)?
+}
+
+block ProfilePt {
+    prop round: Float?
+}
+
+block PolyShape {
+    prop sx: Float?
+    prop sy: Float?
+    prop sz: Float?
+    prop radius: Float?
+    prop height: Float?
+    prop segments: Int(3..=128)?
+    prop rings: Int(1..=64)?
+    prop cols: Int(1..=64)?
+    prop rows: Int(1..=64)?
+    prop thick: Float?
+    prop soft: Float?
+    prop lying: Bool?
+
+    clause pt <x: Float> <y: Float> block ProfilePt?
+}
+
+block PolyModifier {
+    prop width: Float?
+    prop only_weighted: Bool?
+    prop levels: Int(1..=4)?
+    prop axis: x | y | z?
+    prop weld: Float?
+    prop thickness: Float?
+    prop count: Int(2..=64)?
+    prop dx: Float?
+    prop dy: Float?
+    prop dz: Float?
+}
+
+block KitbashPartSpec {
+    prop parent: String?
+    prop x: Float?
+    prop y: Float?
+    prop z: Float?
+    prop px: Float?
+    prop py: Float?
+    prop pz: Float?
+    prop rx: Float?
+    prop ry: Float?
+    prop rz: Float?
+    prop scale: Float?
+    prop scale_x: Float?
+    prop scale_y: Float?
+    prop scale_z: Float?
+    prop sx: Float?
+    prop sy: Float?
+    prop sz: Float?
+    prop radius: Float?
+    prop height: Float?
+    prop segments: Int(3..=128)?
+    prop rings: Int(1..=64)?
+    prop cols: Int(1..=64)?
+    prop rows: Int(1..=64)?
+    prop thick: Float?
+    prop soft: Float?
+    prop lying: Bool?
+    prop bevel: Float?
+    prop subdivide: Int(0..=3)?
+    prop material_slot: Int(0..=15)?
+
+    clause pt <x: Float> <y: Float> block ProfilePt?
+}
+
+block MultiresStampBlock {
+    prop extent: Float?
+    prop strength: Float?
+    prop level: Int(0..=4)?
 }
 
 block AttachSpec {
     prop x: Float?
     prop y: Float?
     prop z: Float?
+    prop rx: Float?
+    prop ry: Float?
+    prop rz: Float?
     prop length: Float?
     prop scale: Float?
+    prop curl: Float?
+    prop segments: Int(3..=32)?
+    prop sides: Int(3..=32)?
+    prop material_slot: Int(0..=15)?
 }
 
 block ClothSpec {

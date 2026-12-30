@@ -33,6 +33,10 @@ fn main() -> Result<()> {
             }
             println!("{}", catalog.to_json_pretty()?);
         }
+        "sliders" => {
+            let as_json = args.next().as_deref() == Some("--json");
+            print_character_sliders(as_json)?;
+        }
         "build" => {
             let path = required_arg(&mut args, "file.gr")?;
             let out_dir = match (args.next().as_deref(), args.next()) {
@@ -50,6 +54,7 @@ fn main() -> Result<()> {
             let mut frame: f32 = 0.0;
             let mut scene_filter: Option<String> = None;
             let mut sheet_path: Option<PathBuf> = None;
+            let mut include_studio = false;
             while let Some(flag) = args.next() {
                 match flag.as_str() {
                     "--out" => {
@@ -88,6 +93,9 @@ fn main() -> Result<()> {
                                 anyhow::anyhow!("--sheet requires a PNG path")
                             })?));
                     }
+                    "--studio" => {
+                        include_studio = true;
+                    }
                     other => bail!("unknown render flag '{other}'"),
                 }
             }
@@ -99,6 +107,7 @@ fn main() -> Result<()> {
                 frame,
                 scene_filter.as_deref(),
                 sheet_path.as_deref(),
+                include_studio,
             )?;
         }
         "run" | "play" => {
@@ -137,7 +146,7 @@ fn main() -> Result<()> {
         "-h" | "--help" | "help" => print_usage(),
         other => {
             bail!(
-                "unknown subcommand '{other}' (expected: run, play, check, ir, build, render, catalog, version)"
+                "unknown subcommand '{other}' (expected: run, play, check, ir, build, render, catalog, sliders, version)"
             )
         }
     }
@@ -177,12 +186,22 @@ fn build_artifacts(path: &Path, out_dir: &Path) -> Result<()> {
         fs::write(out_dir.join(format!("{name}.md")), &doc.markdown)?;
     }
 
+    let mut exported_scene_glbs = 0usize;
     let mut exported_env_glbs = 0usize;
     for (name, scene) in &bundle.scenes3d {
         fs::write(
             out_dir.join(format!("{name}.scene.json")),
             serde_json::to_string_pretty(&scene.document)?,
         )?;
+        match scene.to_glb(0.0, &bundle.materials, &bundle.characters, &bundle.assets) {
+            Ok(glb_bytes) => {
+                fs::write(out_dir.join(format!("{name}.glb")), glb_bytes)?;
+                exported_scene_glbs += 1;
+            }
+            Err(err) => {
+                eprintln!("note: skipped {name}.glb export ({err})");
+            }
+        }
         if scene.has_env_kit_assets() {
             let env_kit = scene.cook_env_kit();
             let env_dir = out_dir.join("env").join(sanitize_filename(name));
@@ -253,7 +272,7 @@ fn build_artifacts(path: &Path, out_dir: &Path) -> Result<()> {
             .and_then(|m| bundle.materials.get(m));
         let mat_override = linked_mat.map(|m| &m.stack);
         let pbr_hints = linked_mat.map(|m| m.pbr_hints).unwrap_or_default();
-        let compiled = asset.compile(mat_override, &mut cache)?;
+        let compiled = asset.compile_with_pbr(mat_override, pbr_hints, &mut cache)?;
         if let Some(glb_bytes) = &compiled.glb_bytes {
             fs::write(out_dir.join(format!("{name}.glb")), glb_bytes)?;
         }
@@ -288,19 +307,38 @@ fn build_artifacts(path: &Path, out_dir: &Path) -> Result<()> {
         )?;
     }
 
-    if exported_env_glbs > 0 {
-        println!(
-            "Built {} rndr declarations (+ {} env_kit .glb assets) into {}",
-            bundle.total_declarations(),
-            exported_env_glbs,
-            out_dir.display()
-        );
-    } else {
-        println!(
-            "Built {} rndr declarations into {}",
-            bundle.total_declarations(),
-            out_dir.display()
-        );
+    println!(
+        "Built {} rndr declarations ({} scene .glb, {} env_kit .glb) into {}",
+        bundle.total_declarations(),
+        exported_scene_glbs,
+        exported_env_glbs,
+        out_dir.display()
+    );
+    Ok(())
+}
+
+fn print_character_sliders(as_json: bool) -> Result<()> {
+    use std::collections::BTreeMap;
+
+    let mut grouped: BTreeMap<&str, Vec<serde_json::Value>> = BTreeMap::new();
+    for s in rndr_character::sliders() {
+        grouped.entry(s.group).or_default().push(serde_json::json!({
+            "name": s.name,
+            "min": s.least,
+            "max": 1.0,
+        }));
+    }
+    if as_json {
+        println!("{}", serde_json::to_string_pretty(&grouped)?);
+        return Ok(());
+    }
+    for (group, entries) in &grouped {
+        println!("[{group}]");
+        for entry in entries {
+            let name = entry["name"].as_str().unwrap_or("");
+            let min = entry["min"].as_f64().unwrap_or(-1.0);
+            println!("  {name:<30} ({min:+.1}..=+1.0)");
+        }
     }
     Ok(())
 }
@@ -324,6 +362,7 @@ fn sanitize_filename(name: &str) -> String {
 }
 
 #[cfg(feature = "render")]
+#[allow(clippy::too_many_arguments)]
 fn render_scenes(
     path: &Path,
     out_dir: &Path,
@@ -332,24 +371,31 @@ fn render_scenes(
     frame: f32,
     scene_filter: Option<&str>,
     sheet_path: Option<&Path>,
+    include_studio: bool,
 ) -> Result<()> {
     use std::sync::Arc;
-    use std::time::{Duration, Instant};
+    use std::time::Instant;
 
-    use rndr_core::clock::ManualClock;
-    use rndr_core::{
-        Absolute, App, Color, EffectSlot, Input, Layout, Size, Viewport as WindowArea, set_parent,
+    use rndr_core::Color;
+    use rndr_motion::glam::Vec3;
+    use rndr_motion::{
+        Document, Floor, Light, LocalLight, Model, OrbitCamera, PostProcess, Project, Scene3d, Sky,
+        SkyKind, TaaConfig, TonemapMode,
     };
-    use rndr_motion::{SharedScene, Viewport};
-    use rndr_render::{Exporter, GpuEffects, RgbaImage, encode_png};
-
-    const VIEWPORT_ID: u64 = 1;
+    use rndr_render::{Exporter, RgbaImage, encode_png};
 
     let src =
         fs::read_to_string(path).with_context(|| format!("failed to read {}", path.display()))?;
     let bundle = rndr_script::compile_source(&src)?;
-    if bundle.scenes3d.is_empty() {
-        bail!("no `scene3d` declarations found in {}", path.display());
+
+    let render_studio = include_studio
+        || (bundle.scenes3d.is_empty()
+            && (!bundle.characters.is_empty() || !bundle.assets.is_empty()));
+    if bundle.scenes3d.is_empty() && !render_studio {
+        bail!(
+            "no `scene3d`, `character`, or `asset` declarations found in {}",
+            path.display()
+        );
     }
 
     fs::create_dir_all(out_dir)?;
@@ -365,53 +411,7 @@ fn render_scenes(
         let t0 = Instant::now();
         let built =
             sc.build_render_scene(frame, &bundle.materials, &bundle.characters, &bundle.assets)?;
-        let taa_enabled = built.taa.as_ref().is_some_and(|t| t.enabled);
-        let shared = SharedScene::default();
-        *shared.lock().unwrap() = built;
-
-        let mut app = App::new();
-        let clock = Arc::new(ManualClock::new());
-        app.set_clock(Arc::clone(&clock) as Arc<dyn rndr_core::clock::Clock>);
-        {
-            let world = app.world_mut();
-            world.insert_resource(WindowArea::new(width as f32, height as f32));
-            let mut effects = GpuEffects::new();
-            effects.insert(VIEWPORT_ID, Viewport::new(Arc::clone(&shared)));
-            world.insert_resource(effects);
-
-            let fill = || Layout {
-                width: Size::Fill,
-                height: Size::Fill,
-                ..Layout::column()
-            };
-            let root = world.spawn((fill(), Color::rgb(0.05, 0.05, 0.08)));
-            let view = world.spawn((
-                fill(),
-                Absolute::fill(0.0),
-                EffectSlot::new(VIEWPORT_ID).animated(),
-            ));
-            set_parent(world, view, root);
-        }
-
-        let passes = if taa_enabled { 2 } else { 1 };
-        let mut final_image = None;
-        for pass_idx in 0..passes {
-            {
-                let mut guard = shared.lock().unwrap();
-                guard.camera_cut = pass_idx == 0;
-            }
-            clock.advance(Duration::from_millis(16));
-            app.world_mut().insert_resource(Input::default());
-            app.update();
-            let painted = rndr_paint::frame(&mut app);
-            final_image = Some(
-                exporter
-                    .render_frame(Some(app.world()), &painted, width, height, 1.0)
-                    .map_err(|e| anyhow::anyhow!("render_frame failed for '{name}': {e}"))?,
-            );
-        }
-
-        let image = final_image.expect("at least one rendered pass");
+        let image = render_single_scene(&mut exporter, name, built, width, height)?;
         let png = encode_png(&image)
             .map_err(|e| anyhow::anyhow!("encode_png failed for '{name}': {e}"))?;
         let out_file = out_dir.join(format!("{name}.png"));
@@ -424,6 +424,179 @@ fn render_scenes(
             t0.elapsed().as_secs_f32()
         );
         rendered_panels.push(image);
+    }
+
+    if render_studio {
+        let make_studio_scene =
+            |glb: Vec<u8>, label: &str, camera: OrbitCamera| -> Result<Scene3d> {
+                let model = Arc::new(
+                    Model::read(glb)
+                        .map_err(|e| anyhow::anyhow!("failed to read GLB '{label}': {e}"))?,
+                );
+                let mut project = Project::new(Document::default());
+                project.add_model(model, label, Vec3::ZERO).map_err(|e| {
+                    anyhow::anyhow!("failed to mount studio model '{label}': {e:?}")
+                })?;
+                let mut scene = project.document().scene(0.0, camera);
+                let mut sky = Sky::new(SkyKind::Day);
+                sky.top = Color::rgb(0.11, 0.14, 0.19);
+                sky.horizon = Color::rgb(0.24, 0.28, 0.35);
+                sky.ground = Color::rgb(0.16, 0.18, 0.22);
+                sky.fog = 0.0;
+                scene.sky = Some(sky);
+                scene.floor = Floor::Plain;
+                scene.light = Light {
+                    toward: Vec3::new(0.55, 0.72, 0.65).normalize(),
+                    color: Color::rgb(1.0, 0.96, 0.90),
+                    intensity: 1.55,
+                    ambient: 0.22,
+                    softness: 0.03,
+                };
+                scene.lights = vec![
+                    LocalLight::point(
+                        Vec3::new(-2.2, 2.2, -2.4),
+                        Color::rgb(0.62, 0.78, 1.0),
+                        5.5,
+                        10.0,
+                    )
+                    .without_shadows(),
+                    LocalLight::point(
+                        Vec3::new(-2.4, 1.4, 2.2),
+                        Color::rgb(1.0, 0.91, 0.83),
+                        2.6,
+                        9.0,
+                    )
+                    .without_shadows(),
+                ];
+                scene.ao_strength = 0.62;
+                scene.soft_penumbra = 1.25;
+                scene.contact_shadow_strength = 0.72;
+                scene.shadow_map_resolution = 2048;
+                scene.tonemap = TonemapMode::AgxFilmic;
+                scene.post = PostProcess {
+                    vignette: 0.12,
+                    contrast: 1.04,
+                    saturation: 1.03,
+                    ..PostProcess::neutral()
+                };
+                scene.taa = Some(TaaConfig::default());
+                Ok(scene)
+            };
+
+        for (name, ch) in &bundle.characters {
+            if let Some(filter) = scene_filter
+                && name != filter
+            {
+                continue;
+            }
+            let glb = ch.to_glb()?;
+            let tall = ch.person.build.tall.clamp(1.4, 2.2);
+            let shots = [
+                (
+                    format!("{name}_full"),
+                    OrbitCamera {
+                        target: Vec3::new(0.0, tall * 0.52, 0.0),
+                        yaw: 0.42,
+                        pitch: 0.14,
+                        distance: tall * 1.85,
+                        fov_y: 34.0f32.to_radians(),
+                        fit: 0.0,
+                        ortho_height: None,
+                    },
+                ),
+                (
+                    format!("{name}_portrait"),
+                    OrbitCamera {
+                        target: Vec3::new(0.0, tall * 0.89, 0.04),
+                        yaw: 0.22,
+                        pitch: 0.06,
+                        distance: 0.88,
+                        fov_y: 28.0f32.to_radians(),
+                        fit: 0.0,
+                        ortho_height: None,
+                    },
+                ),
+            ];
+            for (shot_name, cam) in shots {
+                let t0 = Instant::now();
+                let built = make_studio_scene(glb.clone(), &shot_name, cam)?;
+                let image = render_single_scene(&mut exporter, &shot_name, built, width, height)?;
+                let png = encode_png(&image)
+                    .map_err(|e| anyhow::anyhow!("encode_png failed for '{shot_name}': {e}"))?;
+                let out_file = out_dir.join(format!("{shot_name}.png"));
+                fs::write(&out_file, png)?;
+                println!(
+                    "Rendered studio shot {} ({}x{}, {:.2}s)",
+                    out_file.display(),
+                    width,
+                    height,
+                    t0.elapsed().as_secs_f32()
+                );
+                rendered_panels.push(image);
+            }
+        }
+
+        let mut cache = PipelineCache::new();
+        for (name, asset) in &bundle.assets {
+            if let Some(filter) = scene_filter
+                && name != filter
+            {
+                continue;
+            }
+            let linked_mat = asset
+                .material_ref
+                .as_deref()
+                .and_then(|m| bundle.materials.get(m));
+            let mat_override = linked_mat.map(|m| &m.stack);
+            let pbr_hints = linked_mat.map(|m| m.pbr_hints).unwrap_or_default();
+            let compiled = asset.compile_with_pbr(mat_override, pbr_hints, &mut cache)?;
+            let Some(glb) = compiled.glb_bytes else {
+                continue;
+            };
+            let shots = [
+                (
+                    format!("{name}_front"),
+                    OrbitCamera {
+                        target: Vec3::new(0.0, 0.72, 0.0),
+                        yaw: 0.58,
+                        pitch: 0.34,
+                        distance: 2.85,
+                        fov_y: 34.0f32.to_radians(),
+                        fit: 0.0,
+                        ortho_height: None,
+                    },
+                ),
+                (
+                    format!("{name}_back"),
+                    OrbitCamera {
+                        target: Vec3::new(0.0, 0.72, 0.0),
+                        yaw: -2.48,
+                        pitch: 0.34,
+                        distance: 2.85,
+                        fov_y: 34.0f32.to_radians(),
+                        fit: 0.0,
+                        ortho_height: None,
+                    },
+                ),
+            ];
+            for (shot_name, cam) in shots {
+                let t0 = Instant::now();
+                let built = make_studio_scene(glb.clone(), &shot_name, cam)?;
+                let image = render_single_scene(&mut exporter, &shot_name, built, width, height)?;
+                let png = encode_png(&image)
+                    .map_err(|e| anyhow::anyhow!("encode_png failed for '{shot_name}': {e}"))?;
+                let out_file = out_dir.join(format!("{shot_name}.png"));
+                fs::write(&out_file, png)?;
+                println!(
+                    "Rendered studio shot {} ({}x{}, {:.2}s)",
+                    out_file.display(),
+                    width,
+                    height,
+                    t0.elapsed().as_secs_f32()
+                );
+                rendered_panels.push(image);
+            }
+        }
     }
 
     if let Some(sheet_file) = sheet_path
@@ -447,6 +620,75 @@ fn render_scenes(
     }
 
     Ok(())
+}
+
+#[cfg(feature = "render")]
+fn render_single_scene(
+    exporter: &mut rndr_render::Exporter,
+    name: &str,
+    built: rndr_motion::Scene3d,
+    width: u32,
+    height: u32,
+) -> Result<rndr_render::RgbaImage> {
+    use std::sync::Arc;
+    use std::time::Duration;
+
+    use rndr_core::clock::ManualClock;
+    use rndr_core::{
+        Absolute, App, Color, EffectSlot, Input, Layout, Size, Viewport as WindowArea, set_parent,
+    };
+    use rndr_motion::{SharedScene, Viewport};
+    use rndr_render::GpuEffects;
+
+    const VIEWPORT_ID: u64 = 1;
+
+    let taa_enabled = built.taa.as_ref().is_some_and(|t| t.enabled);
+    let shared = SharedScene::default();
+    *shared.lock().unwrap() = built;
+
+    let mut app = App::new();
+    let clock = Arc::new(ManualClock::new());
+    app.set_clock(Arc::clone(&clock) as Arc<dyn rndr_core::clock::Clock>);
+    {
+        let world = app.world_mut();
+        world.insert_resource(WindowArea::new(width as f32, height as f32));
+        let mut effects = GpuEffects::new();
+        effects.insert(VIEWPORT_ID, Viewport::new(Arc::clone(&shared)));
+        world.insert_resource(effects);
+
+        let fill = || Layout {
+            width: Size::Fill,
+            height: Size::Fill,
+            ..Layout::column()
+        };
+        let root = world.spawn((fill(), Color::rgb(0.05, 0.05, 0.08)));
+        let view = world.spawn((
+            fill(),
+            Absolute::fill(0.0),
+            EffectSlot::new(VIEWPORT_ID).animated(),
+        ));
+        set_parent(world, view, root);
+    }
+
+    let passes = if taa_enabled { 2 } else { 1 };
+    let mut final_image = None;
+    for pass_idx in 0..passes {
+        {
+            let mut guard = shared.lock().unwrap();
+            guard.camera_cut = pass_idx == 0;
+        }
+        clock.advance(Duration::from_millis(16));
+        app.world_mut().insert_resource(Input::default());
+        app.update();
+        let painted = rndr_paint::frame(&mut app);
+        final_image = Some(
+            exporter
+                .render_frame(Some(app.world()), &painted, width, height, 1.0)
+                .map_err(|e| anyhow::anyhow!("render_frame failed for '{name}': {e}"))?,
+        );
+    }
+
+    Ok(final_image.expect("at least one rendered pass"))
 }
 
 #[cfg(feature = "render")]
@@ -534,6 +776,7 @@ fn downsample_box(src: &rndr_render::RgbaImage, dst_w: u32, dst_h: u32) -> rndr_
 }
 
 #[cfg(not(feature = "render"))]
+#[allow(clippy::too_many_arguments)]
 fn render_scenes(
     _path: &Path,
     _out_dir: &Path,
@@ -542,6 +785,7 @@ fn render_scenes(
     _frame: f32,
     _scene_filter: Option<&str>,
     _sheet_path: Option<&Path>,
+    _include_studio: bool,
 ) -> Result<()> {
     bail!(
         "headless PNG rendering requires the `render` feature: run with `cargo run --features render -- render <file.gr> --out <dir>`"
@@ -575,9 +819,10 @@ fn print_usage() {
            rndr-script run <file.gr> [--scene <name>] [--width W] [--height H]   Launch interactive playable desktop window (alias: play)\n  \
            rndr-script check <file.gr>                                           Validate syntax + lower all 17 rndr capabilities\n  \
            rndr-script ir <file.gr>                                              Emit portable grapheme-ext/1 JSON IR\n  \
-           rndr-script build <file.gr> [--out <dir>]                             Export real rndr artifacts (.glb, .bundle.json, .hud.json, .world.json, .material.json, .canvas.json, .scene.json, .md, .app.json)\n  \
-           rndr-script render <file.gr> [--out <dir>] [--scene S] [--sheet P]    Headlessly render scene3d declarations to PNG\n  \
+           rndr-script build <file.gr> [--out <dir>]                             Export complete .glb scenes/characters/assets/env_kit + JSON manifests\n  \
+           rndr-script render <file.gr> [--out <dir>] [--scene S] [--studio]     Headlessly render scene3d (or studio turntable QA shots for character/asset) to PNG\n  \
            rndr-script catalog                                                   Emit compiled grapheme-syntax/1 SyntaxCatalog JSON\n  \
+           rndr-script sliders [--json]                                          List all valid character anatomy & facial sculpt sliders\n  \
            rndr-script version                                                   Print version\n\n\
          INTERACTIVE CONTROLS (in `run` / `play`):\n  \
            Left-click        Move party formation to terrain/dock point\n  \
