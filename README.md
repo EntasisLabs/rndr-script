@@ -279,7 +279,7 @@ rndr-script catalog
 
 ### Building from Source (Optional)
 
-Requires Rust 1.95+ (and `libxkbcommon-dev` on Linux when building with `--features render`):
+Requires Rust 1.95+ (and `libfontconfig1-dev libxkbcommon-dev pkg-config` on Linux when building with `--features render`):
 
 ```bash
 # Headless validation, asset building, and tests (zero GPU/display required)
