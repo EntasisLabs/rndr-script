@@ -261,8 +261,12 @@ syntax scene3d {
     at_most_one mist
     clause clutter block ClutterBlock
     clause probe <name: String> <kind: sky_ground | interior_box> block ProbeSpec
-    clause light <name: String> <kind: point | spot> at <x: Float> <y: Float> <z: Float> block LightSpec
-    clause emitter <name: String> <kind: fire | sparks> at <x: Float> <y: Float> <z: Float> block EmitterSpec?
+    clause rain block RainSpec?
+    at_most_one rain
+    clause mirror block MirrorSpec?
+    at_most_one mirror
+    clause light <name: String> <kind: point | spot | area> at <x: Float> <y: Float> <z: Float> block LightSpec
+    clause emitter <name: String> <kind: fire | sparks | smoke | steam | snow | magic> at <x: Float> <y: Float> <z: Float> block EmitterSpec?
     clause decal <kind: dirt | moss | wear | cracked_stone | puddle | selection_ring | move_marker | area_indicator> at <x: Float> <y: Float> <z: Float> block DecalSpec?
     clause spline_road <name: String> block SplineRoadBlock
     clause spline_stairs <name: String> block SplineStairsBlock
@@ -275,7 +279,7 @@ syntax scene3d {
     clause place_hero <name: String> <archetype: knight | ranger | mage | rogue | coastal_raider> at <x: Float> <y: Float> <z: Float> block PlaceHeroSpec?
     clause place_character <name: String> <character: String> at <x: Float> <y: Float> <z: Float> block PlaceModelSpec?
     clause place_asset <name: String> <asset: String> at <x: Float> <y: Float> <z: Float> block PlaceModelSpec?
-    clause object <name: String> <kind: cube | sphere | cylinder | plane> block Object3d
+    clause object <name: String> <kind: cube | sphere | cylinder | plane | outline> block Object3d
     unique (name)
 }
 
@@ -302,6 +306,39 @@ block PostFxSpec {
     prop dof_focus_distance: Float?
     prop dof_aperture: Float?
     prop dof_max_blur: Float?
+    prop motion_blur: Float?
+    prop chromatic_aberration: Float?
+    prop film_grain: Float?
+    prop temperature: Float?
+    prop tint: Float?
+    prop lift: Call?
+    prop gamma: Call?
+    prop gain: Call?
+}
+
+block RainSpec {
+    prop drops: Int(0..=40000)?
+    prop x: Float?
+    prop z: Float?
+    prop width: Float?
+    prop height: Float?
+    prop depth: Float?
+    prop length: Float?
+    prop thickness: Float?
+    prop color: String?
+    prop opacity: Float?
+    prop slant: Float?
+    prop splashes: Int(0..=10000)?
+    prop ground: Float?
+    prop seed: Int(0..=9999999)?
+}
+
+block MirrorSpec {
+    prop level: Float?
+    prop strength: Float?
+    prop ripples: Float?
+    prop max_roughness: Float?
+    prop samples: Int(1..=256)?
 }
 
 block SceneTerrainSpec {
@@ -450,7 +487,10 @@ block DecalSpec {
     prop sx: Float?
     prop sy: Float?
     prop sz: Float?
+    prop facing: up | down | front | back | left | right?
+    prop rx: Float?
     prop ry: Float?
+    prop rz: Float?
     prop radius: Float?
     prop color: String?
     prop opacity: Float?
@@ -667,11 +707,30 @@ block LightSpec {
     prop dz: Float?
     prop inner_cone: Float?
     prop outer_cone: Float?
+    prop width: Float?
+    prop height: Float?
     prop on_terrain: Bool?
 }
 
 block EmitterSpec {
     prop rate: Float?
+    prop burst: Int(0..=2000)?
+    prop max_particles: Int(1..=20000)?
+    prop lifetime: Float?
+    prop speed: Float?
+    prop size: Float?
+    prop extent: Float?
+    prop dx: Float?
+    prop dy: Float?
+    prop dz: Float?
+    prop gravity: Float?
+    prop drag: Float?
+    prop turbulence: Float?
+    prop floor: Float?
+    prop color: String?
+    prop opacity: Float?
+    prop glow: Float?
+    prop seed: Int(0..=9999999)?
     prop steps: Int(1..=600)?
     prop on_terrain: Bool?
 }
@@ -682,6 +741,10 @@ block PlaceModelSpec {
     prop ring_color: String?
     prop ring_radius: Float?
     prop on_terrain: Bool?
+    prop pose: rest | idle | walk | run | jump | punch | kick | spin | slash | slam | block | hurt | cheer?
+    prop pose_phase: Float?
+    prop umbrella: String?
+    prop umbrella_opacity: Float?
 }
 
 block TaaSpec {
@@ -699,6 +762,8 @@ block CloudsSpec {
     prop top_altitude: Float?
     prop detail_scale: Float?
     prop silver_lining: Float?
+    prop ambient_color: String?
+    prop sun_color: String?
 }
 
 block MistSpec {
@@ -750,8 +815,21 @@ block Object3d {
     prop ry: Float?
     prop rz: Float?
     prop color: String?
-    prop surface: cobblestone | wood_planks | brick_wall | rusted_iron | brushed_metal?
+    prop surface: cobblestone | wood_planks | brick_wall | rusted_iron | brushed_metal | asphalt | concrete | plaster | ceramic_tile | pavers | corrugated_metal | roller_shutter | painted_metal?
     prop material: String?
+    prop texture_size: Int(16..=4096)?
+    prop tile: Float?
+    prop wetness: Float?
+    prop grime: Float?
+    prop tint: String?
+    prop canvas: String?
+    prop canvas_face: front | back | left | right | top | bottom | front_back | left_right | sides | all?
+    prop cast_light: Float?
+    prop cast_range: Float?
+    prop bevel: Float?
+    prop make: standing | lying | spun?
+    prop thickness: Float?
+    prop soft: Float?
     prop metallic: Float?
     prop roughness: Float?
     prop glow: Float?
@@ -762,6 +840,12 @@ block Object3d {
     prop role: solid | scenery | loose | coin | danger | goal | checkpoint | door | enemy | hero?
 
     clause keyframe <frame: Int(0..=100000)> <x: Float> <y: Float> <z: Float>
+    clause corner <x: Float> <y: Float> block OutlineCorner?
+    clause hole_corner <hole: Int(0..=31)> <x: Float> <y: Float> block OutlineCorner?
+}
+
+block OutlineCorner {
+    prop round: Float?
 }
 
 // ── 8. 2D/2.5D/3D Anime & Cutscene Animation (`rndr_animation`) ─────────────
@@ -945,6 +1029,87 @@ block MatLayer {
     prop seed: Int(0..=1000000)?
 }
 
+// ── 12b. 2D Artwork Baked Onto 3D Faces (`rndr_motion::PaintCanvas3d`) ───────
+
+syntax canvas3d {
+    prop width: Float?
+    prop height: Float?
+    prop resolution: Float?
+    prop background: String?
+    prop background_to: String?
+    prop roughness: Float?
+    prop metallic: Float?
+    prop font: String?
+
+    clause rect <x: Float> <y: Float> <w: Float> <h: Float> block CanvasPaint?
+    clause circle <x: Float> <y: Float> <radius: Float> block CanvasPaint?
+    clause line <x0: Float> <y0: Float> <x1: Float> <y1: Float> block CanvasPaint?
+    clause text <text: String> at <x: Float> <y: Float> block CanvasText?
+    clause image <path: String> block CanvasRegion?
+    clause windows <columns: Int(1..=200)> <rows: Int(1..=200)> block CanvasWindows?
+    clause shelves <rows: Int(1..=40)> block CanvasRegion?
+    clause grime <amount: Float> block CanvasGrime?
+}
+
+block CanvasPaint {
+    prop color: String?
+    prop to_color: String?
+    prop opacity: Float?
+    prop round: Float?
+    prop stroke: Float?
+    prop neon: Float?
+    prop blur: Float?
+    prop rotate: Float?
+    prop roughness: Float?
+    prop metallic: Float?
+    prop height: Float?
+}
+
+block CanvasText {
+    prop size: Float?
+    prop font: String?
+    prop weight: Int(100..=900)?
+    prop spacing: Float?
+    prop align: start | center | end?
+    prop vertical: Bool?
+    prop color: String?
+    prop to_color: String?
+    prop opacity: Float?
+    prop stroke: Float?
+    prop neon: Float?
+    prop blur: Float?
+    prop rotate: Float?
+    prop roughness: Float?
+    prop metallic: Float?
+    prop height: Float?
+}
+
+block CanvasRegion {
+    prop x: Float?
+    prop y: Float?
+    prop w: Float?
+    prop h: Float?
+    prop opacity: Float?
+    prop seed: Int(0..=9999999)?
+}
+
+block CanvasWindows {
+    prop x: Float?
+    prop y: Float?
+    prop w: Float?
+    prop h: Float?
+    prop lit: Float?
+    prop warmth: Float?
+    prop frame_color: String?
+    prop fill_x: Float?
+    prop fill_y: Float?
+    prop seed: Int(0..=9999999)?
+}
+
+block CanvasGrime {
+    prop seed: Int(0..=9999999)?
+}
+
 // ── 13. 7-Stage 3D Asset Production Pipeline (`rndr_pipeline::recipe`) ───────
 
 syntax asset {
@@ -963,6 +1128,7 @@ syntax asset {
     prop max_ray_distance: Float?
     prop dilation_px: Int(0..=32)?
     prop material: String?
+    prop glow: Float?
     prop rig: none | biped | quadruped | winged_dragon | serpentine | asymmetric_mech?
     prop lod_ratios: Call?
     prop streaming_bundle: Bool?
@@ -1006,6 +1172,8 @@ block ProfilePt {
 }
 
 block PolyShape {
+    prop width: Float?
+    prop depth: Float?
     prop sx: Float?
     prop sy: Float?
     prop sz: Float?
@@ -1036,6 +1204,8 @@ block PolyModifier {
 }
 
 block KitbashPartSpec {
+    prop width: Float?
+    prop depth: Float?
     prop parent: String?
     prop x: Float?
     prop y: Float?

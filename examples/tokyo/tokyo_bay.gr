@@ -1,0 +1,1220 @@
+// Tokyo Bay from the water, at 1 unit = 10 m.
+// Written by generate.py. Render it with:
+//   rndr-script render tokyo_bay.gr --width 3840 --height 2160
+
+canvas3d Block0 {
+    width: 240.0 height: 816.0 resolution: 1.6 font: "Noto Sans CJK JP" background: "#1a1c24" roughness: 0.35
+    windows 8 24 { lit: 0.55 warmth: 0.1 seed: 40 fill_x: 0.94 fill_y: 0.66 frame_color: "#15171d" }
+}
+canvas3d Block1 {
+    width: 180.0 height: 612.0 resolution: 1.6 font: "Noto Sans CJK JP" background: "#1a1c24" roughness: 0.35
+    windows 6 18 { lit: 0.38 warmth: 0.85 seed: 41 fill_x: 0.62 fill_y: 0.5 frame_color: "#15171d" }
+}
+canvas3d Block2 {
+    width: 300.0 height: 1020.0 resolution: 1.6 font: "Noto Sans CJK JP" background: "#1a1c24" roughness: 0.35
+    windows 10 30 { lit: 0.62 warmth: 0.05 seed: 42 fill_x: 0.94 fill_y: 0.66 frame_color: "#15171d" }
+}
+canvas3d Block3 {
+    width: 210.0 height: 748.0 resolution: 1.6 font: "Noto Sans CJK JP" background: "#1a1c24" roughness: 0.35
+    windows 7 22 { lit: 0.34 warmth: 0.7 seed: 43 fill_x: 0.62 fill_y: 0.5 frame_color: "#15171d" }
+}
+canvas3d Block4 {
+    width: 150.0 height: 544.0 resolution: 1.6 font: "Noto Sans CJK JP" background: "#1a1c24" roughness: 0.35
+    windows 5 16 { lit: 0.45 warmth: 0.9 seed: 44 fill_x: 0.62 fill_y: 0.5 frame_color: "#15171d" }
+}
+canvas3d Block5 {
+    width: 360.0 height: 884.0 resolution: 1.6 font: "Noto Sans CJK JP" background: "#1a1c24" roughness: 0.35
+    windows 12 26 { lit: 0.5 warmth: 0.2 seed: 45 fill_x: 0.94 fill_y: 0.66 frame_color: "#15171d" }
+}
+canvas3d Block6 {
+    width: 270.0 height: 1156.0 resolution: 1.6 font: "Noto Sans CJK JP" background: "#1a1c24" roughness: 0.35
+    windows 9 34 { lit: 0.58 warmth: 0.3 seed: 46 fill_x: 0.94 fill_y: 0.66 frame_color: "#15171d" }
+}
+canvas3d Block7 {
+    width: 180.0 height: 680.0 resolution: 1.6 font: "Noto Sans CJK JP" background: "#1a1c24" roughness: 0.35
+    windows 6 20 { lit: 0.3 warmth: 0.95 seed: 47 fill_x: 0.62 fill_y: 0.5 frame_color: "#15171d" }
+}
+canvas3d Block8 {
+    width: 330.0 height: 952.0 resolution: 1.6 font: "Noto Sans CJK JP" background: "#1a1c24" roughness: 0.35
+    windows 11 28 { lit: 0.66 warmth: 0.0 seed: 48 fill_x: 0.94 fill_y: 0.66 frame_color: "#15171d" }
+}
+
+
+
+scene3d TokyoBay {
+    sky: night
+    floor: none
+    tonemap: aces
+    ao: 0.9
+    taa { enabled: true }
+    exposure: 0.45
+    sun { dx: 0.2 dy: -1.0 dz: -0.4 color: "#8f9cff" intensity: 0.10 ambient: 0.35 }
+    camera { yaw: 0.07 pitch: -0.105 distance: 56.4 fov: 33.0 tx: -1.2 ty: 7.6 tz: -50.0 }
+    fog { density: 0.0065 height_falloff: 0.03 inscattering: 0.3 color: "#4a3448" }
+    post_fx { vignette: 0.30 film_grain: 0.015 contrast: 1.05 saturation: 1.06 }
+    mirror { strength: 1.6 ripples: 1.0 samples: 96 }
+    object "o1" cube { x: 0.0 y: -0.05 z: -20.0 sx: 170.0 sy: 0.1 sz: 60.0 color: "#05080e" roughness: 0.05 }
+    object "o2" cube { x: 0.0 y: 0.16 z: -51.0 sx: 170.0 sy: 0.32 sz: 3.0 color: "#15161a" roughness: 0.8 }
+    object "o3" cube { x: -37.3228 y: 1.9928 z: -52.2302 sx: 2.8344 sy: 3.9856 sz: 2.2675 canvas: "Block8" canvas_face: sides color: "#1a1c24" glow: 0.72 roughness: 0.35 }
+    object "o4" cube { x: -37.0394 y: 4.1856 z: -52.2302 sx: 1.1337 sy: 0.5 sz: 0.8503 color: "#1b1d25" roughness: 0.6 }
+    object "o5" cube { x: -34.4084 y: 1.7735 z: -52.3964 sx: 2.5984 sy: 3.5469 sz: 2.0787 canvas: "Block1" canvas_face: sides color: "#1a1c24" glow: 1.0 roughness: 0.35 }
+    object "o6" cube { x: -34.1485 y: 3.7469 z: -52.3964 sx: 1.0394 sy: 0.5 sz: 0.7795 color: "#1b1d25" roughness: 0.6 }
+    object "o7" cube { x: -32.686 y: 0.953 z: -55.0027 sx: 3.2027 sy: 1.9059 sz: 2.5621 canvas: "Block3" canvas_face: sides color: "#1a1c24" glow: 1.03 roughness: 0.35 }
+    object "o8" cube { x: -32.3658 y: 2.1059 z: -55.0027 sx: 1.2811 sy: 0.5 sz: 0.9608 color: "#1b1d25" roughness: 0.6 }
+    object "o9" cube { x: -29.3268 y: 1.3842 z: -52.9523 sx: 2.1731 sy: 2.7683 sz: 1.7385 canvas: "Block1" canvas_face: sides color: "#1a1c24" glow: 0.81 roughness: 0.35 }
+    object "o10" cube { x: -29.1095 y: 2.9683 z: -52.9523 sx: 0.8692 sy: 0.5 sz: 0.6519 color: "#1b1d25" roughness: 0.6 }
+    object "o11" cube { x: -27.8823 y: 0.8027 z: -52.5144 sx: 2.8262 sy: 1.6053 sz: 2.2609 canvas: "Block3" canvas_face: sides color: "#1a1c24" glow: 1.32 roughness: 0.35 }
+    object "o12" cube { x: -27.5997 y: 1.8053 z: -52.5144 sx: 1.1305 sy: 0.5 sz: 0.8479 color: "#1b1d25" roughness: 0.6 }
+    object "o13" cube { x: -25.2213 y: 1.0497 z: -54.7454 sx: 3.3402 sy: 2.0995 sz: 2.6722 canvas: "Block3" canvas_face: sides color: "#1a1c24" glow: 1.13 roughness: 0.35 }
+    object "o14" cube { x: -24.8872 y: 2.2995 z: -54.7454 sx: 1.3361 sy: 0.5 sz: 1.0021 color: "#1b1d25" roughness: 0.6 }
+    object "o15" cube { x: -22.5605 y: 2.2115 z: -53.2374 sx: 2.9167 sy: 4.4229 sz: 2.3334 canvas: "Block6" canvas_face: sides color: "#1a1c24" glow: 0.94 roughness: 0.35 }
+    object "o16" cube { x: -22.2689 y: 4.6229 z: -53.2374 sx: 1.1667 sy: 0.5 sz: 0.875 color: "#1b1d25" roughness: 0.6 }
+    object "o17" cube { x: -20.0211 y: 1.0186 z: -55.7394 sx: 2.4418 sy: 2.0371 sz: 1.9534 canvas: "Block4" canvas_face: sides color: "#1a1c24" glow: 1.35 roughness: 0.35 }
+    object "o18" cube { x: -19.7769 y: 2.2371 z: -55.7394 sx: 0.9767 sy: 0.5 sz: 0.7325 color: "#1b1d25" roughness: 0.6 }
+    object "o19" cube { x: -16.7503 y: 1.8615 z: -55.7359 sx: 2.7792 sy: 3.723 sz: 2.2234 canvas: "Block5" canvas_face: sides color: "#1a1c24" glow: 1.35 roughness: 0.35 }
+    object "o20" cube { x: -16.4724 y: 3.923 z: -55.7359 sx: 1.1117 sy: 0.5 sz: 0.8338 color: "#1b1d25" roughness: 0.6 }
+    object "o21" cube { x: -14.5874 y: 1.5218 z: -53.1813 sx: 2.6211 sy: 3.0437 sz: 2.0969 canvas: "Block0" canvas_face: sides color: "#1a1c24" glow: 0.9 roughness: 0.35 }
+    object "o22" cube { x: -14.3253 y: 3.2437 z: -53.1813 sx: 1.0484 sy: 0.5 sz: 0.7863 color: "#1b1d25" roughness: 0.6 }
+    object "o23" cube { x: -3.3677 y: 1.4792 z: -53.169 sx: 2.4645 sy: 2.9585 sz: 1.9716 canvas: "Block3" canvas_face: sides color: "#1a1c24" glow: 0.8 roughness: 0.35 }
+    object "o24" cube { x: -3.1212 y: 3.1585 z: -53.169 sx: 0.9858 sy: 0.5 sz: 0.7394 color: "#1b1d25" roughness: 0.6 }
+    object "o25" cube { x: -0.8016 y: 1.4933 z: -53.95 sx: 2.2691 sy: 2.9866 sz: 1.8153 canvas: "Block8" canvas_face: sides color: "#1a1c24" glow: 0.9 roughness: 0.35 }
+    object "o26" cube { x: -0.5747 y: 3.1866 z: -53.95 sx: 0.9077 sy: 0.5 sz: 0.6807 color: "#1b1d25" roughness: 0.6 }
+    object "o27" cube { x: 1.44 y: 1.9715 z: -54.5308 sx: 2.5943 sy: 3.943 sz: 2.0754 canvas: "Block4" canvas_face: sides color: "#1a1c24" glow: 0.73 roughness: 0.35 }
+    object "o28" cube { x: 1.6995 y: 4.143 z: -54.5308 sx: 1.0377 sy: 0.5 sz: 0.7783 color: "#1b1d25" roughness: 0.6 }
+    object "o29" cube { x: 3.2622 y: 1.3111 z: -53.5567 sx: 3.3187 sy: 2.6222 sz: 2.655 canvas: "Block2" canvas_face: sides color: "#1a1c24" glow: 0.97 roughness: 0.35 }
+    object "o30" cube { x: 3.5941 y: 2.8222 z: -53.5567 sx: 1.3275 sy: 0.5 sz: 0.9956 color: "#1b1d25" roughness: 0.6 }
+    object "o31" cube { x: 6.5704 y: 1.2687 z: -54.7328 sx: 3.2863 sy: 2.5374 sz: 2.629 canvas: "Block2" canvas_face: sides color: "#1a1c24" glow: 1.34 roughness: 0.35 }
+    object "o32" cube { x: 6.8991 y: 2.7374 z: -54.7328 sx: 1.3145 sy: 0.5 sz: 0.9859 color: "#1b1d25" roughness: 0.6 }
+    object "o33" cube { x: 9.445 y: 1.264 z: -54.0648 sx: 2.8402 sy: 2.5279 sz: 2.2722 canvas: "Block0" canvas_face: sides color: "#1a1c24" glow: 0.76 roughness: 0.35 }
+    object "o34" cube { x: 9.729 y: 2.7279 z: -54.0648 sx: 1.1361 sy: 0.5 sz: 0.8521 color: "#1b1d25" roughness: 0.6 }
+    object "o35" cube { x: 12.3608 y: 0.8477 z: -53.0378 sx: 2.801 sy: 1.6955 sz: 2.2408 canvas: "Block5" canvas_face: sides color: "#1a1c24" glow: 1.36 roughness: 0.35 }
+    object "o36" cube { x: 12.6409 y: 1.8955 z: -53.0378 sx: 1.1204 sy: 0.5 sz: 0.8403 color: "#1b1d25" roughness: 0.6 }
+    object "o37" cube { x: 14.1779 y: 0.8836 z: -52.3357 sx: 2.5835 sy: 1.7671 sz: 2.0668 canvas: "Block0" canvas_face: sides color: "#1a1c24" glow: 1.34 roughness: 0.35 }
+    object "o38" cube { x: 14.4363 y: 1.9671 z: -52.3357 sx: 1.0334 sy: 0.5 sz: 0.775 color: "#1b1d25" roughness: 0.6 }
+    object "o39" cube { x: 16.443 y: 2.272 z: -53.7438 sx: 2.4013 sy: 4.5439 sz: 1.921 canvas: "Block2" canvas_face: sides color: "#1a1c24" glow: 1.2 roughness: 0.35 }
+    object "o40" cube { x: 16.6831 y: 4.7439 z: -53.7438 sx: 0.9605 sy: 0.5 sz: 0.7204 color: "#1b1d25" roughness: 0.6 }
+    object "o41" cube { x: 18.8863 y: 1.4518 z: -55.403 sx: 3.082 sy: 2.9037 sz: 2.4656 canvas: "Block6" canvas_face: sides color: "#1a1c24" glow: 0.94 roughness: 0.35 }
+    object "o42" cube { x: 19.1945 y: 3.1037 z: -55.403 sx: 1.2328 sy: 0.5 sz: 0.9246 color: "#1b1d25" roughness: 0.6 }
+    object "o43" cube { x: 22.8789 y: 2.0784 z: -52.096 sx: 2.5797 sy: 4.1568 sz: 2.0638 canvas: "Block7" canvas_face: sides color: "#1a1c24" glow: 1.47 roughness: 0.35 }
+    object "o44" cube { x: 23.1369 y: 4.3568 z: -52.096 sx: 1.0319 sy: 0.5 sz: 0.7739 color: "#1b1d25" roughness: 0.6 }
+    object "o45" cube { x: 24.4156 y: 1.2111 z: -54.1197 sx: 2.9333 sy: 2.4221 sz: 2.3466 canvas: "Block2" canvas_face: sides color: "#1a1c24" glow: 0.79 roughness: 0.35 }
+    object "o46" cube { x: 24.7089 y: 2.6221 z: -54.1197 sx: 1.1733 sy: 0.5 sz: 0.88 color: "#1b1d25" roughness: 0.6 }
+    object "o47" cube { x: 27.3495 y: 1.0691 z: -52.2514 sx: 3.1331 sy: 2.1382 sz: 2.5065 canvas: "Block5" canvas_face: sides color: "#1a1c24" glow: 0.84 roughness: 0.35 }
+    object "o48" cube { x: 27.6628 y: 2.3382 z: -52.2514 sx: 1.2532 sy: 0.5 sz: 0.9399 color: "#1b1d25" roughness: 0.6 }
+    object "o49" cube { x: 29.9237 y: 1.6222 z: -53.9887 sx: 2.6378 sy: 3.2443 sz: 2.1102 canvas: "Block1" canvas_face: sides color: "#1a1c24" glow: 1.33 roughness: 0.35 }
+    object "o50" cube { x: 30.1875 y: 3.4443 z: -53.9887 sx: 1.0551 sy: 0.5 sz: 0.7913 color: "#1b1d25" roughness: 0.6 }
+    object "o51" cube { x: 32.8036 y: 1.796 z: -52.9614 sx: 3.0623 sy: 3.5921 sz: 2.4499 canvas: "Block5" canvas_face: sides color: "#1a1c24" glow: 1.15 roughness: 0.35 }
+    object "o52" cube { x: 33.1098 y: 3.7921 z: -52.9614 sx: 1.2249 sy: 0.5 sz: 0.9187 color: "#1b1d25" roughness: 0.6 }
+    object "o53" cube { x: 35.623 y: 1.1973 z: -52.0762 sx: 2.9025 sy: 2.3946 sz: 2.322 canvas: "Block4" canvas_face: sides color: "#1a1c24" glow: 1.47 roughness: 0.35 }
+    object "o54" cube { x: 35.9132 y: 2.5946 z: -52.0762 sx: 1.161 sy: 0.5 sz: 0.8707 color: "#1b1d25" roughness: 0.6 }
+    object "o55" cube { x: 37.1987 y: 2.0777 z: -54.1028 sx: 2.4101 sy: 4.1555 sz: 1.9281 canvas: "Block4" canvas_face: sides color: "#1a1c24" glow: 0.96 roughness: 0.35 }
+    object "o56" cube { x: 37.4397 y: 4.3555 z: -54.1028 sx: 0.964 sy: 0.5 sz: 0.723 color: "#1b1d25" roughness: 0.6 }
+    object "o57" cube { x: -47.6451 y: 3.251 z: -61.3054 sx: 2.6802 sy: 6.5021 sz: 2.1442 canvas: "Block5" canvas_face: sides color: "#1a1c24" glow: 0.98 roughness: 0.35 }
+    object "o58" cube { x: -47.3771 y: 6.7021 z: -61.3054 sx: 1.0721 sy: 0.5 sz: 0.8041 color: "#1b1d25" roughness: 0.6 }
+    object "o59" cube { x: -43.0376 y: 4.2346 z: -62.5998 sx: 3.3247 sy: 8.4691 sz: 2.6597 canvas: "Block2" canvas_face: sides color: "#1a1c24" glow: 1.4 roughness: 0.35 }
+    object "o60" cube { x: -42.7052 y: 8.6691 z: -62.5998 sx: 1.3299 sy: 0.5 sz: 0.9974 color: "#1b1d25" roughness: 0.6 }
+    object "o61" sphere { x: -44.434 y: 8.5891 z: -61.27 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o62" sphere { x: -41.6413 y: 8.5891 z: -61.27 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o63" cube { x: -38.889 y: 4.6195 z: -61.9274 sx: 3.4017 sy: 9.2391 sz: 2.7214 canvas: "Block8" canvas_face: sides color: "#1a1c24" glow: 1.48 roughness: 0.35 }
+    object "o64" cube { x: -38.5489 y: 9.4391 z: -61.9274 sx: 1.3607 sy: 0.5 sz: 1.0205 color: "#1b1d25" roughness: 0.6 }
+    object "o65" sphere { x: -40.3178 y: 9.3591 z: -60.5668 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o66" sphere { x: -37.4603 y: 9.3591 z: -60.5668 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o67" cube { x: -36.5968 y: 4.3116 z: -62.8686 sx: 2.5497 sy: 8.6231 sz: 2.0397 canvas: "Block1" canvas_face: sides color: "#1a1c24" glow: 1.28 roughness: 0.35 }
+    object "o68" cube { x: -36.3418 y: 8.8231 z: -62.8686 sx: 1.0199 sy: 0.5 sz: 0.7649 color: "#1b1d25" roughness: 0.6 }
+    object "o69" sphere { x: -37.6676 y: 8.7431 z: -61.8487 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o70" sphere { x: -35.5259 y: 8.7431 z: -61.8487 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o71" cube { x: -33.3814 y: 4.0911 z: -61.6766 sx: 3.4748 sy: 8.1822 sz: 2.7799 canvas: "Block6" canvas_face: sides color: "#1a1c24" glow: 0.94 roughness: 0.35 }
+    object "o72" cube { x: -33.0339 y: 8.3822 z: -61.6766 sx: 1.3899 sy: 0.5 sz: 1.0424 color: "#1b1d25" roughness: 0.6 }
+    object "o73" sphere { x: -34.8408 y: 8.3022 z: -60.2867 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o74" sphere { x: -31.9219 y: 8.3022 z: -60.2867 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o75" cube { x: -28.2375 y: 2.5621 z: -60.0159 sx: 3.1666 sy: 5.1242 sz: 2.5333 canvas: "Block3" canvas_face: sides color: "#1a1c24" glow: 0.83 roughness: 0.35 }
+    object "o76" cube { x: -27.9209 y: 5.3242 z: -60.0159 sx: 1.2666 sy: 0.5 sz: 0.95 color: "#1b1d25" roughness: 0.6 }
+    object "o77" cube { x: -25.0805 y: 2.4071 z: -61.2562 sx: 2.9715 sy: 4.8142 sz: 2.3772 canvas: "Block0" canvas_face: sides color: "#1a1c24" glow: 1.49 roughness: 0.35 }
+    object "o78" cube { x: -24.7833 y: 5.0142 z: -61.2562 sx: 1.1886 sy: 0.5 sz: 0.8914 color: "#1b1d25" roughness: 0.6 }
+    object "o79" cube { x: -22.5057 y: 4.4254 z: -63.5567 sx: 3.9088 sy: 8.8509 sz: 3.127 canvas: "Block2" canvas_face: sides color: "#1a1c24" glow: 1.09 roughness: 0.35 }
+    object "o80" cube { x: -22.1148 y: 9.0509 z: -63.5567 sx: 1.5635 sy: 0.5 sz: 1.1726 color: "#1b1d25" roughness: 0.6 }
+    object "o81" sphere { x: -24.1474 y: 8.9709 z: -61.9932 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o82" sphere { x: -20.864 y: 8.9709 z: -61.9932 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o83" cube { x: -18.3322 y: 2.8033 z: -61.3499 sx: 3.1581 sy: 5.6066 sz: 2.5265 canvas: "Block1" canvas_face: sides color: "#1a1c24" glow: 1.17 roughness: 0.35 }
+    object "o84" cube { x: -18.0164 y: 5.8066 z: -61.3499 sx: 1.2632 sy: 0.5 sz: 0.9474 color: "#1b1d25" roughness: 0.6 }
+    object "o85" cube { x: -13.6405 y: 1.752 z: -62.3785 sx: 2.6179 sy: 3.504 sz: 2.0943 canvas: "Block4" canvas_face: sides color: "#1a1c24" glow: 1.38 roughness: 0.35 }
+    object "o86" cube { x: -13.3787 y: 3.704 z: -62.3785 sx: 1.0471 sy: 0.5 sz: 0.7854 color: "#1b1d25" roughness: 0.6 }
+    object "o87" cube { x: -4.0622 y: 2.6358 z: -61.9494 sx: 3.1609 sy: 5.2717 sz: 2.5287 canvas: "Block4" canvas_face: sides color: "#1a1c24" glow: 1.47 roughness: 0.35 }
+    object "o88" cube { x: -3.7461 y: 5.4717 z: -61.9494 sx: 1.2644 sy: 0.5 sz: 0.9483 color: "#1b1d25" roughness: 0.6 }
+    object "o89" cube { x: -0.1762 y: 4.189 z: -61.4308 sx: 3.6282 sy: 8.3779 sz: 2.9026 canvas: "Block5" canvas_face: sides color: "#1a1c24" glow: 1.07 roughness: 0.35 }
+    object "o90" cube { x: 0.1866 y: 8.5779 z: -61.4308 sx: 1.4513 sy: 0.5 sz: 1.0885 color: "#1b1d25" roughness: 0.6 }
+    object "o91" sphere { x: -1.7 y: 8.4979 z: -59.9795 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o92" sphere { x: 1.3477 y: 8.4979 z: -59.9795 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o93" cube { x: 3.3743 y: 3.1811 z: -63.2034 sx: 2.4768 sy: 6.3622 sz: 1.9814 canvas: "Block2" canvas_face: sides color: "#1a1c24" glow: 1.19 roughness: 0.35 }
+    object "o94" cube { x: 3.622 y: 6.5622 z: -63.2034 sx: 0.9907 sy: 0.5 sz: 0.743 color: "#1b1d25" roughness: 0.6 }
+    object "o95" cube { x: 8.1161 y: 1.7528 z: -63.5683 sx: 2.8149 sy: 3.5057 sz: 2.252 canvas: "Block8" canvas_face: sides color: "#1a1c24" glow: 0.81 roughness: 0.35 }
+    object "o96" cube { x: 8.3976 y: 3.7057 z: -63.5683 sx: 1.126 sy: 0.5 sz: 0.8445 color: "#1b1d25" roughness: 0.6 }
+    object "o97" cube { x: 11.741 y: 2.8775 z: -62.2733 sx: 3.2993 sy: 5.7551 sz: 2.6394 canvas: "Block3" canvas_face: sides color: "#1a1c24" glow: 1.09 roughness: 0.35 }
+    object "o98" cube { x: 12.0709 y: 5.9551 z: -62.2733 sx: 1.3197 sy: 0.5 sz: 0.9898 color: "#1b1d25" roughness: 0.6 }
+    object "o99" cube { x: 14.9721 y: 2.9017 z: -60.5801 sx: 3.0385 sy: 5.8033 sz: 2.4308 canvas: "Block2" canvas_face: sides color: "#1a1c24" glow: 1.18 roughness: 0.35 }
+    object "o100" cube { x: 15.276 y: 6.0033 z: -60.5801 sx: 1.2154 sy: 0.5 sz: 0.9115 color: "#1b1d25" roughness: 0.6 }
+    object "o101" cube { x: 19.1956 y: 3.2389 z: -62.338 sx: 2.6561 sy: 6.4778 sz: 2.1249 canvas: "Block5" canvas_face: sides color: "#1a1c24" glow: 1.46 roughness: 0.35 }
+    object "o102" cube { x: 19.4612 y: 6.6778 z: -62.338 sx: 1.0624 sy: 0.5 sz: 0.7968 color: "#1b1d25" roughness: 0.6 }
+    object "o103" cube { x: 22.7132 y: 2.1799 z: -63.9049 sx: 2.739 sy: 4.3597 sz: 2.1912 canvas: "Block7" canvas_face: sides color: "#1a1c24" glow: 0.9 roughness: 0.35 }
+    object "o104" cube { x: 22.9871 y: 4.5597 z: -63.9049 sx: 1.0956 sy: 0.5 sz: 0.8217 color: "#1b1d25" roughness: 0.6 }
+    object "o105" cube { x: 24.6157 y: 2.9272 z: -62.0788 sx: 2.2736 sy: 5.8543 sz: 1.8188 canvas: "Block8" canvas_face: sides color: "#1a1c24" glow: 0.92 roughness: 0.35 }
+    object "o106" cube { x: 24.843 y: 6.0543 z: -62.0788 sx: 0.9094 sy: 0.5 sz: 0.6821 color: "#1b1d25" roughness: 0.6 }
+    object "o107" cube { x: 29.651 y: 2.487 z: -62.9292 sx: 3.8313 sy: 4.974 sz: 3.0651 canvas: "Block2" canvas_face: sides color: "#1a1c24" glow: 1.28 roughness: 0.35 }
+    object "o108" cube { x: 30.0341 y: 5.174 z: -62.9292 sx: 1.5325 sy: 0.5 sz: 1.1494 color: "#1b1d25" roughness: 0.6 }
+    object "o109" cube { x: 32.6498 y: 4.7274 z: -61.9271 sx: 2.7012 sy: 9.4549 sz: 2.1609 canvas: "Block1" canvas_face: sides color: "#1a1c24" glow: 0.71 roughness: 0.35 }
+    object "o110" cube { x: 32.9199 y: 9.6549 z: -61.9271 sx: 1.0805 sy: 0.5 sz: 0.8104 color: "#1b1d25" roughness: 0.6 }
+    object "o111" sphere { x: 31.5153 y: 9.5749 z: -60.8467 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o112" sphere { x: 33.7843 y: 9.5749 z: -60.8467 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o113" cube { x: 35.8223 y: 3.8741 z: -61.5457 sx: 2.4233 sy: 7.7482 sz: 1.9386 canvas: "Block8" canvas_face: sides color: "#1a1c24" glow: 0.72 roughness: 0.35 }
+    object "o114" cube { x: 36.0646 y: 7.9482 z: -61.5457 sx: 0.9693 sy: 0.5 sz: 0.727 color: "#1b1d25" roughness: 0.6 }
+    object "o115" cube { x: 40.3218 y: 4.1879 z: -63.4701 sx: 2.8126 sy: 8.3758 sz: 2.2501 canvas: "Block0" canvas_face: sides color: "#1a1c24" glow: 0.9 roughness: 0.35 }
+    object "o116" cube { x: 40.603 y: 8.5758 z: -63.4701 sx: 1.125 sy: 0.5 sz: 0.8438 color: "#1b1d25" roughness: 0.6 }
+    object "o117" sphere { x: 39.1405 y: 8.4958 z: -62.345 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o118" sphere { x: 41.5031 y: 8.4958 z: -62.345 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o119" cube { x: 44.4628 y: 4.4138 z: -61.8176 sx: 2.9968 sy: 8.8276 sz: 2.3974 canvas: "Block0" canvas_face: sides color: "#1a1c24" glow: 1.04 roughness: 0.35 }
+    object "o120" cube { x: 44.7624 y: 9.0276 z: -61.8176 sx: 1.1987 sy: 0.5 sz: 0.899 color: "#1b1d25" roughness: 0.6 }
+    object "o121" sphere { x: 43.2041 y: 8.9476 z: -60.6189 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o122" sphere { x: 45.7214 y: 8.9476 z: -60.6189 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o123" cube { x: 47.3918 y: 3.8171 z: -60.1869 sx: 3.6091 sy: 7.6341 sz: 2.8873 canvas: "Block7" canvas_face: sides color: "#1a1c24" glow: 1.39 roughness: 0.35 }
+    object "o124" cube { x: 47.7527 y: 7.8341 z: -60.1869 sx: 1.4436 sy: 0.5 sz: 1.0827 color: "#1b1d25" roughness: 0.6 }
+    object "o125" cube { x: -56.7088 y: 6.2411 z: -73.1216 sx: 4.1736 sy: 12.4821 sz: 3.3389 canvas: "Block4" canvas_face: sides color: "#1a1c24" glow: 1.07 roughness: 0.35 }
+    object "o126" cube { x: -56.2914 y: 12.6821 z: -73.1216 sx: 1.6694 sy: 0.5 sz: 1.2521 color: "#1b1d25" roughness: 0.6 }
+    object "o127" sphere { x: -58.4617 y: 12.6021 z: -71.4521 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o128" sphere { x: -54.9559 y: 12.6021 z: -71.4521 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o129" cube { x: -52.4761 y: 3.0153 z: -72.884 sx: 4.0092 sy: 6.0307 sz: 3.2074 canvas: "Block4" canvas_face: sides color: "#1a1c24" glow: 1.22 roughness: 0.35 }
+    object "o130" cube { x: -52.0751 y: 6.2307 z: -72.884 sx: 1.6037 sy: 0.5 sz: 1.2028 color: "#1b1d25" roughness: 0.6 }
+    object "o131" cube { x: -47.7354 y: 3.7859 z: -73.2191 sx: 3.4435 sy: 7.5718 sz: 2.7548 canvas: "Block7" canvas_face: sides color: "#1a1c24" glow: 1.48 roughness: 0.35 }
+    object "o132" cube { x: -47.391 y: 7.7718 z: -73.2191 sx: 1.3774 sy: 0.5 sz: 1.033 color: "#1b1d25" roughness: 0.6 }
+    object "o133" cube { x: -42.6908 y: 5.5717 z: -75.8058 sx: 3.5731 sy: 11.1434 sz: 2.8585 canvas: "Block3" canvas_face: sides color: "#1a1c24" glow: 0.91 roughness: 0.35 }
+    object "o134" cube { x: -42.3335 y: 11.3434 z: -75.8058 sx: 1.4293 sy: 0.5 sz: 1.0719 color: "#1b1d25" roughness: 0.6 }
+    object "o135" sphere { x: -44.1915 y: 11.2634 z: -74.3765 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o136" sphere { x: -41.1901 y: 11.2634 z: -74.3765 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o137" cube { x: -38.9978 y: 7.4753 z: -74.6678 sx: 2.6767 sy: 14.9506 sz: 2.1414 canvas: "Block6" canvas_face: sides color: "#1a1c24" glow: 1.48 roughness: 0.35 }
+    object "o138" cube { x: -38.7301 y: 15.1506 z: -74.6678 sx: 1.0707 sy: 0.5 sz: 0.803 color: "#1b1d25" roughness: 0.6 }
+    object "o139" sphere { x: -40.122 y: 15.0706 z: -73.5971 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o140" sphere { x: -37.8736 y: 15.0706 z: -73.5971 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o141" cube { x: -32.4701 y: 3.2322 z: -72.6317 sx: 4.4847 sy: 6.4645 sz: 3.5878 canvas: "Block3" canvas_face: sides color: "#1a1c24" glow: 1.19 roughness: 0.35 }
+    object "o142" cube { x: -32.0216 y: 6.6645 z: -72.6317 sx: 1.7939 sy: 0.5 sz: 1.3454 color: "#1b1d25" roughness: 0.6 }
+    object "o143" cube { x: -29.4212 y: 7.2505 z: -72.0238 sx: 4.1402 sy: 14.501 sz: 3.3122 canvas: "Block7" canvas_face: sides color: "#1a1c24" glow: 0.82 roughness: 0.35 }
+    object "o144" cube { x: -29.0072 y: 14.701 z: -72.0238 sx: 1.6561 sy: 0.5 sz: 1.2421 color: "#1b1d25" roughness: 0.6 }
+    object "o145" sphere { x: -31.1601 y: 14.621 z: -70.3677 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o146" sphere { x: -27.6823 y: 14.621 z: -70.3677 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o147" cube { x: -23.8437 y: 3.7656 z: -73.5104 sx: 3.717 sy: 7.5312 sz: 2.9736 canvas: "Block0" canvas_face: sides color: "#1a1c24" glow: 1.14 roughness: 0.35 }
+    object "o148" cube { x: -23.472 y: 7.7312 z: -73.5104 sx: 1.4868 sy: 0.5 sz: 1.1151 color: "#1b1d25" roughness: 0.6 }
+    object "o149" cube { x: -18.1847 y: 4.3294 z: -73.7156 sx: 3.8152 sy: 8.6588 sz: 3.0522 canvas: "Block1" canvas_face: sides color: "#1a1c24" glow: 1.29 roughness: 0.35 }
+    object "o150" cube { x: -17.8031 y: 8.8588 z: -73.7156 sx: 1.5261 sy: 0.5 sz: 1.1446 color: "#1b1d25" roughness: 0.6 }
+    object "o151" sphere { x: -19.7871 y: 8.7788 z: -72.1895 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o152" sphere { x: -16.5823 y: 8.7788 z: -72.1895 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o153" cube { x: -15.1956 y: 5.0504 z: -74.7417 sx: 4.2473 sy: 10.1009 sz: 3.3979 canvas: "Block7" canvas_face: sides color: "#1a1c24" glow: 1.09 roughness: 0.35 }
+    object "o154" cube { x: -14.7708 y: 10.3009 z: -74.7417 sx: 1.6989 sy: 0.5 sz: 1.2742 color: "#1b1d25" roughness: 0.6 }
+    object "o155" sphere { x: -16.9795 y: 10.2209 z: -73.0428 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o156" sphere { x: -13.4117 y: 10.2209 z: -73.0428 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o157" cube { x: -4.1613 y: 3.7178 z: -73.4746 sx: 2.6184 sy: 7.4355 sz: 2.0947 canvas: "Block8" canvas_face: sides color: "#1a1c24" glow: 0.93 roughness: 0.35 }
+    object "o158" cube { x: -3.8994 y: 7.6355 z: -73.4746 sx: 1.0474 sy: 0.5 sz: 0.7855 color: "#1b1d25" roughness: 0.6 }
+    object "o159" cube { x: 0.1413 y: 4.0478 z: -75.7473 sx: 4.3731 sy: 8.0956 sz: 3.4985 canvas: "Block3" canvas_face: sides color: "#1a1c24" glow: 0.9 roughness: 0.35 }
+    object "o160" cube { x: 0.5786 y: 8.2956 z: -75.7473 sx: 1.7492 sy: 0.5 sz: 1.3119 color: "#1b1d25" roughness: 0.6 }
+    object "o161" sphere { x: -1.6954 y: 8.2156 z: -73.998 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o162" sphere { x: 1.978 y: 8.2156 z: -73.998 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o163" cube { x: 4.7681 y: 3.6355 z: -75.0623 sx: 3.9941 sy: 7.2709 sz: 3.1953 canvas: "Block5" canvas_face: sides color: "#1a1c24" glow: 1.06 roughness: 0.35 }
+    object "o164" cube { x: 5.1675 y: 7.4709 z: -75.0623 sx: 1.5977 sy: 0.5 sz: 1.1982 color: "#1b1d25" roughness: 0.6 }
+    object "o165" cube { x: 8.3955 y: 3.0888 z: -74.6336 sx: 3.278 sy: 6.1776 sz: 2.6224 canvas: "Block0" canvas_face: sides color: "#1a1c24" glow: 0.77 roughness: 0.35 }
+    object "o166" cube { x: 8.7233 y: 6.3776 z: -74.6336 sx: 1.3112 sy: 0.5 sz: 0.9834 color: "#1b1d25" roughness: 0.6 }
+    object "o167" cube { x: 14.4261 y: 4.1333 z: -72.4923 sx: 2.7551 sy: 8.2666 sz: 2.2041 canvas: "Block7" canvas_face: sides color: "#1a1c24" glow: 1.47 roughness: 0.35 }
+    object "o168" cube { x: 14.7016 y: 8.4666 z: -72.4923 sx: 1.102 sy: 0.5 sz: 0.8265 color: "#1b1d25" roughness: 0.6 }
+    object "o169" sphere { x: 13.269 y: 8.3866 z: -71.3903 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o170" sphere { x: 15.5833 y: 8.3866 z: -71.3903 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o171" cube { x: 18.9669 y: 5.575 z: -74.4615 sx: 2.721 sy: 11.15 sz: 2.1768 canvas: "Block2" canvas_face: sides color: "#1a1c24" glow: 1.46 roughness: 0.35 }
+    object "o172" cube { x: 19.239 y: 11.35 z: -74.4615 sx: 1.0884 sy: 0.5 sz: 0.8163 color: "#1b1d25" roughness: 0.6 }
+    object "o173" sphere { x: 17.8241 y: 11.27 z: -73.3731 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o174" sphere { x: 20.1098 y: 11.27 z: -73.3731 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o175" cube { x: 24.4338 y: 6.5606 z: -75.6649 sx: 3.3581 sy: 13.1213 sz: 2.6865 canvas: "Block7" canvas_face: sides color: "#1a1c24" glow: 1.36 roughness: 0.35 }
+    object "o176" cube { x: 24.7696 y: 13.3213 z: -75.6649 sx: 1.3432 sy: 0.5 sz: 1.0074 color: "#1b1d25" roughness: 0.6 }
+    object "o177" sphere { x: 23.0234 y: 13.2413 z: -74.3217 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o178" sphere { x: 25.8442 y: 13.2413 z: -74.3217 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o179" cube { x: 28.6734 y: 4.6829 z: -75.0599 sx: 2.7847 sy: 9.3658 sz: 2.2278 canvas: "Block5" canvas_face: sides color: "#1a1c24" glow: 1.44 roughness: 0.35 }
+    object "o180" cube { x: 28.9519 y: 9.5658 z: -75.0599 sx: 1.1139 sy: 0.5 sz: 0.8354 color: "#1b1d25" roughness: 0.6 }
+    object "o181" sphere { x: 27.5038 y: 9.4858 z: -73.946 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o182" sphere { x: 29.843 y: 9.4858 z: -73.946 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o183" cube { x: 33.8784 y: 4.7962 z: -73.1091 sx: 3.9045 sy: 9.5923 sz: 3.1236 canvas: "Block5" canvas_face: sides color: "#1a1c24" glow: 1.22 roughness: 0.35 }
+    object "o184" cube { x: 34.2688 y: 9.7923 z: -73.1091 sx: 1.5618 sy: 0.5 sz: 1.1714 color: "#1b1d25" roughness: 0.6 }
+    object "o185" sphere { x: 32.2385 y: 9.7123 z: -71.5473 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o186" sphere { x: 35.5183 y: 9.7123 z: -71.5473 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o187" cube { x: 37.5714 y: 7.045 z: -73.93 sx: 4.1009 sy: 14.09 sz: 3.2807 canvas: "Block3" canvas_face: sides color: "#1a1c24" glow: 1.29 roughness: 0.35 }
+    object "o188" cube { x: 37.9815 y: 14.29 z: -73.93 sx: 1.6404 sy: 0.5 sz: 1.2303 color: "#1b1d25" roughness: 0.6 }
+    object "o189" sphere { x: 35.849 y: 14.21 z: -72.2897 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o190" sphere { x: 39.2938 y: 14.21 z: -72.2897 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o191" cube { x: 41.3387 y: 3.1575 z: -75.1904 sx: 3.2911 sy: 6.3151 sz: 2.6329 canvas: "Block0" canvas_face: sides color: "#1a1c24" glow: 1.09 roughness: 0.35 }
+    object "o192" cube { x: 41.6678 y: 6.5151 z: -75.1904 sx: 1.3164 sy: 0.5 sz: 0.9873 color: "#1b1d25" roughness: 0.6 }
+    object "o193" cube { x: 47.6567 y: 4.6555 z: -74.292 sx: 4.3635 sy: 9.3109 sz: 3.4908 canvas: "Block4" canvas_face: sides color: "#1a1c24" glow: 1.41 roughness: 0.35 }
+    object "o194" cube { x: 48.093 y: 9.5109 z: -74.292 sx: 1.7454 sy: 0.5 sz: 1.309 color: "#1b1d25" roughness: 0.6 }
+    object "o195" sphere { x: 45.824 y: 9.4309 z: -72.5467 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o196" sphere { x: 49.4893 y: 9.4309 z: -72.5467 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o197" cube { x: 51.7179 y: 5.2115 z: -75.601 sx: 3.7345 sy: 10.4229 sz: 2.9876 canvas: "Block2" canvas_face: sides color: "#1a1c24" glow: 1.22 roughness: 0.35 }
+    object "o198" cube { x: 52.0914 y: 10.6229 z: -75.601 sx: 1.4938 sy: 0.5 sz: 1.1204 color: "#1b1d25" roughness: 0.6 }
+    object "o199" sphere { x: 50.1494 y: 10.5429 z: -74.1072 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o200" sphere { x: 53.2864 y: 10.5429 z: -74.1072 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o201" cube { x: 57.6852 y: 7.1274 z: -74.1214 sx: 2.649 sy: 14.2547 sz: 2.1192 canvas: "Block8" canvas_face: sides color: "#1a1c24" glow: 0.9 roughness: 0.35 }
+    object "o202" cube { x: 57.9501 y: 14.4547 z: -74.1214 sx: 1.0596 sy: 0.5 sz: 0.7947 color: "#1b1d25" roughness: 0.6 }
+    object "o203" sphere { x: 56.5726 y: 14.3747 z: -73.0618 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o204" sphere { x: 58.7978 y: 14.3747 z: -73.0618 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o205" cube { x: -67.2185 y: 6.2223 z: -91.0593 sx: 3.4279 sy: 12.4446 sz: 2.7423 canvas: "Block7" canvas_face: sides color: "#1a1c24" glow: 1.42 roughness: 0.35 }
+    object "o206" cube { x: -66.8757 y: 12.6446 z: -91.0593 sx: 1.3712 sy: 0.5 sz: 1.0284 color: "#1b1d25" roughness: 0.6 }
+    object "o207" sphere { x: -68.6582 y: 12.5646 z: -89.6882 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o208" sphere { x: -65.7787 y: 12.5646 z: -89.6882 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o209" cube { x: -59.0928 y: 6.3964 z: -91.7644 sx: 3.5763 sy: 12.7928 sz: 2.8611 canvas: "Block0" canvas_face: sides color: "#1a1c24" glow: 1.24 roughness: 0.35 }
+    object "o210" cube { x: -58.7352 y: 12.9928 z: -91.7644 sx: 1.4305 sy: 0.5 sz: 1.0729 color: "#1b1d25" roughness: 0.6 }
+    object "o211" sphere { x: -60.5949 y: 12.9128 z: -90.3339 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o212" sphere { x: -57.5907 y: 12.9128 z: -90.3339 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o213" cube { x: -52.3965 y: 5.2075 z: -89.3257 sx: 3.8592 sy: 10.415 sz: 3.0874 canvas: "Block4" canvas_face: sides color: "#1a1c24" glow: 1.06 roughness: 0.35 }
+    object "o214" cube { x: -52.0106 y: 10.615 z: -89.3257 sx: 1.5437 sy: 0.5 sz: 1.1578 color: "#1b1d25" roughness: 0.6 }
+    object "o215" sphere { x: -54.0174 y: 10.535 z: -87.782 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o216" sphere { x: -50.7757 y: 10.535 z: -87.782 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o217" cube { x: -46.223 y: 4.7012 z: -89.1408 sx: 3.3447 sy: 9.4024 sz: 2.6757 canvas: "Block3" canvas_face: sides color: "#1a1c24" glow: 1.23 roughness: 0.35 }
+    object "o218" cube { x: -45.8886 y: 9.6024 z: -89.1408 sx: 1.3379 sy: 0.5 sz: 1.0034 color: "#1b1d25" roughness: 0.6 }
+    object "o219" sphere { x: -47.6278 y: 9.5224 z: -87.8029 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o220" sphere { x: -44.8183 y: 9.5224 z: -87.8029 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o221" cube { x: -40.518 y: 8.7403 z: -89.2779 sx: 4.183 sy: 17.4805 sz: 3.3464 canvas: "Block2" canvas_face: sides color: "#1a1c24" glow: 1.07 roughness: 0.35 }
+    object "o222" cube { x: -40.0997 y: 17.6805 z: -89.2779 sx: 1.6732 sy: 0.5 sz: 1.2549 color: "#1b1d25" roughness: 0.6 }
+    object "o223" sphere { x: -42.2749 y: 17.6005 z: -87.6047 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o224" sphere { x: -38.7611 y: 17.6005 z: -87.6047 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o225" cube { x: -35.1635 y: 8.8076 z: -91.3466 sx: 3.4406 sy: 17.6151 sz: 2.7525 canvas: "Block3" canvas_face: sides color: "#1a1c24" glow: 0.84 roughness: 0.35 }
+    object "o226" cube { x: -34.8195 y: 17.8151 z: -91.3466 sx: 1.3762 sy: 0.5 sz: 1.0322 color: "#1b1d25" roughness: 0.6 }
+    object "o227" sphere { x: -36.6086 y: 17.7351 z: -89.9704 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o228" sphere { x: -33.7185 y: 17.7351 z: -89.9704 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o229" cube { x: -31.6419 y: 8.1521 z: -89.0943 sx: 3.2755 sy: 16.3042 sz: 2.6204 canvas: "Block4" canvas_face: sides color: "#1a1c24" glow: 0.71 roughness: 0.35 }
+    object "o230" cube { x: -31.3143 y: 16.5042 z: -89.0943 sx: 1.3102 sy: 0.5 sz: 0.9826 color: "#1b1d25" roughness: 0.6 }
+    object "o231" sphere { x: -33.0176 y: 16.4242 z: -87.7841 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o232" sphere { x: -30.2662 y: 16.4242 z: -87.7841 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o233" cube { x: -22.9947 y: 6.961 z: -91.8202 sx: 2.9471 sy: 13.922 sz: 2.3577 canvas: "Block8" canvas_face: sides color: "#1a1c24" glow: 1.37 roughness: 0.35 }
+    object "o234" cube { x: -22.6999 y: 14.122 z: -91.8202 sx: 1.1788 sy: 0.5 sz: 0.8841 color: "#1b1d25" roughness: 0.6 }
+    object "o235" sphere { x: -24.2324 y: 14.042 z: -90.6414 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o236" sphere { x: -21.7569 y: 14.042 z: -90.6414 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o237" cube { x: -17.7653 y: 10.137 z: -89.1339 sx: 4.6707 sy: 20.2741 sz: 3.7366 canvas: "Block3" canvas_face: sides color: "#1a1c24" glow: 1.42 roughness: 0.35 }
+    object "o238" cube { x: -17.2982 y: 20.4741 z: -89.1339 sx: 1.8683 sy: 0.5 sz: 1.4012 color: "#1b1d25" roughness: 0.6 }
+    object "o239" sphere { x: -19.727 y: 20.3941 z: -87.2656 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o240" sphere { x: -15.8036 y: 20.3941 z: -87.2656 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o241" cube { x: -10.4313 y: 4.8226 z: -91.0261 sx: 3.9024 sy: 9.6451 sz: 3.1219 canvas: "Block0" canvas_face: sides color: "#1a1c24" glow: 1.1 roughness: 0.35 }
+    object "o242" cube { x: -10.0411 y: 9.8451 z: -91.0261 sx: 1.561 sy: 0.5 sz: 1.1707 color: "#1b1d25" roughness: 0.6 }
+    object "o243" sphere { x: -12.0703 y: 9.7651 z: -89.4652 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o244" sphere { x: -8.7924 y: 9.7651 z: -89.4652 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o245" cube { x: -7.6276 y: 9.5006 z: -90.2165 sx: 4.547 sy: 19.0011 sz: 3.6376 canvas: "Block0" canvas_face: sides color: "#1a1c24" glow: 1.4 roughness: 0.35 }
+    object "o246" cube { x: -7.1729 y: 19.2011 z: -90.2165 sx: 1.8188 sy: 0.5 sz: 1.3641 color: "#1b1d25" roughness: 0.6 }
+    object "o247" sphere { x: -9.5373 y: 19.1211 z: -88.3977 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o248" sphere { x: -5.7178 y: 19.1211 z: -88.3977 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o249" cube { x: -1.0998 y: 8.6744 z: -89.4378 sx: 4.9213 sy: 17.3488 sz: 3.937 canvas: "Block3" canvas_face: sides color: "#1a1c24" glow: 1.13 roughness: 0.35 }
+    object "o250" cube { x: -0.6077 y: 17.5488 z: -89.4378 sx: 1.9685 sy: 0.5 sz: 1.4764 color: "#1b1d25" roughness: 0.6 }
+    object "o251" sphere { x: -3.1668 y: 17.4688 z: -87.4693 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o252" sphere { x: 0.9671 y: 17.4688 z: -87.4693 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o253" cube { x: 5.33 y: 5.1479 z: -89.8323 sx: 2.9993 sy: 10.2958 sz: 2.3994 canvas: "Block2" canvas_face: sides color: "#1a1c24" glow: 1.18 roughness: 0.35 }
+    object "o254" cube { x: 5.6299 y: 10.4958 z: -89.8323 sx: 1.1997 sy: 0.5 sz: 0.8998 color: "#1b1d25" roughness: 0.6 }
+    object "o255" sphere { x: 4.0703 y: 10.4158 z: -88.6325 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o256" sphere { x: 6.5897 y: 10.4158 z: -88.6325 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o257" cube { x: 10.9719 y: 4.6044 z: -89.8415 sx: 4.714 sy: 9.2089 sz: 3.7712 canvas: "Block7" canvas_face: sides color: "#1a1c24" glow: 1.04 roughness: 0.35 }
+    object "o258" cube { x: 11.4433 y: 9.4089 z: -89.8415 sx: 1.8856 sy: 0.5 sz: 1.4142 color: "#1b1d25" roughness: 0.6 }
+    object "o259" sphere { x: 8.992 y: 9.3289 z: -87.9559 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o260" sphere { x: 12.9518 y: 9.3289 z: -87.9559 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o261" cube { x: 18.0803 y: 5.2964 z: -91.9506 sx: 4.5172 sy: 10.5928 sz: 3.6138 canvas: "Block4" canvas_face: sides color: "#1a1c24" glow: 1.25 roughness: 0.35 }
+    object "o262" cube { x: 18.5321 y: 10.7928 z: -91.9506 sx: 1.8069 sy: 0.5 sz: 1.3552 color: "#1b1d25" roughness: 0.6 }
+    object "o263" sphere { x: 16.1831 y: 10.7128 z: -90.1437 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o264" sphere { x: 19.9776 y: 10.7128 z: -90.1437 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o265" cube { x: 25.7989 y: 7.8268 z: -91.4451 sx: 4.7911 sy: 15.6536 sz: 3.8329 canvas: "Block7" canvas_face: sides color: "#1a1c24" glow: 0.77 roughness: 0.35 }
+    object "o266" cube { x: 26.278 y: 15.8536 z: -91.4451 sx: 1.9165 sy: 0.5 sz: 1.4373 color: "#1b1d25" roughness: 0.6 }
+    object "o267" sphere { x: 23.7866 y: 15.7736 z: -89.5287 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o268" sphere { x: 27.8111 y: 15.7736 z: -89.5287 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o269" cube { x: 31.15 y: 6.3773 z: -91.4807 sx: 4.5267 sy: 12.7545 sz: 3.6214 canvas: "Block1" canvas_face: sides color: "#1a1c24" glow: 1.08 roughness: 0.35 }
+    object "o270" cube { x: 31.6026 y: 12.9545 z: -91.4807 sx: 1.8107 sy: 0.5 sz: 1.358 color: "#1b1d25" roughness: 0.6 }
+    object "o271" sphere { x: 29.2487 y: 12.8745 z: -89.6701 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o272" sphere { x: 33.0512 y: 12.8745 z: -89.6701 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o273" cube { x: 37.0757 y: 10.3066 z: -89.3348 sx: 4.3597 sy: 20.6132 sz: 3.4878 canvas: "Block4" canvas_face: sides color: "#1a1c24" glow: 0.75 roughness: 0.35 }
+    object "o274" cube { x: 37.5117 y: 20.8132 z: -89.3348 sx: 1.7439 sy: 0.5 sz: 1.3079 color: "#1b1d25" roughness: 0.6 }
+    object "o275" sphere { x: 35.2446 y: 20.7332 z: -87.5909 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o276" sphere { x: 38.9068 y: 20.7332 z: -87.5909 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o277" cube { x: 40.3729 y: 5.6991 z: -90.8559 sx: 4.3673 sy: 11.3982 sz: 3.4939 canvas: "Block5" canvas_face: sides color: "#1a1c24" glow: 1.41 roughness: 0.35 }
+    object "o278" cube { x: 40.8096 y: 11.5982 z: -90.8559 sx: 1.7469 sy: 0.5 sz: 1.3102 color: "#1b1d25" roughness: 0.6 }
+    object "o279" sphere { x: 38.5386 y: 11.5182 z: -89.109 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o280" sphere { x: 42.2072 y: 11.5182 z: -89.109 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o281" cube { x: 48.97 y: 6.7792 z: -88.923 sx: 2.9716 sy: 13.5584 sz: 2.3773 canvas: "Block0" canvas_face: sides color: "#1a1c24" glow: 1.42 roughness: 0.35 }
+    object "o282" cube { x: 49.2672 y: 13.7584 z: -88.923 sx: 1.1886 sy: 0.5 sz: 0.8915 color: "#1b1d25" roughness: 0.6 }
+    object "o283" sphere { x: 47.722 y: 13.6784 z: -87.7343 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o284" sphere { x: 50.2181 y: 13.6784 z: -87.7343 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o285" cube { x: 54.935 y: 7.9484 z: -90.2313 sx: 4.2641 sy: 15.8967 sz: 3.4113 canvas: "Block0" canvas_face: sides color: "#1a1c24" glow: 1.28 roughness: 0.35 }
+    object "o286" cube { x: 55.3614 y: 16.0967 z: -90.2313 sx: 1.7056 sy: 0.5 sz: 1.2792 color: "#1b1d25" roughness: 0.6 }
+    object "o287" sphere { x: 53.1441 y: 16.0167 z: -88.5256 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o288" sphere { x: 56.7259 y: 16.0167 z: -88.5256 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o289" cube { x: 59.1637 y: 9.3725 z: -90.4704 sx: 4.3686 sy: 18.7449 sz: 3.4949 canvas: "Block2" canvas_face: sides color: "#1a1c24" glow: 0.96 roughness: 0.35 }
+    object "o290" cube { x: 59.6006 y: 18.9449 z: -90.4704 sx: 1.7474 sy: 0.5 sz: 1.3106 color: "#1b1d25" roughness: 0.6 }
+    object "o291" sphere { x: 57.3289 y: 18.8649 z: -88.7229 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o292" sphere { x: 60.9985 y: 18.8649 z: -88.7229 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o293" cube { x: 64.6944 y: 7.4863 z: -90.7071 sx: 3.4923 sy: 14.9726 sz: 2.7938 canvas: "Block0" canvas_face: sides color: "#1a1c24" glow: 0.75 roughness: 0.35 }
+    object "o294" cube { x: 65.0436 y: 15.1726 z: -90.7071 sx: 1.3969 sy: 0.5 sz: 1.0477 color: "#1b1d25" roughness: 0.6 }
+    object "o295" sphere { x: 63.2276 y: 15.0926 z: -89.3102 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o296" sphere { x: 66.1612 y: 15.0926 z: -89.3102 sx: 0.18 sy: 0.18 sz: 0.18 color: "#ff2a18" glow: 5.0 }
+    object "o297" sphere { x: -63.0 y: 0.7 z: -49.6 sx: 0.14 sy: 0.14 sz: 0.14 color: "#dfeaff" glow: 5.0 }
+    object "o298" sphere { x: -61.0 y: 0.7 z: -49.6 sx: 0.14 sy: 0.14 sz: 0.14 color: "#ffc37a" glow: 5.0 }
+    object "o299" sphere { x: -59.0 y: 0.7 z: -49.6 sx: 0.14 sy: 0.14 sz: 0.14 color: "#ffc37a" glow: 5.0 }
+    object "o300" sphere { x: -57.0 y: 0.7 z: -49.6 sx: 0.14 sy: 0.14 sz: 0.14 color: "#ffc37a" glow: 5.0 }
+    object "o301" sphere { x: -55.0 y: 0.7 z: -49.6 sx: 0.14 sy: 0.14 sz: 0.14 color: "#ffc37a" glow: 5.0 }
+    object "o302" sphere { x: -53.0 y: 0.7 z: -49.6 sx: 0.14 sy: 0.14 sz: 0.14 color: "#dfeaff" glow: 5.0 }
+    object "o303" sphere { x: -51.0 y: 0.7 z: -49.6 sx: 0.14 sy: 0.14 sz: 0.14 color: "#ffc37a" glow: 5.0 }
+    object "o304" sphere { x: -49.0 y: 0.7 z: -49.6 sx: 0.14 sy: 0.14 sz: 0.14 color: "#ffc37a" glow: 5.0 }
+    object "o305" sphere { x: -47.0 y: 0.7 z: -49.6 sx: 0.14 sy: 0.14 sz: 0.14 color: "#ffc37a" glow: 5.0 }
+    object "o306" sphere { x: -45.0 y: 0.7 z: -49.6 sx: 0.14 sy: 0.14 sz: 0.14 color: "#ffc37a" glow: 5.0 }
+    object "o307" sphere { x: -43.0 y: 0.7 z: -49.6 sx: 0.14 sy: 0.14 sz: 0.14 color: "#dfeaff" glow: 5.0 }
+    object "o308" sphere { x: -41.0 y: 0.7 z: -49.6 sx: 0.14 sy: 0.14 sz: 0.14 color: "#ffc37a" glow: 5.0 }
+    object "o309" sphere { x: -39.0 y: 0.7 z: -49.6 sx: 0.14 sy: 0.14 sz: 0.14 color: "#ffc37a" glow: 5.0 }
+    object "o310" sphere { x: -37.0 y: 0.7 z: -49.6 sx: 0.14 sy: 0.14 sz: 0.14 color: "#ffc37a" glow: 5.0 }
+    object "o311" sphere { x: -35.0 y: 0.7 z: -49.6 sx: 0.14 sy: 0.14 sz: 0.14 color: "#ffc37a" glow: 5.0 }
+    object "o312" sphere { x: -33.0 y: 0.7 z: -49.6 sx: 0.14 sy: 0.14 sz: 0.14 color: "#dfeaff" glow: 5.0 }
+    object "o313" sphere { x: -31.0 y: 0.7 z: -49.6 sx: 0.14 sy: 0.14 sz: 0.14 color: "#ffc37a" glow: 5.0 }
+    object "o314" sphere { x: -29.0 y: 0.7 z: -49.6 sx: 0.14 sy: 0.14 sz: 0.14 color: "#ffc37a" glow: 5.0 }
+    object "o315" sphere { x: -27.0 y: 0.7 z: -49.6 sx: 0.14 sy: 0.14 sz: 0.14 color: "#ffc37a" glow: 5.0 }
+    object "o316" sphere { x: -25.0 y: 0.7 z: -49.6 sx: 0.14 sy: 0.14 sz: 0.14 color: "#ffc37a" glow: 5.0 }
+    object "o317" sphere { x: -23.0 y: 0.7 z: -49.6 sx: 0.14 sy: 0.14 sz: 0.14 color: "#dfeaff" glow: 5.0 }
+    object "o318" sphere { x: -21.0 y: 0.7 z: -49.6 sx: 0.14 sy: 0.14 sz: 0.14 color: "#ffc37a" glow: 5.0 }
+    object "o319" sphere { x: -19.0 y: 0.7 z: -49.6 sx: 0.14 sy: 0.14 sz: 0.14 color: "#ffc37a" glow: 5.0 }
+    object "o320" sphere { x: -17.0 y: 0.7 z: -49.6 sx: 0.14 sy: 0.14 sz: 0.14 color: "#ffc37a" glow: 5.0 }
+    object "o321" sphere { x: -15.0 y: 0.7 z: -49.6 sx: 0.14 sy: 0.14 sz: 0.14 color: "#ffc37a" glow: 5.0 }
+    object "o322" sphere { x: -13.0 y: 0.7 z: -49.6 sx: 0.14 sy: 0.14 sz: 0.14 color: "#dfeaff" glow: 5.0 }
+    object "o323" sphere { x: -11.0 y: 0.7 z: -49.6 sx: 0.14 sy: 0.14 sz: 0.14 color: "#ffc37a" glow: 5.0 }
+    object "o324" sphere { x: -9.0 y: 0.7 z: -49.6 sx: 0.14 sy: 0.14 sz: 0.14 color: "#ffc37a" glow: 5.0 }
+    object "o325" sphere { x: -7.0 y: 0.7 z: -49.6 sx: 0.14 sy: 0.14 sz: 0.14 color: "#ffc37a" glow: 5.0 }
+    object "o326" sphere { x: -5.0 y: 0.7 z: -49.6 sx: 0.14 sy: 0.14 sz: 0.14 color: "#ffc37a" glow: 5.0 }
+    object "o327" sphere { x: -3.0 y: 0.7 z: -49.6 sx: 0.14 sy: 0.14 sz: 0.14 color: "#dfeaff" glow: 5.0 }
+    object "o328" sphere { x: -1.0 y: 0.7 z: -49.6 sx: 0.14 sy: 0.14 sz: 0.14 color: "#ffc37a" glow: 5.0 }
+    object "o329" sphere { x: 1.0 y: 0.7 z: -49.6 sx: 0.14 sy: 0.14 sz: 0.14 color: "#ffc37a" glow: 5.0 }
+    object "o330" sphere { x: 3.0 y: 0.7 z: -49.6 sx: 0.14 sy: 0.14 sz: 0.14 color: "#ffc37a" glow: 5.0 }
+    object "o331" sphere { x: 5.0 y: 0.7 z: -49.6 sx: 0.14 sy: 0.14 sz: 0.14 color: "#ffc37a" glow: 5.0 }
+    object "o332" sphere { x: 7.0 y: 0.7 z: -49.6 sx: 0.14 sy: 0.14 sz: 0.14 color: "#dfeaff" glow: 5.0 }
+    object "o333" sphere { x: 9.0 y: 0.7 z: -49.6 sx: 0.14 sy: 0.14 sz: 0.14 color: "#ffc37a" glow: 5.0 }
+    object "o334" sphere { x: 11.0 y: 0.7 z: -49.6 sx: 0.14 sy: 0.14 sz: 0.14 color: "#ffc37a" glow: 5.0 }
+    object "o335" sphere { x: 13.0 y: 0.7 z: -49.6 sx: 0.14 sy: 0.14 sz: 0.14 color: "#ffc37a" glow: 5.0 }
+    object "o336" sphere { x: 15.0 y: 0.7 z: -49.6 sx: 0.14 sy: 0.14 sz: 0.14 color: "#ffc37a" glow: 5.0 }
+    object "o337" sphere { x: 17.0 y: 0.7 z: -49.6 sx: 0.14 sy: 0.14 sz: 0.14 color: "#dfeaff" glow: 5.0 }
+    object "o338" sphere { x: 19.0 y: 0.7 z: -49.6 sx: 0.14 sy: 0.14 sz: 0.14 color: "#ffc37a" glow: 5.0 }
+    object "o339" sphere { x: 21.0 y: 0.7 z: -49.6 sx: 0.14 sy: 0.14 sz: 0.14 color: "#ffc37a" glow: 5.0 }
+    object "o340" sphere { x: 23.0 y: 0.7 z: -49.6 sx: 0.14 sy: 0.14 sz: 0.14 color: "#ffc37a" glow: 5.0 }
+    object "o341" sphere { x: 25.0 y: 0.7 z: -49.6 sx: 0.14 sy: 0.14 sz: 0.14 color: "#ffc37a" glow: 5.0 }
+    object "o342" sphere { x: 27.0 y: 0.7 z: -49.6 sx: 0.14 sy: 0.14 sz: 0.14 color: "#dfeaff" glow: 5.0 }
+    object "o343" sphere { x: 29.0 y: 0.7 z: -49.6 sx: 0.14 sy: 0.14 sz: 0.14 color: "#ffc37a" glow: 5.0 }
+    object "o344" sphere { x: 31.0 y: 0.7 z: -49.6 sx: 0.14 sy: 0.14 sz: 0.14 color: "#ffc37a" glow: 5.0 }
+    object "o345" sphere { x: 33.0 y: 0.7 z: -49.6 sx: 0.14 sy: 0.14 sz: 0.14 color: "#ffc37a" glow: 5.0 }
+    object "o346" sphere { x: 35.0 y: 0.7 z: -49.6 sx: 0.14 sy: 0.14 sz: 0.14 color: "#ffc37a" glow: 5.0 }
+    object "o347" sphere { x: 37.0 y: 0.7 z: -49.6 sx: 0.14 sy: 0.14 sz: 0.14 color: "#dfeaff" glow: 5.0 }
+    object "o348" sphere { x: 39.0 y: 0.7 z: -49.6 sx: 0.14 sy: 0.14 sz: 0.14 color: "#ffc37a" glow: 5.0 }
+    object "o349" sphere { x: 41.0 y: 0.7 z: -49.6 sx: 0.14 sy: 0.14 sz: 0.14 color: "#ffc37a" glow: 5.0 }
+    object "o350" sphere { x: 43.0 y: 0.7 z: -49.6 sx: 0.14 sy: 0.14 sz: 0.14 color: "#ffc37a" glow: 5.0 }
+    object "o351" sphere { x: 45.0 y: 0.7 z: -49.6 sx: 0.14 sy: 0.14 sz: 0.14 color: "#ffc37a" glow: 5.0 }
+    object "o352" sphere { x: 47.0 y: 0.7 z: -49.6 sx: 0.14 sy: 0.14 sz: 0.14 color: "#dfeaff" glow: 5.0 }
+    object "o353" sphere { x: 49.0 y: 0.7 z: -49.6 sx: 0.14 sy: 0.14 sz: 0.14 color: "#ffc37a" glow: 5.0 }
+    object "o354" sphere { x: 51.0 y: 0.7 z: -49.6 sx: 0.14 sy: 0.14 sz: 0.14 color: "#ffc37a" glow: 5.0 }
+    object "o355" sphere { x: 53.0 y: 0.7 z: -49.6 sx: 0.14 sy: 0.14 sz: 0.14 color: "#ffc37a" glow: 5.0 }
+    object "o356" sphere { x: 55.0 y: 0.7 z: -49.6 sx: 0.14 sy: 0.14 sz: 0.14 color: "#ffc37a" glow: 5.0 }
+    object "o357" sphere { x: 57.0 y: 0.7 z: -49.6 sx: 0.14 sy: 0.14 sz: 0.14 color: "#dfeaff" glow: 5.0 }
+    object "o358" sphere { x: 59.0 y: 0.7 z: -49.6 sx: 0.14 sy: 0.14 sz: 0.14 color: "#ffc37a" glow: 5.0 }
+    object "o359" sphere { x: 61.0 y: 0.7 z: -49.6 sx: 0.14 sy: 0.14 sz: 0.14 color: "#ffc37a" glow: 5.0 }
+    object "o360" sphere { x: 63.0 y: 0.7 z: -49.6 sx: 0.14 sy: 0.14 sz: 0.14 color: "#ffc37a" glow: 5.0 }
+    object "o361" cylinder { x: -12.9398 y: 0.75 z: -58.0602 sx: 0.17 sy: 1.6467 sz: 0.17 rx: 24.3687 ry: 135.0 color: "#ff5a14" glow: 0.85 roughness: 0.5 }
+    object "o362" cylinder { x: -5.0602 y: 0.75 z: -58.0602 sx: 0.17 sy: 1.6467 sz: 0.17 rx: 24.3687 ry: -135.0 color: "#ff5a14" glow: 0.85 roughness: 0.5 }
+    object "o363" cylinder { x: -12.9398 y: 0.75 z: -65.9398 sx: 0.17 sy: 1.6467 sz: 0.17 rx: 24.3687 ry: 45.0 color: "#ff5a14" glow: 0.85 roughness: 0.5 }
+    object "o364" cylinder { x: -5.0602 y: 0.75 z: -65.9398 sx: 0.17 sy: 1.6467 sz: 0.17 rx: 24.3687 ry: -45.0 color: "#ff5a14" glow: 0.85 roughness: 0.5 }
+    object "o365" cylinder { x: -9.0 y: 1.5 z: -58.3004 sx: 0.0935 sy: 7.3991 sz: 0.0935 rx: 90.0 ry: 90.0 color: "#ff5a14" glow: 0.85 roughness: 0.5 }
+    object "o366" cylinder { x: -5.3004 y: 1.5 z: -62.0 sx: 0.0935 sy: 7.3991 sz: 0.0935 rx: 90.0 ry: 180.0 color: "#ff5a14" glow: 0.85 roughness: 0.5 }
+    object "o367" cylinder { x: -12.6996 y: 1.5 z: -62.0 sx: 0.0935 sy: 7.3991 sz: 0.0935 rx: 90.0 ry: 180.0 color: "#ff5a14" glow: 0.85 roughness: 0.5 }
+    object "o368" cylinder { x: -9.0 y: 1.5 z: -65.6996 sx: 0.0935 sy: 7.3991 sz: 0.0935 rx: 90.0 ry: 90.0 color: "#ff5a14" glow: 0.85 roughness: 0.5 }
+    object "o369" cylinder { x: -12.4913 y: 2.2 z: -58.5087 sx: 0.1666 sy: 1.5189 sz: 0.1666 rx: 22.8169 ry: 135.0 color: "#ff5a14" glow: 0.69 roughness: 0.5 }
+    object "o370" cylinder { x: -5.5087 y: 2.2 z: -58.5087 sx: 0.1666 sy: 1.5189 sz: 0.1666 rx: 22.8169 ry: -135.0 color: "#ff5a14" glow: 0.69 roughness: 0.5 }
+    object "o371" cylinder { x: -12.4913 y: 2.2 z: -65.4913 sx: 0.1666 sy: 1.5189 sz: 0.1666 rx: 22.8169 ry: 45.0 color: "#ff5a14" glow: 0.69 roughness: 0.5 }
+    object "o372" cylinder { x: -5.5087 y: 2.2 z: -65.4913 sx: 0.1666 sy: 1.5189 sz: 0.1666 rx: 22.8169 ry: -45.0 color: "#ff5a14" glow: 0.69 roughness: 0.5 }
+    object "o373" cylinder { x: -9.0 y: 2.9 z: -58.7169 sx: 0.0916 sy: 6.5662 sz: 0.0916 rx: 90.0 ry: 90.0 color: "#ff5a14" glow: 0.69 roughness: 0.5 }
+    object "o374" cylinder { x: -9.2082 y: 2.2 z: -58.5087 sx: 0.07 sy: 7.1338 sz: 0.07 rx: 78.6823 ry: 93.4134 color: "#ff5a14" glow: 0.69 roughness: 0.5 }
+    object "o375" cylinder { x: -8.7918 y: 2.2 z: -58.5087 sx: 0.07 sy: 7.1338 sz: 0.07 rx: 78.6823 ry: -93.4134 color: "#ff5a14" glow: 0.69 roughness: 0.5 }
+    object "o376" cylinder { x: -5.7169 y: 2.9 z: -62.0 sx: 0.0916 sy: 6.5662 sz: 0.0916 rx: 90.0 ry: 180.0 color: "#ff5a14" glow: 0.69 roughness: 0.5 }
+    object "o377" cylinder { x: -5.5087 y: 2.2 z: -61.7918 sx: 0.07 sy: 7.1338 sz: 0.07 rx: 78.6823 ry: -176.5866 color: "#ff5a14" glow: 0.69 roughness: 0.5 }
+    object "o378" cylinder { x: -5.5087 y: 2.2 z: -62.2082 sx: 0.07 sy: 7.1338 sz: 0.07 rx: 78.6823 ry: -3.4134 color: "#ff5a14" glow: 0.69 roughness: 0.5 }
+    object "o379" cylinder { x: -12.2831 y: 2.9 z: -62.0 sx: 0.0916 sy: 6.5662 sz: 0.0916 rx: 90.0 ry: 180.0 color: "#ff5a14" glow: 0.69 roughness: 0.5 }
+    object "o380" cylinder { x: -12.4913 y: 2.2 z: -61.7918 sx: 0.07 sy: 7.1338 sz: 0.07 rx: 78.6823 ry: 176.5866 color: "#ff5a14" glow: 0.69 roughness: 0.5 }
+    object "o381" cylinder { x: -12.4913 y: 2.2 z: -62.2082 sx: 0.07 sy: 7.1338 sz: 0.07 rx: 78.6823 ry: 3.4134 color: "#ff5a14" glow: 0.69 roughness: 0.5 }
+    object "o382" cylinder { x: -9.0 y: 2.9 z: -65.2831 sx: 0.0916 sy: 6.5662 sz: 0.0916 rx: 90.0 ry: 90.0 color: "#ff5a14" glow: 0.69 roughness: 0.5 }
+    object "o383" cylinder { x: -9.2082 y: 2.2 z: -65.4913 sx: 0.07 sy: 7.1338 sz: 0.07 rx: 78.6823 ry: 86.5866 color: "#ff5a14" glow: 0.69 roughness: 0.5 }
+    object "o384" cylinder { x: -8.7918 y: 2.2 z: -65.4913 sx: 0.07 sy: 7.1338 sz: 0.07 rx: 78.6823 ry: -86.5866 color: "#ff5a14" glow: 0.69 roughness: 0.5 }
+    object "o385" cylinder { x: -12.1033 y: 3.55 z: -58.8967 sx: 0.1632 sy: 1.3959 sz: 0.1632 rx: 21.3645 ry: 135.0 color: "#ff5a14" glow: 0.56 roughness: 0.5 }
+    object "o386" cylinder { x: -5.8967 y: 3.55 z: -58.8967 sx: 0.1632 sy: 1.3959 sz: 0.1632 rx: 21.3645 ry: -135.0 color: "#ff5a14" glow: 0.56 roughness: 0.5 }
+    object "o387" cylinder { x: -12.1033 y: 3.55 z: -65.1033 sx: 0.1632 sy: 1.3959 sz: 0.1632 rx: 21.3645 ry: 45.0 color: "#ff5a14" glow: 0.56 roughness: 0.5 }
+    object "o388" cylinder { x: -5.8967 y: 3.55 z: -65.1033 sx: 0.1632 sy: 1.3959 sz: 0.1632 rx: 21.3645 ry: -45.0 color: "#ff5a14" glow: 0.56 roughness: 0.5 }
+    object "o389" cylinder { x: -9.0 y: 4.2 z: -59.0765 sx: 0.0898 sy: 5.847 sz: 0.0898 rx: 90.0 ry: 90.0 color: "#ff5a14" glow: 0.56 roughness: 0.5 }
+    object "o390" cylinder { x: -9.1798 y: 3.55 z: -58.8967 sx: 0.0685 sy: 6.3514 sz: 0.0685 rx: 78.1894 ry: 93.3158 color: "#ff5a14" glow: 0.56 roughness: 0.5 }
+    object "o391" cylinder { x: -8.8202 y: 3.55 z: -58.8967 sx: 0.0685 sy: 6.3514 sz: 0.0685 rx: 78.1894 ry: -93.3158 color: "#ff5a14" glow: 0.56 roughness: 0.5 }
+    object "o392" cylinder { x: -6.0765 y: 4.2 z: -62.0 sx: 0.0898 sy: 5.847 sz: 0.0898 rx: 90.0 ry: 180.0 color: "#ff5a14" glow: 0.56 roughness: 0.5 }
+    object "o393" cylinder { x: -5.8967 y: 3.55 z: -61.8202 sx: 0.0685 sy: 6.3514 sz: 0.0685 rx: 78.1894 ry: -176.6842 color: "#ff5a14" glow: 0.56 roughness: 0.5 }
+    object "o394" cylinder { x: -5.8967 y: 3.55 z: -62.1798 sx: 0.0685 sy: 6.3514 sz: 0.0685 rx: 78.1894 ry: -3.3158 color: "#ff5a14" glow: 0.56 roughness: 0.5 }
+    object "o395" cylinder { x: -11.9235 y: 4.2 z: -62.0 sx: 0.0898 sy: 5.847 sz: 0.0898 rx: 90.0 ry: 180.0 color: "#ff5a14" glow: 0.56 roughness: 0.5 }
+    object "o396" cylinder { x: -12.1033 y: 3.55 z: -61.8202 sx: 0.0685 sy: 6.3514 sz: 0.0685 rx: 78.1894 ry: 176.6842 color: "#ff5a14" glow: 0.56 roughness: 0.5 }
+    object "o397" cylinder { x: -12.1033 y: 3.55 z: -62.1798 sx: 0.0685 sy: 6.3514 sz: 0.0685 rx: 78.1894 ry: 3.3158 color: "#ff5a14" glow: 0.56 roughness: 0.5 }
+    object "o398" cylinder { x: -9.0 y: 4.2 z: -64.9235 sx: 0.0898 sy: 5.847 sz: 0.0898 rx: 90.0 ry: 90.0 color: "#ff5a14" glow: 0.56 roughness: 0.5 }
+    object "o399" cylinder { x: -9.1798 y: 3.55 z: -65.1033 sx: 0.0685 sy: 6.3514 sz: 0.0685 rx: 78.1894 ry: 86.6842 color: "#ff5a14" glow: 0.56 roughness: 0.5 }
+    object "o400" cylinder { x: -8.8202 y: 3.55 z: -65.1033 sx: 0.0685 sy: 6.3514 sz: 0.0685 rx: 78.1894 ry: -86.6842 color: "#ff5a14" glow: 0.56 roughness: 0.5 }
+    object "o401" cylinder { x: -11.7689 y: 4.8 z: -59.2311 sx: 0.1598 sy: 1.2771 sz: 0.1598 rx: 20.0163 ry: 135.0 color: "#ff5a14" glow: 0.48 roughness: 0.5 }
+    object "o402" cylinder { x: -6.2311 y: 4.8 z: -59.2311 sx: 0.1598 sy: 1.2771 sz: 0.1598 rx: 20.0163 ry: -135.0 color: "#ff5a14" glow: 0.48 roughness: 0.5 }
+    object "o403" cylinder { x: -11.7689 y: 4.8 z: -64.7689 sx: 0.1598 sy: 1.2771 sz: 0.1598 rx: 20.0163 ry: 45.0 color: "#ff5a14" glow: 0.48 roughness: 0.5 }
+    object "o404" cylinder { x: -6.2311 y: 4.8 z: -64.7689 sx: 0.1598 sy: 1.2771 sz: 0.1598 rx: 20.0163 ry: -45.0 color: "#ff5a14" glow: 0.48 roughness: 0.5 }
+    object "o405" cylinder { x: -9.0 y: 5.4 z: -59.3856 sx: 0.0879 sy: 5.2288 sz: 0.0879 rx: 90.0 ry: 90.0 color: "#ff5a14" glow: 0.48 roughness: 0.5 }
+    object "o406" cylinder { x: -9.1546 y: 4.8 z: -59.2311 sx: 0.0671 sy: 5.6748 sz: 0.0671 rx: 77.792 ry: 93.1948 color: "#ff5a14" glow: 0.48 roughness: 0.5 }
+    object "o407" cylinder { x: -8.8454 y: 4.8 z: -59.2311 sx: 0.0671 sy: 5.6748 sz: 0.0671 rx: 77.792 ry: -93.1948 color: "#ff5a14" glow: 0.48 roughness: 0.5 }
+    object "o408" cylinder { x: -6.3856 y: 5.4 z: -62.0 sx: 0.0879 sy: 5.2288 sz: 0.0879 rx: 90.0 ry: 180.0 color: "#ff5a14" glow: 0.48 roughness: 0.5 }
+    object "o409" cylinder { x: -6.2311 y: 4.8 z: -61.8454 sx: 0.0671 sy: 5.6748 sz: 0.0671 rx: 77.792 ry: -176.8052 color: "#ff5a14" glow: 0.48 roughness: 0.5 }
+    object "o410" cylinder { x: -6.2311 y: 4.8 z: -62.1546 sx: 0.0671 sy: 5.6748 sz: 0.0671 rx: 77.792 ry: -3.1948 color: "#ff5a14" glow: 0.48 roughness: 0.5 }
+    object "o411" cylinder { x: -11.6144 y: 5.4 z: -62.0 sx: 0.0879 sy: 5.2288 sz: 0.0879 rx: 90.0 ry: 180.0 color: "#ff5a14" glow: 0.48 roughness: 0.5 }
+    object "o412" cylinder { x: -11.7689 y: 4.8 z: -61.8454 sx: 0.0671 sy: 5.6748 sz: 0.0671 rx: 77.792 ry: 176.8052 color: "#ff5a14" glow: 0.48 roughness: 0.5 }
+    object "o413" cylinder { x: -11.7689 y: 4.8 z: -62.1546 sx: 0.0671 sy: 5.6748 sz: 0.0671 rx: 77.792 ry: 3.1948 color: "#ff5a14" glow: 0.48 roughness: 0.5 }
+    object "o414" cylinder { x: -9.0 y: 5.4 z: -64.6144 sx: 0.0879 sy: 5.2288 sz: 0.0879 rx: 90.0 ry: 90.0 color: "#ff5a14" glow: 0.48 roughness: 0.5 }
+    object "o415" cylinder { x: -9.1546 y: 4.8 z: -64.7689 sx: 0.0671 sy: 5.6748 sz: 0.0671 rx: 77.792 ry: 86.8052 color: "#ff5a14" glow: 0.48 roughness: 0.5 }
+    object "o416" cylinder { x: -8.8454 y: 4.8 z: -64.7689 sx: 0.0671 sy: 5.6748 sz: 0.0671 rx: 77.792 ry: -86.8052 color: "#ff5a14" glow: 0.48 roughness: 0.5 }
+    object "o417" cylinder { x: -11.4822 y: 5.95 z: -59.5178 sx: 0.1564 sy: 1.1618 sz: 0.1564 rx: 18.7756 ry: 135.0 color: "#ff5a14" glow: 0.45 roughness: 0.5 }
+    object "o418" cylinder { x: -6.5178 y: 5.95 z: -59.5178 sx: 0.1564 sy: 1.1618 sz: 0.1564 rx: 18.7756 ry: -135.0 color: "#ff5a14" glow: 0.45 roughness: 0.5 }
+    object "o419" cylinder { x: -11.4822 y: 5.95 z: -64.4822 sx: 0.1564 sy: 1.1618 sz: 0.1564 rx: 18.7756 ry: 45.0 color: "#ff5a14" glow: 0.45 roughness: 0.5 }
+    object "o420" cylinder { x: -6.5178 y: 5.95 z: -64.4822 sx: 0.1564 sy: 1.1618 sz: 0.1564 rx: 18.7756 ry: -45.0 color: "#ff5a14" glow: 0.45 roughness: 0.5 }
+    object "o421" cylinder { x: -9.0 y: 6.5 z: -59.65 sx: 0.086 sy: 4.6999 sz: 0.086 rx: 90.0 ry: 90.0 color: "#ff5a14" glow: 0.45 roughness: 0.5 }
+    object "o422" cylinder { x: -9.1322 y: 5.95 z: -59.5178 sx: 0.0657 sy: 5.0916 sz: 0.0657 rx: 77.5234 ry: 93.0489 color: "#ff5a14" glow: 0.45 roughness: 0.5 }
+    object "o423" cylinder { x: -8.8678 y: 5.95 z: -59.5178 sx: 0.0657 sy: 5.0916 sz: 0.0657 rx: 77.5234 ry: -93.0489 color: "#ff5a14" glow: 0.45 roughness: 0.5 }
+    object "o424" cylinder { x: -6.65 y: 6.5 z: -62.0 sx: 0.086 sy: 4.6999 sz: 0.086 rx: 90.0 ry: 180.0 color: "#ff5a14" glow: 0.45 roughness: 0.5 }
+    object "o425" cylinder { x: -6.5178 y: 5.95 z: -61.8678 sx: 0.0657 sy: 5.0916 sz: 0.0657 rx: 77.5234 ry: -176.9511 color: "#ff5a14" glow: 0.45 roughness: 0.5 }
+    object "o426" cylinder { x: -6.5178 y: 5.95 z: -62.1322 sx: 0.0657 sy: 5.0916 sz: 0.0657 rx: 77.5234 ry: -3.0489 color: "#ff5a14" glow: 0.45 roughness: 0.5 }
+    object "o427" cylinder { x: -11.35 y: 6.5 z: -62.0 sx: 0.086 sy: 4.6999 sz: 0.086 rx: 90.0 ry: 180.0 color: "#ff5a14" glow: 0.45 roughness: 0.5 }
+    object "o428" cylinder { x: -11.4822 y: 5.95 z: -61.8678 sx: 0.0657 sy: 5.0916 sz: 0.0657 rx: 77.5234 ry: 176.9511 color: "#ff5a14" glow: 0.45 roughness: 0.5 }
+    object "o429" cylinder { x: -11.4822 y: 5.95 z: -62.1322 sx: 0.0657 sy: 5.0916 sz: 0.0657 rx: 77.5234 ry: 3.0489 color: "#ff5a14" glow: 0.45 roughness: 0.5 }
+    object "o430" cylinder { x: -9.0 y: 6.5 z: -64.35 sx: 0.086 sy: 4.6999 sz: 0.086 rx: 90.0 ry: 90.0 color: "#ff5a14" glow: 0.45 roughness: 0.5 }
+    object "o431" cylinder { x: -9.1322 y: 5.95 z: -64.4822 sx: 0.0657 sy: 5.0916 sz: 0.0657 rx: 77.5234 ry: 86.9511 color: "#ff5a14" glow: 0.45 roughness: 0.5 }
+    object "o432" cylinder { x: -8.8678 y: 5.95 z: -64.4822 sx: 0.0657 sy: 5.0916 sz: 0.0657 rx: 77.5234 ry: -86.9511 color: "#ff5a14" glow: 0.45 roughness: 0.5 }
+    object "o433" cylinder { x: -11.2375 y: 7.0 z: -59.7625 sx: 0.153 sy: 1.0494 sz: 0.153 rx: 17.6445 ry: 135.0 color: "#ff5a14" glow: 0.46 roughness: 0.5 }
+    object "o434" cylinder { x: -6.7625 y: 7.0 z: -59.7625 sx: 0.153 sy: 1.0494 sz: 0.153 rx: 17.6445 ry: -135.0 color: "#ff5a14" glow: 0.46 roughness: 0.5 }
+    object "o435" cylinder { x: -11.2375 y: 7.0 z: -64.2375 sx: 0.153 sy: 1.0494 sz: 0.153 rx: 17.6445 ry: 45.0 color: "#ff5a14" glow: 0.46 roughness: 0.5 }
+    object "o436" cylinder { x: -6.7625 y: 7.0 z: -64.2375 sx: 0.153 sy: 1.0494 sz: 0.153 rx: 17.6445 ry: -45.0 color: "#ff5a14" glow: 0.46 roughness: 0.5 }
+    object "o437" cylinder { x: -9.0 y: 7.5 z: -59.875 sx: 0.0842 sy: 4.2501 sz: 0.0842 rx: 90.0 ry: 90.0 color: "#ff5a14" glow: 0.46 roughness: 0.5 }
+    object "o438" cylinder { x: -9.1125 y: 7.0 z: -59.7625 sx: 0.0643 sy: 4.5909 sz: 0.0643 rx: 77.4188 ry: 92.8772 color: "#ff5a14" glow: 0.46 roughness: 0.5 }
+    object "o439" cylinder { x: -8.8875 y: 7.0 z: -59.7625 sx: 0.0643 sy: 4.5909 sz: 0.0643 rx: 77.4188 ry: -92.8772 color: "#ff5a14" glow: 0.46 roughness: 0.5 }
+    object "o440" cylinder { x: -6.875 y: 7.5 z: -62.0 sx: 0.0842 sy: 4.2501 sz: 0.0842 rx: 90.0 ry: 180.0 color: "#ff5a14" glow: 0.46 roughness: 0.5 }
+    object "o441" cylinder { x: -6.7625 y: 7.0 z: -61.8875 sx: 0.0643 sy: 4.5909 sz: 0.0643 rx: 77.4188 ry: -177.1228 color: "#ff5a14" glow: 0.46 roughness: 0.5 }
+    object "o442" cylinder { x: -6.7625 y: 7.0 z: -62.1125 sx: 0.0643 sy: 4.5909 sz: 0.0643 rx: 77.4188 ry: -2.8772 color: "#ff5a14" glow: 0.46 roughness: 0.5 }
+    object "o443" cylinder { x: -11.125 y: 7.5 z: -62.0 sx: 0.0842 sy: 4.2501 sz: 0.0842 rx: 90.0 ry: 180.0 color: "#ff5a14" glow: 0.46 roughness: 0.5 }
+    object "o444" cylinder { x: -11.2375 y: 7.0 z: -61.8875 sx: 0.0643 sy: 4.5909 sz: 0.0643 rx: 77.4188 ry: 177.1228 color: "#ff5a14" glow: 0.46 roughness: 0.5 }
+    object "o445" cylinder { x: -11.2375 y: 7.0 z: -62.1125 sx: 0.0643 sy: 4.5909 sz: 0.0643 rx: 77.4188 ry: 2.8772 color: "#ff5a14" glow: 0.46 roughness: 0.5 }
+    object "o446" cylinder { x: -9.0 y: 7.5 z: -64.125 sx: 0.0842 sy: 4.2501 sz: 0.0842 rx: 90.0 ry: 90.0 color: "#ff5a14" glow: 0.46 roughness: 0.5 }
+    object "o447" cylinder { x: -9.1125 y: 7.0 z: -64.2375 sx: 0.0643 sy: 4.5909 sz: 0.0643 rx: 77.4188 ry: 87.1228 color: "#ff5a14" glow: 0.46 roughness: 0.5 }
+    object "o448" cylinder { x: -8.8875 y: 7.0 z: -64.2375 sx: 0.0643 sy: 4.5909 sz: 0.0643 rx: 77.4188 ry: -87.1228 color: "#ff5a14" glow: 0.46 roughness: 0.5 }
+    object "o449" cylinder { x: -11.0198 y: 8.0 z: -59.9802 sx: 0.1496 sy: 1.0433 sz: 0.1496 rx: 16.5707 ry: 135.0 color: "#ff5a14" glow: 0.51 roughness: 0.5 }
+    object "o450" cylinder { x: -6.9802 y: 8.0 z: -59.9802 sx: 0.1496 sy: 1.0433 sz: 0.1496 rx: 16.5707 ry: -135.0 color: "#ff5a14" glow: 0.51 roughness: 0.5 }
+    object "o451" cylinder { x: -11.0198 y: 8.0 z: -64.0198 sx: 0.1496 sy: 1.0433 sz: 0.1496 rx: 16.5707 ry: 45.0 color: "#ff5a14" glow: 0.51 roughness: 0.5 }
+    object "o452" cylinder { x: -6.9802 y: 8.0 z: -64.0198 sx: 0.1496 sy: 1.0433 sz: 0.1496 rx: 16.5707 ry: -45.0 color: "#ff5a14" glow: 0.51 roughness: 0.5 }
+    object "o453" cylinder { x: -9.0 y: 8.5 z: -60.0854 sx: 0.0823 sy: 3.8293 sz: 0.0823 rx: 90.0 ry: 90.0 color: "#ff5a14" glow: 0.51 roughness: 0.5 }
+    object "o454" cylinder { x: -9.1052 y: 8.0 z: -59.9802 sx: 0.0628 sy: 4.1669 sz: 0.0628 rx: 76.1144 ry: 92.9815 color: "#ff5a14" glow: 0.51 roughness: 0.5 }
+    object "o455" cylinder { x: -8.8948 y: 8.0 z: -59.9802 sx: 0.0628 sy: 4.1669 sz: 0.0628 rx: 76.1144 ry: -92.9815 color: "#ff5a14" glow: 0.51 roughness: 0.5 }
+    object "o456" cylinder { x: -7.0854 y: 8.5 z: -62.0 sx: 0.0823 sy: 3.8293 sz: 0.0823 rx: 90.0 ry: 180.0 color: "#ff5a14" glow: 0.51 roughness: 0.5 }
+    object "o457" cylinder { x: -6.9802 y: 8.0 z: -61.8948 sx: 0.0628 sy: 4.1669 sz: 0.0628 rx: 76.1144 ry: -177.0185 color: "#ff5a14" glow: 0.51 roughness: 0.5 }
+    object "o458" cylinder { x: -6.9802 y: 8.0 z: -62.1052 sx: 0.0628 sy: 4.1669 sz: 0.0628 rx: 76.1144 ry: -2.9815 color: "#ff5a14" glow: 0.51 roughness: 0.5 }
+    object "o459" cylinder { x: -10.9146 y: 8.5 z: -62.0 sx: 0.0823 sy: 3.8293 sz: 0.0823 rx: 90.0 ry: 180.0 color: "#ff5a14" glow: 0.51 roughness: 0.5 }
+    object "o460" cylinder { x: -11.0198 y: 8.0 z: -61.8948 sx: 0.0628 sy: 4.1669 sz: 0.0628 rx: 76.1144 ry: 177.0185 color: "#ff5a14" glow: 0.51 roughness: 0.5 }
+    object "o461" cylinder { x: -11.0198 y: 8.0 z: -62.1052 sx: 0.0628 sy: 4.1669 sz: 0.0628 rx: 76.1144 ry: 2.9815 color: "#ff5a14" glow: 0.51 roughness: 0.5 }
+    object "o462" cylinder { x: -9.0 y: 8.5 z: -63.9146 sx: 0.0823 sy: 3.8293 sz: 0.0823 rx: 90.0 ry: 90.0 color: "#ff5a14" glow: 0.51 roughness: 0.5 }
+    object "o463" cylinder { x: -9.1052 y: 8.0 z: -64.0198 sx: 0.0628 sy: 4.1669 sz: 0.0628 rx: 76.1144 ry: 87.0185 color: "#ff5a14" glow: 0.51 roughness: 0.5 }
+    object "o464" cylinder { x: -8.8948 y: 8.0 z: -64.0198 sx: 0.0628 sy: 4.1669 sz: 0.0628 rx: 76.1144 ry: -87.0185 color: "#ff5a14" glow: 0.51 roughness: 0.5 }
+    object "o465" cylinder { x: -10.8261 y: 8.95 z: -60.1739 sx: 0.1462 sy: 0.9342 sz: 0.1462 rx: 15.5551 ry: 135.0 color: "#ff5a14" glow: 0.58 roughness: 0.5 }
+    object "o466" cylinder { x: -7.1739 y: 8.95 z: -60.1739 sx: 0.1462 sy: 0.9342 sz: 0.1462 rx: 15.5551 ry: -135.0 color: "#ff5a14" glow: 0.58 roughness: 0.5 }
+    object "o467" cylinder { x: -10.8261 y: 8.95 z: -63.8261 sx: 0.1462 sy: 0.9342 sz: 0.1462 rx: 15.5551 ry: 45.0 color: "#ff5a14" glow: 0.58 roughness: 0.5 }
+    object "o468" cylinder { x: -7.1739 y: 8.95 z: -63.8261 sx: 0.1462 sy: 0.9342 sz: 0.1462 rx: 15.5551 ry: -45.0 color: "#ff5a14" glow: 0.58 roughness: 0.5 }
+    object "o469" cylinder { x: -9.0 y: 9.4 z: -60.2625 sx: 0.0804 sy: 3.475 sz: 0.0804 rx: 90.0 ry: 90.0 color: "#ff5a14" glow: 0.58 roughness: 0.5 }
+    object "o470" cylinder { x: -9.0886 y: 8.95 z: -60.1739 sx: 0.0614 sy: 3.7656 sz: 0.0614 rx: 76.172 ry: 92.777 color: "#ff5a14" glow: 0.58 roughness: 0.5 }
+    object "o471" cylinder { x: -8.9114 y: 8.95 z: -60.1739 sx: 0.0614 sy: 3.7656 sz: 0.0614 rx: 76.172 ry: -92.777 color: "#ff5a14" glow: 0.58 roughness: 0.5 }
+    object "o472" cylinder { x: -7.2625 y: 9.4 z: -62.0 sx: 0.0804 sy: 3.475 sz: 0.0804 rx: 90.0 ry: 180.0 color: "#ff5a14" glow: 0.58 roughness: 0.5 }
+    object "o473" cylinder { x: -7.1739 y: 8.95 z: -61.9114 sx: 0.0614 sy: 3.7656 sz: 0.0614 rx: 76.172 ry: -177.223 color: "#ff5a14" glow: 0.58 roughness: 0.5 }
+    object "o474" cylinder { x: -7.1739 y: 8.95 z: -62.0886 sx: 0.0614 sy: 3.7656 sz: 0.0614 rx: 76.172 ry: -2.777 color: "#ff5a14" glow: 0.58 roughness: 0.5 }
+    object "o475" cylinder { x: -10.7375 y: 9.4 z: -62.0 sx: 0.0804 sy: 3.475 sz: 0.0804 rx: 90.0 ry: 180.0 color: "#ff5a14" glow: 0.58 roughness: 0.5 }
+    object "o476" cylinder { x: -10.8261 y: 8.95 z: -61.9114 sx: 0.0614 sy: 3.7656 sz: 0.0614 rx: 76.172 ry: 177.223 color: "#ff5a14" glow: 0.58 roughness: 0.5 }
+    object "o477" cylinder { x: -10.8261 y: 8.95 z: -62.0886 sx: 0.0614 sy: 3.7656 sz: 0.0614 rx: 76.172 ry: 2.777 color: "#ff5a14" glow: 0.58 roughness: 0.5 }
+    object "o478" cylinder { x: -9.0 y: 9.4 z: -63.7375 sx: 0.0804 sy: 3.475 sz: 0.0804 rx: 90.0 ry: 90.0 color: "#ff5a14" glow: 0.58 roughness: 0.5 }
+    object "o479" cylinder { x: -9.0886 y: 8.95 z: -63.8261 sx: 0.0614 sy: 3.7656 sz: 0.0614 rx: 76.172 ry: 87.223 color: "#ff5a14" glow: 0.58 roughness: 0.5 }
+    object "o480" cylinder { x: -8.9114 y: 8.95 z: -63.8261 sx: 0.0614 sy: 3.7656 sz: 0.0614 rx: 76.172 ry: -87.223 color: "#ff5a14" glow: 0.58 roughness: 0.5 }
+    object "o481" cylinder { x: -10.6546 y: 9.85 z: -60.3454 sx: 0.1428 sy: 0.93 sz: 0.1428 rx: 14.5987 ry: 135.0 color: "#ff5a14" glow: 0.66 roughness: 0.5 }
+    object "o482" cylinder { x: -7.3454 y: 9.85 z: -60.3454 sx: 0.1428 sy: 0.93 sz: 0.1428 rx: 14.5987 ry: -135.0 color: "#ff5a14" glow: 0.66 roughness: 0.5 }
+    object "o483" cylinder { x: -10.6546 y: 9.85 z: -63.6546 sx: 0.1428 sy: 0.93 sz: 0.1428 rx: 14.5987 ry: 45.0 color: "#ff5a14" glow: 0.66 roughness: 0.5 }
+    object "o484" cylinder { x: -7.3454 y: 9.85 z: -63.6546 sx: 0.1428 sy: 0.93 sz: 0.1428 rx: 14.5987 ry: -45.0 color: "#ff5a14" glow: 0.66 roughness: 0.5 }
+    object "o485" cylinder { x: -9.0 y: 10.3 z: -60.4283 sx: 0.0785 sy: 3.1435 sz: 0.0785 rx: 90.0 ry: 90.0 color: "#ff5a14" glow: 0.66 roughness: 0.5 }
+    object "o486" cylinder { x: -9.0829 y: 9.85 z: -60.3454 sx: 0.06 sy: 3.4334 sz: 0.06 rx: 74.8037 ry: 92.8674 color: "#ff5a14" glow: 0.66 roughness: 0.5 }
+    object "o487" cylinder { x: -8.9171 y: 9.85 z: -60.3454 sx: 0.06 sy: 3.4334 sz: 0.06 rx: 74.8037 ry: -92.8674 color: "#ff5a14" glow: 0.66 roughness: 0.5 }
+    object "o488" cylinder { x: -7.4283 y: 10.3 z: -62.0 sx: 0.0785 sy: 3.1435 sz: 0.0785 rx: 90.0 ry: 180.0 color: "#ff5a14" glow: 0.66 roughness: 0.5 }
+    object "o489" cylinder { x: -7.3454 y: 9.85 z: -61.9171 sx: 0.06 sy: 3.4334 sz: 0.06 rx: 74.8037 ry: -177.1326 color: "#ff5a14" glow: 0.66 roughness: 0.5 }
+    object "o490" cylinder { x: -7.3454 y: 9.85 z: -62.0829 sx: 0.06 sy: 3.4334 sz: 0.06 rx: 74.8037 ry: -2.8674 color: "#ff5a14" glow: 0.66 roughness: 0.5 }
+    object "o491" cylinder { x: -10.5717 y: 10.3 z: -62.0 sx: 0.0785 sy: 3.1435 sz: 0.0785 rx: 90.0 ry: 180.0 color: "#ff5a14" glow: 0.66 roughness: 0.5 }
+    object "o492" cylinder { x: -10.6546 y: 9.85 z: -61.9171 sx: 0.06 sy: 3.4334 sz: 0.06 rx: 74.8037 ry: 177.1326 color: "#ff5a14" glow: 0.66 roughness: 0.5 }
+    object "o493" cylinder { x: -10.6546 y: 9.85 z: -62.0829 sx: 0.06 sy: 3.4334 sz: 0.06 rx: 74.8037 ry: 2.8674 color: "#ff5a14" glow: 0.66 roughness: 0.5 }
+    object "o494" cylinder { x: -9.0 y: 10.3 z: -63.5717 sx: 0.0785 sy: 3.1435 sz: 0.0785 rx: 90.0 ry: 90.0 color: "#ff5a14" glow: 0.66 roughness: 0.5 }
+    object "o495" cylinder { x: -9.0829 y: 9.85 z: -63.6546 sx: 0.06 sy: 3.4334 sz: 0.06 rx: 74.8037 ry: 87.1326 color: "#ff5a14" glow: 0.66 roughness: 0.5 }
+    object "o496" cylinder { x: -8.9171 y: 9.85 z: -63.6546 sx: 0.06 sy: 3.4334 sz: 0.06 rx: 74.8037 ry: -87.1326 color: "#ff5a14" glow: 0.66 roughness: 0.5 }
+    object "o497" cylinder { x: -10.4945 y: 10.75 z: -60.5055 sx: 0.1394 sy: 0.9262 sz: 0.1394 rx: 13.6489 ry: 135.0 color: "#ff5a14" glow: 0.76 roughness: 0.5 }
+    object "o498" cylinder { x: -7.5055 y: 10.75 z: -60.5055 sx: 0.1394 sy: 0.9262 sz: 0.1394 rx: 13.6489 ry: -135.0 color: "#ff5a14" glow: 0.76 roughness: 0.5 }
+    object "o499" cylinder { x: -10.4945 y: 10.75 z: -63.4945 sx: 0.1394 sy: 0.9262 sz: 0.1394 rx: 13.6489 ry: 45.0 color: "#ff5a14" glow: 0.76 roughness: 0.5 }
+    object "o500" cylinder { x: -7.5055 y: 10.75 z: -63.4945 sx: 0.1394 sy: 0.9262 sz: 0.1394 rx: 13.6489 ry: -45.0 color: "#ff5a14" glow: 0.76 roughness: 0.5 }
+    object "o501" cylinder { x: -9.0 y: 11.2 z: -60.5828 sx: 0.0767 sy: 2.8344 sz: 0.0767 rx: 90.0 ry: 90.0 color: "#ff5a14" glow: 0.76 roughness: 0.5 }
+    object "o502" cylinder { x: -9.0773 y: 10.75 z: -60.5055 sx: 0.0585 sy: 3.1253 sz: 0.0585 rx: 73.2636 ry: 92.9597 color: "#ff5a14" glow: 0.76 roughness: 0.5 }
+    object "o503" cylinder { x: -8.9227 y: 10.75 z: -60.5055 sx: 0.0585 sy: 3.1253 sz: 0.0585 rx: 73.2636 ry: -92.9597 color: "#ff5a14" glow: 0.76 roughness: 0.5 }
+    object "o504" cylinder { x: -7.5828 y: 11.2 z: -62.0 sx: 0.0767 sy: 2.8344 sz: 0.0767 rx: 90.0 ry: 180.0 color: "#ff5a14" glow: 0.76 roughness: 0.5 }
+    object "o505" cylinder { x: -7.5055 y: 10.75 z: -61.9227 sx: 0.0585 sy: 3.1253 sz: 0.0585 rx: 73.2636 ry: -177.0403 color: "#ff5a14" glow: 0.76 roughness: 0.5 }
+    object "o506" cylinder { x: -7.5055 y: 10.75 z: -62.0773 sx: 0.0585 sy: 3.1253 sz: 0.0585 rx: 73.2636 ry: -2.9597 color: "#ff5a14" glow: 0.76 roughness: 0.5 }
+    object "o507" cylinder { x: -10.4172 y: 11.2 z: -62.0 sx: 0.0767 sy: 2.8344 sz: 0.0767 rx: 90.0 ry: 180.0 color: "#ff5a14" glow: 0.76 roughness: 0.5 }
+    object "o508" cylinder { x: -10.4945 y: 10.75 z: -61.9227 sx: 0.0585 sy: 3.1253 sz: 0.0585 rx: 73.2636 ry: 177.0403 color: "#ff5a14" glow: 0.76 roughness: 0.5 }
+    object "o509" cylinder { x: -10.4945 y: 10.75 z: -62.0773 sx: 0.0585 sy: 3.1253 sz: 0.0585 rx: 73.2636 ry: 2.9597 color: "#ff5a14" glow: 0.76 roughness: 0.5 }
+    object "o510" cylinder { x: -9.0 y: 11.2 z: -63.4172 sx: 0.0767 sy: 2.8344 sz: 0.0767 rx: 90.0 ry: 90.0 color: "#ff5a14" glow: 0.76 roughness: 0.5 }
+    object "o511" cylinder { x: -9.0773 y: 10.75 z: -63.4945 sx: 0.0585 sy: 3.1253 sz: 0.0585 rx: 73.2636 ry: 87.0403 color: "#ff5a14" glow: 0.76 roughness: 0.5 }
+    object "o512" cylinder { x: -8.9227 y: 10.75 z: -63.4945 sx: 0.0585 sy: 3.1253 sz: 0.0585 rx: 73.2636 ry: -87.0403 color: "#ff5a14" glow: 0.76 roughness: 0.5 }
+    object "o513" cylinder { x: -10.3532 y: 11.6 z: -60.6468 sx: 0.136 sy: 0.8203 sz: 0.136 rx: 12.7593 ry: 135.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o514" cylinder { x: -7.6468 y: 11.6 z: -60.6468 sx: 0.136 sy: 0.8203 sz: 0.136 rx: 12.7593 ry: -135.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o515" cylinder { x: -10.3532 y: 11.6 z: -63.3532 sx: 0.136 sy: 0.8203 sz: 0.136 rx: 12.7593 ry: 45.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o516" cylinder { x: -7.6468 y: 11.6 z: -63.3532 sx: 0.136 sy: 0.8203 sz: 0.136 rx: 12.7593 ry: -45.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o517" cylinder { x: -9.0 y: 12.0 z: -60.7109 sx: 0.0748 sy: 2.5782 sz: 0.0748 rx: 90.0 ry: 90.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o518" cylinder { x: -9.064 y: 11.6 z: -60.6468 sx: 0.0571 sy: 2.825 sz: 0.0571 rx: 73.5495 ry: 92.71 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o519" cylinder { x: -8.936 y: 11.6 z: -60.6468 sx: 0.0571 sy: 2.825 sz: 0.0571 rx: 73.5495 ry: -92.71 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o520" cylinder { x: -7.7109 y: 12.0 z: -62.0 sx: 0.0748 sy: 2.5782 sz: 0.0748 rx: 90.0 ry: 180.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o521" cylinder { x: -7.6468 y: 11.6 z: -61.936 sx: 0.0571 sy: 2.825 sz: 0.0571 rx: 73.5495 ry: -177.29 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o522" cylinder { x: -7.6468 y: 11.6 z: -62.064 sx: 0.0571 sy: 2.825 sz: 0.0571 rx: 73.5495 ry: -2.71 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o523" cylinder { x: -10.2891 y: 12.0 z: -62.0 sx: 0.0748 sy: 2.5782 sz: 0.0748 rx: 90.0 ry: 180.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o524" cylinder { x: -10.3532 y: 11.6 z: -61.936 sx: 0.0571 sy: 2.825 sz: 0.0571 rx: 73.5495 ry: 177.29 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o525" cylinder { x: -10.3532 y: 11.6 z: -62.064 sx: 0.0571 sy: 2.825 sz: 0.0571 rx: 73.5495 ry: 2.71 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o526" cylinder { x: -9.0 y: 12.0 z: -63.2891 sx: 0.0748 sy: 2.5782 sz: 0.0748 rx: 90.0 ry: 90.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o527" cylinder { x: -9.064 y: 11.6 z: -63.3532 sx: 0.0571 sy: 2.825 sz: 0.0571 rx: 73.5495 ry: 87.29 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o528" cylinder { x: -8.936 y: 11.6 z: -63.3532 sx: 0.0571 sy: 2.825 sz: 0.0571 rx: 73.5495 ry: -87.29 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o529" cylinder { x: -10.2294 y: 12.4 z: -60.7706 sx: 0.1326 sy: 0.8177 sz: 0.1326 rx: 11.9298 ry: 135.0 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o530" cylinder { x: -7.7706 y: 12.4 z: -60.7706 sx: 0.1326 sy: 0.8177 sz: 0.1326 rx: 11.9298 ry: -135.0 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o531" cylinder { x: -10.2294 y: 12.4 z: -63.2294 sx: 0.1326 sy: 0.8177 sz: 0.1326 rx: 11.9298 ry: 45.0 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o532" cylinder { x: -7.7706 y: 12.4 z: -63.2294 sx: 0.1326 sy: 0.8177 sz: 0.1326 rx: 11.9298 ry: -45.0 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o533" cylinder { x: -9.0 y: 12.8 z: -60.8304 sx: 0.0729 sy: 2.3392 sz: 0.0729 rx: 90.0 ry: 90.0 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o534" cylinder { x: -9.0598 y: 12.4 z: -60.7706 sx: 0.0557 sy: 2.5883 sz: 0.0557 rx: 71.9963 ry: 92.7829 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o535" cylinder { x: -8.9402 y: 12.4 z: -60.7706 sx: 0.0557 sy: 2.5883 sz: 0.0557 rx: 71.9963 ry: -92.7829 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o536" cylinder { x: -7.8304 y: 12.8 z: -62.0 sx: 0.0729 sy: 2.3392 sz: 0.0729 rx: 90.0 ry: 180.0 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o537" cylinder { x: -7.7706 y: 12.4 z: -61.9402 sx: 0.0557 sy: 2.5883 sz: 0.0557 rx: 71.9963 ry: -177.2171 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o538" cylinder { x: -7.7706 y: 12.4 z: -62.0598 sx: 0.0557 sy: 2.5883 sz: 0.0557 rx: 71.9963 ry: -2.7829 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o539" cylinder { x: -10.1696 y: 12.8 z: -62.0 sx: 0.0729 sy: 2.3392 sz: 0.0729 rx: 90.0 ry: 180.0 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o540" cylinder { x: -10.2294 y: 12.4 z: -61.9402 sx: 0.0557 sy: 2.5883 sz: 0.0557 rx: 71.9963 ry: 177.2171 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o541" cylinder { x: -10.2294 y: 12.4 z: -62.0598 sx: 0.0557 sy: 2.5883 sz: 0.0557 rx: 71.9963 ry: 2.7829 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o542" cylinder { x: -9.0 y: 12.8 z: -63.1696 sx: 0.0729 sy: 2.3392 sz: 0.0729 rx: 90.0 ry: 90.0 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o543" cylinder { x: -9.0598 y: 12.4 z: -63.2294 sx: 0.0557 sy: 2.5883 sz: 0.0557 rx: 71.9963 ry: 87.2171 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o544" cylinder { x: -8.9402 y: 12.4 z: -63.2294 sx: 0.0557 sy: 2.5883 sz: 0.0557 rx: 71.9963 ry: -87.2171 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o545" cylinder { x: -10.1141 y: 13.2 z: -60.8859 sx: 0.1292 sy: 0.8153 sz: 0.1292 rx: 11.1089 ry: 135.0 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o546" cylinder { x: -7.8859 y: 13.2 z: -60.8859 sx: 0.1292 sy: 0.8153 sz: 0.1292 rx: 11.1089 ry: -135.0 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o547" cylinder { x: -10.1141 y: 13.2 z: -63.1141 sx: 0.1292 sy: 0.8153 sz: 0.1292 rx: 11.1089 ry: 45.0 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o548" cylinder { x: -7.8859 y: 13.2 z: -63.1141 sx: 0.1292 sy: 0.8153 sz: 0.1292 rx: 11.1089 ry: -45.0 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o549" cylinder { x: -9.0 y: 13.6 z: -60.9415 sx: 0.0711 sy: 2.117 sz: 0.0711 rx: 90.0 ry: 90.0 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o550" cylinder { x: -9.0555 y: 13.2 z: -60.8859 sx: 0.0543 sy: 2.37 sz: 0.0543 rx: 70.272 ry: 92.8539 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o551" cylinder { x: -8.9445 y: 13.2 z: -60.8859 sx: 0.0543 sy: 2.37 sz: 0.0543 rx: 70.272 ry: -92.8539 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o552" cylinder { x: -7.9415 y: 13.6 z: -62.0 sx: 0.0711 sy: 2.117 sz: 0.0711 rx: 90.0 ry: 180.0 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o553" cylinder { x: -7.8859 y: 13.2 z: -61.9445 sx: 0.0543 sy: 2.37 sz: 0.0543 rx: 70.272 ry: -177.1461 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o554" cylinder { x: -7.8859 y: 13.2 z: -62.0555 sx: 0.0543 sy: 2.37 sz: 0.0543 rx: 70.272 ry: -2.8539 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o555" cylinder { x: -10.0585 y: 13.6 z: -62.0 sx: 0.0711 sy: 2.117 sz: 0.0711 rx: 90.0 ry: 180.0 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o556" cylinder { x: -10.1141 y: 13.2 z: -61.9445 sx: 0.0543 sy: 2.37 sz: 0.0543 rx: 70.272 ry: 177.1461 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o557" cylinder { x: -10.1141 y: 13.2 z: -62.0555 sx: 0.0543 sy: 2.37 sz: 0.0543 rx: 70.272 ry: 2.8539 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o558" cylinder { x: -9.0 y: 13.6 z: -63.0585 sx: 0.0711 sy: 2.117 sz: 0.0711 rx: 90.0 ry: 90.0 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o559" cylinder { x: -9.0555 y: 13.2 z: -63.1141 sx: 0.0543 sy: 2.37 sz: 0.0543 rx: 70.272 ry: 87.1461 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o560" cylinder { x: -8.9445 y: 13.2 z: -63.1141 sx: 0.0543 sy: 2.37 sz: 0.0543 rx: 70.272 ry: -87.1461 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o561" cylinder { x: -10.0133 y: 13.95 z: -60.9867 sx: 0.1258 sy: 0.7116 sz: 0.1258 rx: 10.3478 ry: 135.0 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o562" cylinder { x: -7.9867 y: 13.95 z: -60.9867 sx: 0.1258 sy: 0.7116 sz: 0.1258 rx: 10.3478 ry: -135.0 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o563" cylinder { x: -10.0133 y: 13.95 z: -63.0133 sx: 0.1258 sy: 0.7116 sz: 0.1258 rx: 10.3478 ry: 45.0 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o564" cylinder { x: -7.9867 y: 13.95 z: -63.0133 sx: 0.1258 sy: 0.7116 sz: 0.1258 rx: 10.3478 ry: -45.0 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o565" cylinder { x: -9.0 y: 14.3 z: -61.0319 sx: 0.0692 sy: 1.9363 sz: 0.0692 rx: 90.0 ry: 90.0 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o566" cylinder { x: -9.0452 y: 13.95 z: -60.9867 sx: 0.0528 sy: 2.146 sz: 0.0528 rx: 70.9628 ry: 92.5534 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o567" cylinder { x: -8.9548 y: 13.95 z: -60.9867 sx: 0.0528 sy: 2.146 sz: 0.0528 rx: 70.9628 ry: -92.5534 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o568" cylinder { x: -8.0319 y: 14.3 z: -62.0 sx: 0.0692 sy: 1.9363 sz: 0.0692 rx: 90.0 ry: 180.0 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o569" cylinder { x: -7.9867 y: 13.95 z: -61.9548 sx: 0.0528 sy: 2.146 sz: 0.0528 rx: 70.9628 ry: -177.4466 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o570" cylinder { x: -7.9867 y: 13.95 z: -62.0452 sx: 0.0528 sy: 2.146 sz: 0.0528 rx: 70.9628 ry: -2.5534 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o571" cylinder { x: -9.9681 y: 14.3 z: -62.0 sx: 0.0692 sy: 1.9363 sz: 0.0692 rx: 90.0 ry: 180.0 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o572" cylinder { x: -10.0133 y: 13.95 z: -61.9548 sx: 0.0528 sy: 2.146 sz: 0.0528 rx: 70.9628 ry: 177.4466 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o573" cylinder { x: -10.0133 y: 13.95 z: -62.0452 sx: 0.0528 sy: 2.146 sz: 0.0528 rx: 70.9628 ry: 2.5534 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o574" cylinder { x: -9.0 y: 14.3 z: -62.9681 sx: 0.0692 sy: 1.9363 sz: 0.0692 rx: 90.0 ry: 90.0 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o575" cylinder { x: -9.0452 y: 13.95 z: -63.0133 sx: 0.0528 sy: 2.146 sz: 0.0528 rx: 70.9628 ry: 87.4466 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o576" cylinder { x: -8.9548 y: 13.95 z: -63.0133 sx: 0.0528 sy: 2.146 sz: 0.0528 rx: 70.9628 ry: -87.4466 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o577" cylinder { x: -9.9261 y: 14.65 z: -61.0739 sx: 0.1224 sy: 0.71 sz: 0.1224 rx: 9.6461 ry: 135.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o578" cylinder { x: -8.0739 y: 14.65 z: -61.0739 sx: 0.1224 sy: 0.71 sz: 0.1224 rx: 9.6461 ry: -135.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o579" cylinder { x: -9.9261 y: 14.65 z: -62.9261 sx: 0.1224 sy: 0.71 sz: 0.1224 rx: 9.6461 ry: 45.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o580" cylinder { x: -8.0739 y: 14.65 z: -62.9261 sx: 0.1224 sy: 0.71 sz: 0.1224 rx: 9.6461 ry: -45.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o581" cylinder { x: -9.0 y: 15.0 z: -61.116 sx: 0.0673 sy: 1.768 sz: 0.0673 rx: 90.0 ry: 90.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o582" cylinder { x: -9.0421 y: 14.65 z: -61.0739 sx: 0.0514 sy: 1.9818 sz: 0.0514 rx: 69.316 ry: 92.6007 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o583" cylinder { x: -8.9579 y: 14.65 z: -61.0739 sx: 0.0514 sy: 1.9818 sz: 0.0514 rx: 69.316 ry: -92.6007 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o584" cylinder { x: -8.116 y: 15.0 z: -62.0 sx: 0.0673 sy: 1.768 sz: 0.0673 rx: 90.0 ry: 180.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o585" cylinder { x: -8.0739 y: 14.65 z: -61.9579 sx: 0.0514 sy: 1.9818 sz: 0.0514 rx: 69.316 ry: -177.3993 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o586" cylinder { x: -8.0739 y: 14.65 z: -62.0421 sx: 0.0514 sy: 1.9818 sz: 0.0514 rx: 69.316 ry: -2.6007 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o587" cylinder { x: -9.884 y: 15.0 z: -62.0 sx: 0.0673 sy: 1.768 sz: 0.0673 rx: 90.0 ry: 180.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o588" cylinder { x: -9.9261 y: 14.65 z: -61.9579 sx: 0.0514 sy: 1.9818 sz: 0.0514 rx: 69.316 ry: 177.3993 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o589" cylinder { x: -9.9261 y: 14.65 z: -62.0421 sx: 0.0514 sy: 1.9818 sz: 0.0514 rx: 69.316 ry: 2.6007 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o590" cylinder { x: -9.0 y: 15.0 z: -62.884 sx: 0.0673 sy: 1.768 sz: 0.0673 rx: 90.0 ry: 90.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o591" cylinder { x: -9.0421 y: 14.65 z: -62.9261 sx: 0.0514 sy: 1.9818 sz: 0.0514 rx: 69.316 ry: 87.3993 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o592" cylinder { x: -8.9579 y: 14.65 z: -62.9261 sx: 0.0514 sy: 1.9818 sz: 0.0514 rx: 69.316 ry: -87.3993 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o593" cylinder { x: -9.845 y: 15.35 z: -61.155 sx: 0.119 sy: 0.7086 sz: 0.119 rx: 8.9534 ry: 135.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o594" cylinder { x: -8.155 y: 15.35 z: -61.155 sx: 0.119 sy: 0.7086 sz: 0.119 rx: 8.9534 ry: -135.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o595" cylinder { x: -9.845 y: 15.35 z: -62.845 sx: 0.119 sy: 0.7086 sz: 0.119 rx: 8.9534 ry: 45.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o596" cylinder { x: -8.155 y: 15.35 z: -62.845 sx: 0.119 sy: 0.7086 sz: 0.119 rx: 8.9534 ry: -45.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o597" cylinder { x: -9.0 y: 15.7 z: -61.194 sx: 0.0655 sy: 1.6121 sz: 0.0655 rx: 90.0 ry: 90.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o598" cylinder { x: -9.039 y: 15.35 z: -61.155 sx: 0.05 sy: 1.8309 sz: 0.05 rx: 67.5226 ry: 92.6419 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o599" cylinder { x: -8.961 y: 15.35 z: -61.155 sx: 0.05 sy: 1.8309 sz: 0.05 rx: 67.5226 ry: -92.6419 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o600" cylinder { x: -8.194 y: 15.7 z: -62.0 sx: 0.0655 sy: 1.6121 sz: 0.0655 rx: 90.0 ry: 180.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o601" cylinder { x: -8.155 y: 15.35 z: -61.961 sx: 0.05 sy: 1.8309 sz: 0.05 rx: 67.5226 ry: -177.3581 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o602" cylinder { x: -8.155 y: 15.35 z: -62.039 sx: 0.05 sy: 1.8309 sz: 0.05 rx: 67.5226 ry: -2.6419 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o603" cylinder { x: -9.806 y: 15.7 z: -62.0 sx: 0.0655 sy: 1.6121 sz: 0.0655 rx: 90.0 ry: 180.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o604" cylinder { x: -9.845 y: 15.35 z: -61.961 sx: 0.05 sy: 1.8309 sz: 0.05 rx: 67.5226 ry: 177.3581 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o605" cylinder { x: -9.845 y: 15.35 z: -62.039 sx: 0.05 sy: 1.8309 sz: 0.05 rx: 67.5226 ry: 2.6419 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o606" cylinder { x: -9.0 y: 15.7 z: -62.806 sx: 0.0655 sy: 1.6121 sz: 0.0655 rx: 90.0 ry: 90.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o607" cylinder { x: -9.039 y: 15.35 z: -62.845 sx: 0.05 sy: 1.8309 sz: 0.05 rx: 67.5226 ry: 87.3581 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o608" cylinder { x: -8.961 y: 15.35 z: -62.845 sx: 0.05 sy: 1.8309 sz: 0.05 rx: 67.5226 ry: -87.3581 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o609" cylinder { x: -9.7701 y: 16.05 z: -61.2299 sx: 0.1156 sy: 0.7074 sz: 0.1156 rx: 8.2705 ry: 135.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o610" cylinder { x: -8.2299 y: 16.05 z: -61.2299 sx: 0.1156 sy: 0.7074 sz: 0.1156 rx: 8.2705 ry: -135.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o611" cylinder { x: -9.7701 y: 16.05 z: -62.7701 sx: 0.1156 sy: 0.7074 sz: 0.1156 rx: 8.2705 ry: 45.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o612" cylinder { x: -8.2299 y: 16.05 z: -62.7701 sx: 0.1156 sy: 0.7074 sz: 0.1156 rx: 8.2705 ry: -45.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o613" cylinder { x: -9.0 y: 16.4 z: -61.2659 sx: 0.0636 sy: 1.4682 sz: 0.0636 rx: 90.0 ry: 90.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o614" cylinder { x: -9.036 y: 16.05 z: -61.2299 sx: 0.0486 sy: 1.6933 sz: 0.0486 rx: 65.5811 ry: 92.6747 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o615" cylinder { x: -8.964 y: 16.05 z: -61.2299 sx: 0.0486 sy: 1.6933 sz: 0.0486 rx: 65.5811 ry: -92.6747 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o616" cylinder { x: -8.2659 y: 16.4 z: -62.0 sx: 0.0636 sy: 1.4682 sz: 0.0636 rx: 90.0 ry: 180.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o617" cylinder { x: -8.2299 y: 16.05 z: -61.964 sx: 0.0486 sy: 1.6933 sz: 0.0486 rx: 65.5811 ry: -177.3253 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o618" cylinder { x: -8.2299 y: 16.05 z: -62.036 sx: 0.0486 sy: 1.6933 sz: 0.0486 rx: 65.5811 ry: -2.6747 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o619" cylinder { x: -9.7341 y: 16.4 z: -62.0 sx: 0.0636 sy: 1.4682 sz: 0.0636 rx: 90.0 ry: 180.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o620" cylinder { x: -9.7701 y: 16.05 z: -61.964 sx: 0.0486 sy: 1.6933 sz: 0.0486 rx: 65.5811 ry: 177.3253 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o621" cylinder { x: -9.7701 y: 16.05 z: -62.036 sx: 0.0486 sy: 1.6933 sz: 0.0486 rx: 65.5811 ry: 2.6747 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o622" cylinder { x: -9.0 y: 16.4 z: -62.7341 sx: 0.0636 sy: 1.4682 sz: 0.0636 rx: 90.0 ry: 90.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o623" cylinder { x: -9.036 y: 16.05 z: -62.7701 sx: 0.0486 sy: 1.6933 sz: 0.0486 rx: 65.5811 ry: 87.3253 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o624" cylinder { x: -8.964 y: 16.05 z: -62.7701 sx: 0.0486 sy: 1.6933 sz: 0.0486 rx: 65.5811 ry: -87.3253 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o625" cylinder { x: -9.7056 y: 16.7 z: -61.2944 sx: 0.1122 sy: 0.6054 sz: 0.1122 rx: 7.6457 ry: 135.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o626" cylinder { x: -8.2944 y: 16.7 z: -61.2944 sx: 0.1122 sy: 0.6054 sz: 0.1122 rx: 7.6457 ry: -135.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o627" cylinder { x: -9.7056 y: 16.7 z: -62.7056 sx: 0.1122 sy: 0.6054 sz: 0.1122 rx: 7.6457 ry: 45.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o628" cylinder { x: -8.2944 y: 16.7 z: -62.7056 sx: 0.1122 sy: 0.6054 sz: 0.1122 rx: 7.6457 ry: -45.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o629" cylinder { x: -9.0 y: 17.0 z: -61.3229 sx: 0.0617 sy: 1.3543 sz: 0.0617 rx: 90.0 ry: 90.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o630" cylinder { x: -9.0285 y: 16.7 z: -61.2944 sx: 0.0471 sy: 1.5345 sz: 0.0471 rx: 66.9831 ry: 92.3111 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o631" cylinder { x: -8.9715 y: 16.7 z: -61.2944 sx: 0.0471 sy: 1.5345 sz: 0.0471 rx: 66.9831 ry: -92.3111 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o632" cylinder { x: -8.3229 y: 17.0 z: -62.0 sx: 0.0617 sy: 1.3543 sz: 0.0617 rx: 90.0 ry: 180.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o633" cylinder { x: -8.2944 y: 16.7 z: -61.9715 sx: 0.0471 sy: 1.5345 sz: 0.0471 rx: 66.9831 ry: -177.6889 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o634" cylinder { x: -8.2944 y: 16.7 z: -62.0285 sx: 0.0471 sy: 1.5345 sz: 0.0471 rx: 66.9831 ry: -2.3111 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o635" cylinder { x: -9.6771 y: 17.0 z: -62.0 sx: 0.0617 sy: 1.3543 sz: 0.0617 rx: 90.0 ry: 180.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o636" cylinder { x: -9.7056 y: 16.7 z: -61.9715 sx: 0.0471 sy: 1.5345 sz: 0.0471 rx: 66.9831 ry: 177.6889 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o637" cylinder { x: -9.7056 y: 16.7 z: -62.0285 sx: 0.0471 sy: 1.5345 sz: 0.0471 rx: 66.9831 ry: 2.3111 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o638" cylinder { x: -9.0 y: 17.0 z: -62.6771 sx: 0.0617 sy: 1.3543 sz: 0.0617 rx: 90.0 ry: 90.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o639" cylinder { x: -9.0285 y: 16.7 z: -62.7056 sx: 0.0471 sy: 1.5345 sz: 0.0471 rx: 66.9831 ry: 87.6889 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o640" cylinder { x: -8.9715 y: 16.7 z: -62.7056 sx: 0.0471 sy: 1.5345 sz: 0.0471 rx: 66.9831 ry: -87.6889 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o641" cylinder { x: -9.6508 y: 17.3 z: -61.3492 sx: 0.1088 sy: 0.6046 sz: 0.1088 rx: 7.0779 ry: 135.0 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o642" cylinder { x: -8.3492 y: 17.3 z: -61.3492 sx: 0.1088 sy: 0.6046 sz: 0.1088 rx: 7.0779 ry: -135.0 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o643" cylinder { x: -9.6508 y: 17.3 z: -62.6508 sx: 0.1088 sy: 0.6046 sz: 0.1088 rx: 7.0779 ry: 45.0 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o644" cylinder { x: -8.3492 y: 17.3 z: -62.6508 sx: 0.1088 sy: 0.6046 sz: 0.1088 rx: 7.0779 ry: -45.0 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o645" cylinder { x: -9.0 y: 17.6 z: -61.3756 sx: 0.0598 sy: 1.2489 sz: 0.0598 rx: 90.0 ry: 90.0 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o646" cylinder { x: -9.0263 y: 17.3 z: -61.3492 sx: 0.0457 sy: 1.4342 sz: 0.0457 rx: 65.269 ry: 92.3177 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o647" cylinder { x: -8.9737 y: 17.3 z: -61.3492 sx: 0.0457 sy: 1.4342 sz: 0.0457 rx: 65.269 ry: -92.3177 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o648" cylinder { x: -8.3756 y: 17.6 z: -62.0 sx: 0.0598 sy: 1.2489 sz: 0.0598 rx: 90.0 ry: 180.0 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o649" cylinder { x: -8.3492 y: 17.3 z: -61.9737 sx: 0.0457 sy: 1.4342 sz: 0.0457 rx: 65.269 ry: -177.6823 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o650" cylinder { x: -8.3492 y: 17.3 z: -62.0263 sx: 0.0457 sy: 1.4342 sz: 0.0457 rx: 65.269 ry: -2.3177 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o651" cylinder { x: -9.6244 y: 17.6 z: -62.0 sx: 0.0598 sy: 1.2489 sz: 0.0598 rx: 90.0 ry: 180.0 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o652" cylinder { x: -9.6508 y: 17.3 z: -61.9737 sx: 0.0457 sy: 1.4342 sz: 0.0457 rx: 65.269 ry: 177.6823 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o653" cylinder { x: -9.6508 y: 17.3 z: -62.0263 sx: 0.0457 sy: 1.4342 sz: 0.0457 rx: 65.269 ry: 2.3177 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o654" cylinder { x: -9.0 y: 17.6 z: -62.6244 sx: 0.0598 sy: 1.2489 sz: 0.0598 rx: 90.0 ry: 90.0 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o655" cylinder { x: -9.0263 y: 17.3 z: -62.6508 sx: 0.0457 sy: 1.4342 sz: 0.0457 rx: 65.269 ry: 87.6823 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o656" cylinder { x: -8.9737 y: 17.3 z: -62.6508 sx: 0.0457 sy: 1.4342 sz: 0.0457 rx: 65.269 ry: -87.6823 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o657" cylinder { x: -9.6002 y: 17.9 z: -61.3998 sx: 0.1054 sy: 0.6039 sz: 0.1054 rx: 6.5193 ry: 135.0 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o658" cylinder { x: -8.3998 y: 17.9 z: -61.3998 sx: 0.1054 sy: 0.6039 sz: 0.1054 rx: 6.5193 ry: -135.0 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o659" cylinder { x: -9.6002 y: 17.9 z: -62.6002 sx: 0.1054 sy: 0.6039 sz: 0.1054 rx: 6.5193 ry: 45.0 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o660" cylinder { x: -8.3998 y: 17.9 z: -62.6002 sx: 0.1054 sy: 0.6039 sz: 0.1054 rx: 6.5193 ry: -45.0 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o661" cylinder { x: -9.0 y: 18.2 z: -61.424 sx: 0.058 sy: 1.1519 sz: 0.058 rx: 90.0 ry: 90.0 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o662" cylinder { x: -9.0242 y: 17.9 z: -61.3998 sx: 0.0443 sy: 1.3429 sz: 0.0443 rx: 63.4614 ry: 92.3129 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o663" cylinder { x: -8.9758 y: 17.9 z: -61.3998 sx: 0.0443 sy: 1.3429 sz: 0.0443 rx: 63.4614 ry: -92.3129 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o664" cylinder { x: -8.424 y: 18.2 z: -62.0 sx: 0.058 sy: 1.1519 sz: 0.058 rx: 90.0 ry: 180.0 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o665" cylinder { x: -8.3998 y: 17.9 z: -61.9758 sx: 0.0443 sy: 1.3429 sz: 0.0443 rx: 63.4614 ry: -177.6871 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o666" cylinder { x: -8.3998 y: 17.9 z: -62.0242 sx: 0.0443 sy: 1.3429 sz: 0.0443 rx: 63.4614 ry: -2.3129 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o667" cylinder { x: -9.576 y: 18.2 z: -62.0 sx: 0.058 sy: 1.1519 sz: 0.058 rx: 90.0 ry: 180.0 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o668" cylinder { x: -9.6002 y: 17.9 z: -61.9758 sx: 0.0443 sy: 1.3429 sz: 0.0443 rx: 63.4614 ry: 177.6871 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o669" cylinder { x: -9.6002 y: 17.9 z: -62.0242 sx: 0.0443 sy: 1.3429 sz: 0.0443 rx: 63.4614 ry: 2.3129 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o670" cylinder { x: -9.0 y: 18.2 z: -62.576 sx: 0.058 sy: 1.1519 sz: 0.058 rx: 90.0 ry: 90.0 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o671" cylinder { x: -9.0242 y: 17.9 z: -62.6002 sx: 0.0443 sy: 1.3429 sz: 0.0443 rx: 63.4614 ry: 87.6871 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o672" cylinder { x: -8.9758 y: 17.9 z: -62.6002 sx: 0.0443 sy: 1.3429 sz: 0.0443 rx: 63.4614 ry: -87.6871 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o673" cylinder { x: -9.5538 y: 18.5 z: -61.4462 sx: 0.102 sy: 0.6033 sz: 0.102 rx: 5.9703 ry: 135.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o674" cylinder { x: -8.4462 y: 18.5 z: -61.4462 sx: 0.102 sy: 0.6033 sz: 0.102 rx: 5.9703 ry: -135.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o675" cylinder { x: -9.5538 y: 18.5 z: -62.5538 sx: 0.102 sy: 0.6033 sz: 0.102 rx: 5.9703 ry: 45.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o676" cylinder { x: -8.4462 y: 18.5 z: -62.5538 sx: 0.102 sy: 0.6033 sz: 0.102 rx: 5.9703 ry: -45.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o677" cylinder { x: -9.0 y: 18.8 z: -61.4684 sx: 0.0561 sy: 1.0632 sz: 0.0561 rx: 90.0 ry: 90.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o678" cylinder { x: -9.0222 y: 18.5 z: -61.4462 sx: 0.0428 sy: 1.2604 sz: 0.0428 rx: 61.5734 ry: 92.2941 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o679" cylinder { x: -8.9778 y: 18.5 z: -61.4462 sx: 0.0428 sy: 1.2604 sz: 0.0428 rx: 61.5734 ry: -92.2941 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o680" cylinder { x: -8.4684 y: 18.8 z: -62.0 sx: 0.0561 sy: 1.0632 sz: 0.0561 rx: 90.0 ry: 180.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o681" cylinder { x: -8.4462 y: 18.5 z: -61.9778 sx: 0.0428 sy: 1.2604 sz: 0.0428 rx: 61.5734 ry: -177.7059 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o682" cylinder { x: -8.4462 y: 18.5 z: -62.0222 sx: 0.0428 sy: 1.2604 sz: 0.0428 rx: 61.5734 ry: -2.2941 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o683" cylinder { x: -9.5316 y: 18.8 z: -62.0 sx: 0.0561 sy: 1.0632 sz: 0.0561 rx: 90.0 ry: 180.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o684" cylinder { x: -9.5538 y: 18.5 z: -61.9778 sx: 0.0428 sy: 1.2604 sz: 0.0428 rx: 61.5734 ry: 177.7059 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o685" cylinder { x: -9.5538 y: 18.5 z: -62.0222 sx: 0.0428 sy: 1.2604 sz: 0.0428 rx: 61.5734 ry: 2.2941 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o686" cylinder { x: -9.0 y: 18.8 z: -62.5316 sx: 0.0561 sy: 1.0632 sz: 0.0561 rx: 90.0 ry: 90.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o687" cylinder { x: -9.0222 y: 18.5 z: -62.5538 sx: 0.0428 sy: 1.2604 sz: 0.0428 rx: 61.5734 ry: 87.7059 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o688" cylinder { x: -8.9778 y: 18.5 z: -62.5538 sx: 0.0428 sy: 1.2604 sz: 0.0428 rx: 61.5734 ry: -87.7059 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o689" cylinder { x: -9.5114 y: 19.1 z: -61.4886 sx: 0.0986 sy: 0.6027 sz: 0.0986 rx: 5.4318 ry: 135.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o690" cylinder { x: -8.4886 y: 19.1 z: -61.4886 sx: 0.0986 sy: 0.6027 sz: 0.0986 rx: 5.4318 ry: -135.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o691" cylinder { x: -9.5114 y: 19.1 z: -62.5114 sx: 0.0986 sy: 0.6027 sz: 0.0986 rx: 5.4318 ry: 45.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o692" cylinder { x: -8.4886 y: 19.1 z: -62.5114 sx: 0.0986 sy: 0.6027 sz: 0.0986 rx: 5.4318 ry: -45.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o693" cylinder { x: -9.0 y: 19.4 z: -61.5087 sx: 0.0542 sy: 0.9825 sz: 0.0542 rx: 90.0 ry: 90.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o694" cylinder { x: -9.0202 y: 19.1 z: -61.4886 sx: 0.0414 sy: 1.1865 sz: 0.0414 rx: 59.6236 ry: 92.2587 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o695" cylinder { x: -8.9798 y: 19.1 z: -61.4886 sx: 0.0414 sy: 1.1865 sz: 0.0414 rx: 59.6236 ry: -92.2587 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o696" cylinder { x: -8.5087 y: 19.4 z: -62.0 sx: 0.0542 sy: 0.9825 sz: 0.0542 rx: 90.0 ry: 180.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o697" cylinder { x: -8.4886 y: 19.1 z: -61.9798 sx: 0.0414 sy: 1.1865 sz: 0.0414 rx: 59.6236 ry: -177.7413 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o698" cylinder { x: -8.4886 y: 19.1 z: -62.0202 sx: 0.0414 sy: 1.1865 sz: 0.0414 rx: 59.6236 ry: -2.2587 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o699" cylinder { x: -9.4913 y: 19.4 z: -62.0 sx: 0.0542 sy: 0.9825 sz: 0.0542 rx: 90.0 ry: 180.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o700" cylinder { x: -9.5114 y: 19.1 z: -61.9798 sx: 0.0414 sy: 1.1865 sz: 0.0414 rx: 59.6236 ry: 177.7413 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o701" cylinder { x: -9.5114 y: 19.1 z: -62.0202 sx: 0.0414 sy: 1.1865 sz: 0.0414 rx: 59.6236 ry: 2.2587 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o702" cylinder { x: -9.0 y: 19.4 z: -62.4913 sx: 0.0542 sy: 0.9825 sz: 0.0542 rx: 90.0 ry: 90.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o703" cylinder { x: -9.0202 y: 19.1 z: -62.5114 sx: 0.0414 sy: 1.1865 sz: 0.0414 rx: 59.6236 ry: 87.7413 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o704" cylinder { x: -8.9798 y: 19.1 z: -62.5114 sx: 0.0414 sy: 1.1865 sz: 0.0414 rx: 59.6236 ry: -87.7413 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o705" cylinder { x: -9.473 y: 19.7 z: -61.527 sx: 0.0952 sy: 0.6022 sz: 0.0952 rx: 4.9045 ry: 135.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o706" cylinder { x: -8.527 y: 19.7 z: -61.527 sx: 0.0952 sy: 0.6022 sz: 0.0952 rx: 4.9045 ry: -135.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o707" cylinder { x: -9.473 y: 19.7 z: -62.473 sx: 0.0952 sy: 0.6022 sz: 0.0952 rx: 4.9045 ry: 45.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o708" cylinder { x: -8.527 y: 19.7 z: -62.473 sx: 0.0952 sy: 0.6022 sz: 0.0952 rx: 4.9045 ry: -45.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o709" cylinder { x: -9.0 y: 20.0 z: -61.5452 sx: 0.0524 sy: 0.9097 sz: 0.0524 rx: 90.0 ry: 90.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o710" cylinder { x: -9.0182 y: 19.7 z: -61.527 sx: 0.04 sy: 1.1209 sz: 0.04 rx: 57.6369 ry: 92.2037 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o711" cylinder { x: -8.9818 y: 19.7 z: -61.527 sx: 0.04 sy: 1.1209 sz: 0.04 rx: 57.6369 ry: -92.2037 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o712" cylinder { x: -8.5452 y: 20.0 z: -62.0 sx: 0.0524 sy: 0.9097 sz: 0.0524 rx: 90.0 ry: 180.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o713" cylinder { x: -8.527 y: 19.7 z: -61.9818 sx: 0.04 sy: 1.1209 sz: 0.04 rx: 57.6369 ry: -177.7963 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o714" cylinder { x: -8.527 y: 19.7 z: -62.0182 sx: 0.04 sy: 1.1209 sz: 0.04 rx: 57.6369 ry: -2.2037 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o715" cylinder { x: -9.4548 y: 20.0 z: -62.0 sx: 0.0524 sy: 0.9097 sz: 0.0524 rx: 90.0 ry: 180.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o716" cylinder { x: -9.473 y: 19.7 z: -61.9818 sx: 0.04 sy: 1.1209 sz: 0.04 rx: 57.6369 ry: 177.7963 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o717" cylinder { x: -9.473 y: 19.7 z: -62.0182 sx: 0.04 sy: 1.1209 sz: 0.04 rx: 57.6369 ry: 2.2037 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o718" cylinder { x: -9.0 y: 20.0 z: -62.4548 sx: 0.0524 sy: 0.9097 sz: 0.0524 rx: 90.0 ry: 90.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o719" cylinder { x: -9.0182 y: 19.7 z: -62.473 sx: 0.04 sy: 1.1209 sz: 0.04 rx: 57.6369 ry: 87.7963 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o720" cylinder { x: -8.9818 y: 19.7 z: -62.473 sx: 0.04 sy: 1.1209 sz: 0.04 rx: 57.6369 ry: -87.7963 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o721" cylinder { x: -9.4386 y: 20.3 z: -61.5614 sx: 0.0918 sy: 0.6018 sz: 0.0918 rx: 4.3893 ry: 135.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o722" cylinder { x: -8.5614 y: 20.3 z: -61.5614 sx: 0.0918 sy: 0.6018 sz: 0.0918 rx: 4.3893 ry: -135.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o723" cylinder { x: -9.4386 y: 20.3 z: -62.4386 sx: 0.0918 sy: 0.6018 sz: 0.0918 rx: 4.3893 ry: 45.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o724" cylinder { x: -8.5614 y: 20.3 z: -62.4386 sx: 0.0918 sy: 0.6018 sz: 0.0918 rx: 4.3893 ry: -45.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o725" cylinder { x: -9.0 y: 20.6 z: -61.5777 sx: 0.0505 sy: 0.8446 sz: 0.0505 rx: 90.0 ry: 90.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o726" cylinder { x: -9.0163 y: 20.3 z: -61.5614 sx: 0.0386 sy: 1.0632 sz: 0.0386 rx: 55.6442 ry: 92.1263 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o727" cylinder { x: -8.9837 y: 20.3 z: -61.5614 sx: 0.0386 sy: 1.0632 sz: 0.0386 rx: 55.6442 ry: -92.1263 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o728" cylinder { x: -8.5777 y: 20.6 z: -62.0 sx: 0.0505 sy: 0.8446 sz: 0.0505 rx: 90.0 ry: 180.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o729" cylinder { x: -8.5614 y: 20.3 z: -61.9837 sx: 0.0386 sy: 1.0632 sz: 0.0386 rx: 55.6442 ry: -177.8737 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o730" cylinder { x: -8.5614 y: 20.3 z: -62.0163 sx: 0.0386 sy: 1.0632 sz: 0.0386 rx: 55.6442 ry: -2.1263 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o731" cylinder { x: -9.4223 y: 20.6 z: -62.0 sx: 0.0505 sy: 0.8446 sz: 0.0505 rx: 90.0 ry: 180.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o732" cylinder { x: -9.4386 y: 20.3 z: -61.9837 sx: 0.0386 sy: 1.0632 sz: 0.0386 rx: 55.6442 ry: 177.8737 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o733" cylinder { x: -9.4386 y: 20.3 z: -62.0163 sx: 0.0386 sy: 1.0632 sz: 0.0386 rx: 55.6442 ry: 2.1263 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o734" cylinder { x: -9.0 y: 20.6 z: -62.4223 sx: 0.0505 sy: 0.8446 sz: 0.0505 rx: 90.0 ry: 90.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o735" cylinder { x: -9.0163 y: 20.3 z: -62.4386 sx: 0.0386 sy: 1.0632 sz: 0.0386 rx: 55.6442 ry: 87.8737 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o736" cylinder { x: -8.9837 y: 20.3 z: -62.4386 sx: 0.0386 sy: 1.0632 sz: 0.0386 rx: 55.6442 ry: -87.8737 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o737" cylinder { x: -9.4079 y: 20.9 z: -61.5921 sx: 0.0884 sy: 0.6014 sz: 0.0884 rx: 3.8871 ry: 135.0 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o738" cylinder { x: -8.5921 y: 20.9 z: -61.5921 sx: 0.0884 sy: 0.6014 sz: 0.0884 rx: 3.8871 ry: -135.0 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o739" cylinder { x: -9.4079 y: 20.9 z: -62.4079 sx: 0.0884 sy: 0.6014 sz: 0.0884 rx: 3.8871 ry: 45.0 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o740" cylinder { x: -8.5921 y: 20.9 z: -62.4079 sx: 0.0884 sy: 0.6014 sz: 0.0884 rx: 3.8871 ry: -45.0 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o741" cylinder { x: -9.0 y: 21.2 z: -61.6065 sx: 0.0486 sy: 0.7869 sz: 0.0486 rx: 90.0 ry: 90.0 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o742" cylinder { x: -9.0144 y: 20.9 z: -61.5921 sx: 0.0371 sy: 1.013 sz: 0.0371 rx: 53.6812 ry: 92.0239 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o743" cylinder { x: -8.9856 y: 20.9 z: -61.5921 sx: 0.0371 sy: 1.013 sz: 0.0371 rx: 53.6812 ry: -92.0239 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o744" cylinder { x: -8.6065 y: 21.2 z: -62.0 sx: 0.0486 sy: 0.7869 sz: 0.0486 rx: 90.0 ry: 180.0 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o745" cylinder { x: -8.5921 y: 20.9 z: -61.9856 sx: 0.0371 sy: 1.013 sz: 0.0371 rx: 53.6812 ry: -177.9761 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o746" cylinder { x: -8.5921 y: 20.9 z: -62.0144 sx: 0.0371 sy: 1.013 sz: 0.0371 rx: 53.6812 ry: -2.0239 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o747" cylinder { x: -9.3935 y: 21.2 z: -62.0 sx: 0.0486 sy: 0.7869 sz: 0.0486 rx: 90.0 ry: 180.0 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o748" cylinder { x: -9.4079 y: 20.9 z: -61.9856 sx: 0.0371 sy: 1.013 sz: 0.0371 rx: 53.6812 ry: 177.9761 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o749" cylinder { x: -9.4079 y: 20.9 z: -62.0144 sx: 0.0371 sy: 1.013 sz: 0.0371 rx: 53.6812 ry: 2.0239 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o750" cylinder { x: -9.0 y: 21.2 z: -62.3935 sx: 0.0486 sy: 0.7869 sz: 0.0486 rx: 90.0 ry: 90.0 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o751" cylinder { x: -9.0144 y: 20.9 z: -62.4079 sx: 0.0371 sy: 1.013 sz: 0.0371 rx: 53.6812 ry: 87.9761 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o752" cylinder { x: -8.9856 y: 20.9 z: -62.4079 sx: 0.0371 sy: 1.013 sz: 0.0371 rx: 53.6812 ry: -87.9761 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o753" cylinder { x: -9.3809 y: 21.5 z: -61.6191 sx: 0.085 sy: 0.6011 sz: 0.085 rx: 3.3989 ry: 135.0 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o754" cylinder { x: -8.6191 y: 21.5 z: -61.6191 sx: 0.085 sy: 0.6011 sz: 0.085 rx: 3.3989 ry: -135.0 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o755" cylinder { x: -9.3809 y: 21.5 z: -62.3809 sx: 0.085 sy: 0.6011 sz: 0.085 rx: 3.3989 ry: 45.0 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o756" cylinder { x: -8.6191 y: 21.5 z: -62.3809 sx: 0.085 sy: 0.6011 sz: 0.085 rx: 3.3989 ry: -45.0 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o757" cylinder { x: -9.0 y: 21.8 z: -61.6317 sx: 0.0468 sy: 0.7365 sz: 0.0468 rx: 90.0 ry: 90.0 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o758" cylinder { x: -9.0126 y: 21.5 z: -61.6191 sx: 0.0357 sy: 0.97 sz: 0.0357 rx: 51.7875 ry: 91.8947 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o759" cylinder { x: -8.9874 y: 21.5 z: -61.6191 sx: 0.0357 sy: 0.97 sz: 0.0357 rx: 51.7875 ry: -91.8947 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o760" cylinder { x: -8.6317 y: 21.8 z: -62.0 sx: 0.0468 sy: 0.7365 sz: 0.0468 rx: 90.0 ry: 180.0 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o761" cylinder { x: -8.6191 y: 21.5 z: -61.9874 sx: 0.0357 sy: 0.97 sz: 0.0357 rx: 51.7875 ry: -178.1053 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o762" cylinder { x: -8.6191 y: 21.5 z: -62.0126 sx: 0.0357 sy: 0.97 sz: 0.0357 rx: 51.7875 ry: -1.8947 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o763" cylinder { x: -9.3683 y: 21.8 z: -62.0 sx: 0.0468 sy: 0.7365 sz: 0.0468 rx: 90.0 ry: 180.0 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o764" cylinder { x: -9.3809 y: 21.5 z: -61.9874 sx: 0.0357 sy: 0.97 sz: 0.0357 rx: 51.7875 ry: 178.1053 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o765" cylinder { x: -9.3809 y: 21.5 z: -62.0126 sx: 0.0357 sy: 0.97 sz: 0.0357 rx: 51.7875 ry: 1.8947 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o766" cylinder { x: -9.0 y: 21.8 z: -62.3683 sx: 0.0468 sy: 0.7365 sz: 0.0468 rx: 90.0 ry: 90.0 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o767" cylinder { x: -9.0126 y: 21.5 z: -62.3809 sx: 0.0357 sy: 0.97 sz: 0.0357 rx: 51.7875 ry: 88.1053 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o768" cylinder { x: -8.9874 y: 21.5 z: -62.3809 sx: 0.0357 sy: 0.97 sz: 0.0357 rx: 51.7875 ry: -88.1053 color: "#fff0dc" glow: 0.83 roughness: 0.5 }
+    object "o769" cylinder { x: -9.3574 y: 22.1 z: -61.6426 sx: 0.0816 sy: 0.6008 sz: 0.0816 rx: 2.926 ry: 135.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o770" cylinder { x: -8.6426 y: 22.1 z: -61.6426 sx: 0.0816 sy: 0.6008 sz: 0.0816 rx: 2.926 ry: -135.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o771" cylinder { x: -9.3574 y: 22.1 z: -62.3574 sx: 0.0816 sy: 0.6008 sz: 0.0816 rx: 2.926 ry: 45.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o772" cylinder { x: -8.6426 y: 22.1 z: -62.3574 sx: 0.0816 sy: 0.6008 sz: 0.0816 rx: 2.926 ry: -45.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o773" cylinder { x: -9.0 y: 22.4 z: -61.6534 sx: 0.0449 sy: 0.6931 sz: 0.0449 rx: 90.0 ry: 90.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o774" cylinder { x: -9.0108 y: 22.1 z: -61.6426 sx: 0.0343 sy: 0.9335 sz: 0.0343 rx: 50.0039 ry: 91.7376 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o775" cylinder { x: -8.9892 y: 22.1 z: -61.6426 sx: 0.0343 sy: 0.9335 sz: 0.0343 rx: 50.0039 ry: -91.7376 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o776" cylinder { x: -8.6534 y: 22.4 z: -62.0 sx: 0.0449 sy: 0.6931 sz: 0.0449 rx: 90.0 ry: 180.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o777" cylinder { x: -8.6426 y: 22.1 z: -61.9892 sx: 0.0343 sy: 0.9335 sz: 0.0343 rx: 50.0039 ry: -178.2624 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o778" cylinder { x: -8.6426 y: 22.1 z: -62.0108 sx: 0.0343 sy: 0.9335 sz: 0.0343 rx: 50.0039 ry: -1.7376 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o779" cylinder { x: -9.3466 y: 22.4 z: -62.0 sx: 0.0449 sy: 0.6931 sz: 0.0449 rx: 90.0 ry: 180.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o780" cylinder { x: -9.3574 y: 22.1 z: -61.9892 sx: 0.0343 sy: 0.9335 sz: 0.0343 rx: 50.0039 ry: 178.2624 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o781" cylinder { x: -9.3574 y: 22.1 z: -62.0108 sx: 0.0343 sy: 0.9335 sz: 0.0343 rx: 50.0039 ry: 1.7376 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o782" cylinder { x: -9.0 y: 22.4 z: -62.3466 sx: 0.0449 sy: 0.6931 sz: 0.0449 rx: 90.0 ry: 90.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o783" cylinder { x: -9.0108 y: 22.1 z: -62.3574 sx: 0.0343 sy: 0.9335 sz: 0.0343 rx: 50.0039 ry: 88.2624 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o784" cylinder { x: -8.9892 y: 22.1 z: -62.3574 sx: 0.0343 sy: 0.9335 sz: 0.0343 rx: 50.0039 ry: -88.2624 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o785" cylinder { x: -9.3374 y: 22.7 z: -61.6626 sx: 0.0782 sy: 0.6006 sz: 0.0782 rx: 2.4699 ry: 135.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o786" cylinder { x: -8.6626 y: 22.7 z: -61.6626 sx: 0.0782 sy: 0.6006 sz: 0.0782 rx: 2.4699 ry: -135.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o787" cylinder { x: -9.3374 y: 22.7 z: -62.3374 sx: 0.0782 sy: 0.6006 sz: 0.0782 rx: 2.4699 ry: 45.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o788" cylinder { x: -8.6626 y: 22.7 z: -62.3374 sx: 0.0782 sy: 0.6006 sz: 0.0782 rx: 2.4699 ry: -45.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o789" cylinder { x: -9.0 y: 23.0 z: -61.6717 sx: 0.043 sy: 0.6565 sz: 0.043 rx: 90.0 ry: 90.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o790" cylinder { x: -9.0092 y: 22.7 z: -61.6626 sx: 0.0328 sy: 0.9032 sz: 0.0328 rx: 48.3701 ry: 91.5534 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o791" cylinder { x: -8.9908 y: 22.7 z: -61.6626 sx: 0.0328 sy: 0.9032 sz: 0.0328 rx: 48.3701 ry: -91.5534 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o792" cylinder { x: -8.6717 y: 23.0 z: -62.0 sx: 0.043 sy: 0.6565 sz: 0.043 rx: 90.0 ry: 180.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o793" cylinder { x: -8.6626 y: 22.7 z: -61.9908 sx: 0.0328 sy: 0.9032 sz: 0.0328 rx: 48.3701 ry: -178.4466 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o794" cylinder { x: -8.6626 y: 22.7 z: -62.0092 sx: 0.0328 sy: 0.9032 sz: 0.0328 rx: 48.3701 ry: -1.5534 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o795" cylinder { x: -9.3283 y: 23.0 z: -62.0 sx: 0.043 sy: 0.6565 sz: 0.043 rx: 90.0 ry: 180.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o796" cylinder { x: -9.3374 y: 22.7 z: -61.9908 sx: 0.0328 sy: 0.9032 sz: 0.0328 rx: 48.3701 ry: 178.4466 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o797" cylinder { x: -9.3374 y: 22.7 z: -62.0092 sx: 0.0328 sy: 0.9032 sz: 0.0328 rx: 48.3701 ry: 1.5534 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o798" cylinder { x: -9.0 y: 23.0 z: -62.3283 sx: 0.043 sy: 0.6565 sz: 0.043 rx: 90.0 ry: 90.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o799" cylinder { x: -9.0092 y: 22.7 z: -62.3374 sx: 0.0328 sy: 0.9032 sz: 0.0328 rx: 48.3701 ry: 88.4466 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o800" cylinder { x: -8.9908 y: 22.7 z: -62.3374 sx: 0.0328 sy: 0.9032 sz: 0.0328 rx: 48.3701 ry: -88.4466 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o801" cylinder { x: -9.3207 y: 23.3 z: -61.6793 sx: 0.0748 sy: 0.6004 sz: 0.0748 rx: 2.0322 ry: 135.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o802" cylinder { x: -8.6793 y: 23.3 z: -61.6793 sx: 0.0748 sy: 0.6004 sz: 0.0748 rx: 2.0322 ry: -135.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o803" cylinder { x: -9.3207 y: 23.3 z: -62.3207 sx: 0.0748 sy: 0.6004 sz: 0.0748 rx: 2.0322 ry: 45.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o804" cylinder { x: -8.6793 y: 23.3 z: -62.3207 sx: 0.0748 sy: 0.6004 sz: 0.0748 rx: 2.0322 ry: -45.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o805" cylinder { x: -9.0 y: 23.6 z: -61.6868 sx: 0.0411 sy: 0.6264 sz: 0.0411 rx: 90.0 ry: 90.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o806" cylinder { x: -9.0075 y: 23.3 z: -61.6793 sx: 0.0314 sy: 0.8785 sz: 0.0314 rx: 46.9217 ry: 91.3444 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o807" cylinder { x: -8.9925 y: 23.3 z: -61.6793 sx: 0.0314 sy: 0.8785 sz: 0.0314 rx: 46.9217 ry: -91.3444 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o808" cylinder { x: -8.6868 y: 23.6 z: -62.0 sx: 0.0411 sy: 0.6264 sz: 0.0411 rx: 90.0 ry: 180.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o809" cylinder { x: -8.6793 y: 23.3 z: -61.9925 sx: 0.0314 sy: 0.8785 sz: 0.0314 rx: 46.9217 ry: -178.6556 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o810" cylinder { x: -8.6793 y: 23.3 z: -62.0075 sx: 0.0314 sy: 0.8785 sz: 0.0314 rx: 46.9217 ry: -1.3444 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o811" cylinder { x: -9.3132 y: 23.6 z: -62.0 sx: 0.0411 sy: 0.6264 sz: 0.0411 rx: 90.0 ry: 180.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o812" cylinder { x: -9.3207 y: 23.3 z: -61.9925 sx: 0.0314 sy: 0.8785 sz: 0.0314 rx: 46.9217 ry: 178.6556 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o813" cylinder { x: -9.3207 y: 23.3 z: -62.0075 sx: 0.0314 sy: 0.8785 sz: 0.0314 rx: 46.9217 ry: 1.3444 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o814" cylinder { x: -9.0 y: 23.6 z: -62.3132 sx: 0.0411 sy: 0.6264 sz: 0.0411 rx: 90.0 ry: 90.0 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o815" cylinder { x: -9.0075 y: 23.3 z: -62.3207 sx: 0.0314 sy: 0.8785 sz: 0.0314 rx: 46.9217 ry: 88.6556 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o816" cylinder { x: -8.9925 y: 23.3 z: -62.3207 sx: 0.0314 sy: 0.8785 sz: 0.0314 rx: 46.9217 ry: -88.6556 color: "#ff5a14" glow: 0.83 roughness: 0.5 }
+    object "o817" cube { x: -9.0 y: 11.2 z: -62.0 sx: 3.0 sy: 1.0 sz: 3.0 color: "#f2ede4" glow: 0.25 }
+    object "o818" cube { x: -9.0 y: 10.98 z: -62.0 sx: 3.05 sy: 0.2 sz: 3.05 color: "#ffe2b0" glow: 2.2 }
+    object "o819" cube { x: -9.0 y: 11.42 z: -62.0 sx: 3.05 sy: 0.2 sz: 3.05 color: "#ffe2b0" glow: 2.2 }
+    object "o820" cube { x: -9.0 y: 19.2 z: -62.0 sx: 1.35 sy: 0.55 sz: 1.35 color: "#f2ede4" glow: 0.25 }
+    object "o821" cube { x: -9.0 y: 19.079 z: -62.0 sx: 1.4 sy: 0.11 sz: 1.4 color: "#ffe2b0" glow: 2.2 }
+    object "o822" cube { x: -9.0 y: 19.321 z: -62.0 sx: 1.4 sy: 0.11 sz: 1.4 color: "#ffe2b0" glow: 2.2 }
+    object "o823" cylinder { x: -9.0 y: 24.2 z: -62.0 sx: 0.34 sy: 1.05 sz: 0.34 color: "#ff5a14" glow: 0.9 }
+    object "o824" cylinder { x: -9.0 y: 25.25 z: -62.0 sx: 0.295 sy: 1.05 sz: 0.295 color: "#fff0dc" glow: 0.9 }
+    object "o825" cylinder { x: -9.0 y: 26.3 z: -62.0 sx: 0.25 sy: 1.05 sz: 0.25 color: "#ff5a14" glow: 0.9 }
+    object "o826" cylinder { x: -9.0 y: 27.35 z: -62.0 sx: 0.205 sy: 1.05 sz: 0.205 color: "#fff0dc" glow: 0.9 }
+    object "o827" cylinder { x: -9.0 y: 28.4 z: -62.0 sx: 0.16 sy: 1.05 sz: 0.16 color: "#ff5a14" glow: 0.9 }
+    object "o828" cylinder { x: -9.0 y: 29.45 z: -62.0 sx: 0.115 sy: 1.05 sz: 0.115 color: "#fff0dc" glow: 0.9 }
+    object "o829" sphere { x: -9.0 y: 30.6 z: -62.0 sx: 0.3 sy: 0.3 sz: 0.3 color: "#ff2010" glow: 6.0 }
+    object "o830" cube { x: 12.8 y: 4.8 z: -39.6 sx: 0.34 sy: 9.4 sz: 0.3 color: "#e4eaf4" glow: 0.38 roughness: 0.5 }
+    object "o831" cube { x: 12.8 y: 4.8 z: -38.0 sx: 0.34 sy: 9.4 sz: 0.3 color: "#e4eaf4" glow: 0.38 roughness: 0.5 }
+    object "o832" cube { x: 12.8 y: 4.4 z: -38.8 sx: 0.3 sy: 0.28 sz: 1.9 color: "#e9eef6" glow: 0.45 }
+    object "o833" cube { x: 12.8 y: 6.8 z: -38.8 sx: 0.3 sy: 0.28 sz: 1.9 color: "#e9eef6" glow: 0.45 }
+    object "o834" cube { x: 12.8 y: 9.0 z: -38.8 sx: 0.3 sy: 0.28 sz: 1.9 color: "#e9eef6" glow: 0.45 }
+    object "o835" sphere { x: 12.8 y: 9.7 z: -38.8 sx: 0.2 sy: 0.2 sz: 0.2 color: "#ff2a18" glow: 5.0 }
+    object "o836" cube { x: 35.68 y: 4.8 z: -36.48 sx: 0.34 sy: 9.4 sz: 0.3 color: "#e4eaf4" glow: 0.38 roughness: 0.5 }
+    object "o837" cube { x: 35.68 y: 4.8 z: -34.88 sx: 0.34 sy: 9.4 sz: 0.3 color: "#e4eaf4" glow: 0.38 roughness: 0.5 }
+    object "o838" cube { x: 35.68 y: 4.4 z: -35.68 sx: 0.3 sy: 0.28 sz: 1.9 color: "#e9eef6" glow: 0.45 }
+    object "o839" cube { x: 35.68 y: 6.8 z: -35.68 sx: 0.3 sy: 0.28 sz: 1.9 color: "#e9eef6" glow: 0.45 }
+    object "o840" cube { x: 35.68 y: 9.0 z: -35.68 sx: 0.3 sy: 0.28 sz: 1.9 color: "#e9eef6" glow: 0.45 }
+    object "o841" sphere { x: 35.68 y: 9.7 z: -35.68 sx: 0.2 sy: 0.2 sz: 0.2 color: "#ff2a18" glow: 5.0 }
+    object "o842" cylinder { x: 26.0 y: 3.1 z: -37.0 sx: 0.2 sy: 53.2886 sz: 0.2 rx: 90.0 ry: 82.2348 color: "#8d98ab" glow: 0.16 }
+    object "o843" cylinder { x: 26.0 y: 3.65 z: -37.0 sx: 0.2 sy: 53.2886 sz: 0.2 rx: 90.0 ry: 82.2348 color: "#aab4c6" glow: 0.28 }
+    object "o844" cylinder { x: -0.1 y: 3.9717 z: -39.7591 sx: 0.06 sy: 0.6223 sz: 0.06 rx: 76.675 ry: 82.2348 color: "#dfe8f6" glow: 0.7 }
+    object "o845" cube { x: 0.2 y: 3.8467 z: -39.7182 sx: 0.022 sy: 0.3934 sz: 0.022 color: "#aebbd0" glow: 0.4 }
+    object "o846" sphere { x: 0.2 y: 4.0434 z: -39.7182 sx: 0.12 sy: 0.12 sz: 0.12 color: "#ffffff" glow: 3.5 }
+    object "o847" cylinder { x: 0.5 y: 4.1196 z: -39.6773 sx: 0.06 sy: 0.6244 sz: 0.06 rx: 75.8846 ry: 82.2348 color: "#dfe8f6" glow: 0.7 }
+    object "o848" cube { x: 0.8 y: 3.9229 z: -39.6364 sx: 0.022 sy: 0.5457 sz: 0.022 color: "#aebbd0" glow: 0.4 }
+    object "o849" sphere { x: 0.8 y: 4.1957 z: -39.6364 sx: 0.12 sy: 0.12 sz: 0.12 color: "#ffd2e4" glow: 3.5 }
+    object "o850" cylinder { x: 1.1 y: 4.2763 z: -39.5955 sx: 0.06 sy: 0.6266 sz: 0.06 rx: 75.0997 ry: 82.2348 color: "#dfe8f6" glow: 0.7 }
+    object "o851" cube { x: 1.4 y: 4.0034 z: -39.5545 sx: 0.022 sy: 0.7068 sz: 0.022 color: "#aebbd0" glow: 0.4 }
+    object "o852" sphere { x: 1.4 y: 4.3568 z: -39.5545 sx: 0.12 sy: 0.12 sz: 0.12 color: "#9fe8c8" glow: 3.5 }
+    object "o853" cylinder { x: 1.7 y: 4.4418 z: -39.5136 sx: 0.06 sy: 0.629 sz: 0.06 rx: 74.3205 ry: 82.2348 color: "#dfe8f6" glow: 0.7 }
+    object "o854" cube { x: 2.0 y: 4.0884 z: -39.4727 sx: 0.022 sy: 0.8768 sz: 0.022 color: "#aebbd0" glow: 0.4 }
+    object "o855" sphere { x: 2.0 y: 4.5268 z: -39.4727 sx: 0.12 sy: 0.12 sz: 0.12 color: "#ffffff" glow: 3.5 }
+    object "o856" cylinder { x: 2.3 y: 4.6162 z: -39.4318 sx: 0.06 sy: 0.6314 sz: 0.06 rx: 73.5472 ry: 82.2348 color: "#dfe8f6" glow: 0.7 }
+    object "o857" cube { x: 2.6 y: 4.1778 z: -39.3909 sx: 0.022 sy: 1.0556 sz: 0.022 color: "#aebbd0" glow: 0.4 }
+    object "o858" sphere { x: 2.6 y: 4.7056 z: -39.3909 sx: 0.12 sy: 0.12 sz: 0.12 color: "#ffd2e4" glow: 3.5 }
+    object "o859" cylinder { x: 2.9 y: 4.7995 z: -39.35 sx: 0.06 sy: 0.634 sz: 0.06 rx: 72.78 ry: 82.2348 color: "#dfe8f6" glow: 0.7 }
+    object "o860" cube { x: 3.2 y: 4.2717 z: -39.3091 sx: 0.022 sy: 1.2433 sz: 0.022 color: "#aebbd0" glow: 0.4 }
+    object "o861" sphere { x: 3.2 y: 4.8933 z: -39.3091 sx: 0.12 sy: 0.12 sz: 0.12 color: "#9fe8c8" glow: 3.5 }
+    object "o862" cylinder { x: 3.5 y: 4.9916 z: -39.2682 sx: 0.06 sy: 0.6366 sz: 0.06 rx: 72.0191 ry: 82.2348 color: "#dfe8f6" glow: 0.7 }
+    object "o863" cube { x: 3.8 y: 4.3699 z: -39.2273 sx: 0.022 sy: 1.4399 sz: 0.022 color: "#aebbd0" glow: 0.4 }
+    object "o864" sphere { x: 3.8 y: 5.0899 z: -39.2273 sx: 0.12 sy: 0.12 sz: 0.12 color: "#ffffff" glow: 3.5 }
+    object "o865" cylinder { x: 4.1 y: 5.1925 z: -39.1864 sx: 0.06 sy: 0.6394 sz: 0.06 rx: 71.2647 ry: 82.2348 color: "#dfe8f6" glow: 0.7 }
+    object "o866" cube { x: 4.4 y: 4.4726 z: -39.1455 sx: 0.022 sy: 1.6452 sz: 0.022 color: "#aebbd0" glow: 0.4 }
+    object "o867" sphere { x: 4.4 y: 5.2952 z: -39.1455 sx: 0.12 sy: 0.12 sz: 0.12 color: "#ffd2e4" glow: 3.5 }
+    object "o868" cylinder { x: 4.7 y: 5.4024 z: -39.1045 sx: 0.06 sy: 0.6423 sz: 0.06 rx: 70.517 ry: 82.2348 color: "#dfe8f6" glow: 0.7 }
+    object "o869" cube { x: 5.0 y: 4.5797 z: -39.0636 sx: 0.022 sy: 1.8595 sz: 0.022 color: "#aebbd0" glow: 0.4 }
+    object "o870" sphere { x: 5.0 y: 5.5095 z: -39.0636 sx: 0.12 sy: 0.12 sz: 0.12 color: "#9fe8c8" glow: 3.5 }
+    object "o871" cylinder { x: 5.3 y: 5.621 z: -39.0227 sx: 0.06 sy: 0.6453 sz: 0.06 rx: 69.7761 ry: 82.2348 color: "#dfe8f6" glow: 0.7 }
+    object "o872" cube { x: 5.6 y: 4.6913 z: -38.9818 sx: 0.022 sy: 2.0826 sz: 0.022 color: "#aebbd0" glow: 0.4 }
+    object "o873" sphere { x: 5.6 y: 5.7326 z: -38.9818 sx: 0.12 sy: 0.12 sz: 0.12 color: "#ffffff" glow: 3.5 }
+    object "o874" cylinder { x: 5.9 y: 5.8485 z: -38.9409 sx: 0.06 sy: 0.6485 sz: 0.06 rx: 69.0422 ry: 82.2348 color: "#dfe8f6" glow: 0.7 }
+    object "o875" cube { x: 6.2 y: 4.8073 z: -38.9 sx: 0.022 sy: 2.3145 sz: 0.022 color: "#aebbd0" glow: 0.4 }
+    object "o876" sphere { x: 6.2 y: 5.9645 z: -38.9 sx: 0.12 sy: 0.12 sz: 0.12 color: "#ffd2e4" glow: 3.5 }
+    object "o877" cylinder { x: 6.5 y: 6.0849 z: -38.8591 sx: 0.06 sy: 0.6517 sz: 0.06 rx: 68.3155 ry: 82.2348 color: "#dfe8f6" glow: 0.7 }
+    object "o878" cube { x: 6.8 y: 4.9276 z: -38.8182 sx: 0.022 sy: 2.5553 sz: 0.022 color: "#aebbd0" glow: 0.4 }
+    object "o879" sphere { x: 6.8 y: 6.2053 z: -38.8182 sx: 0.12 sy: 0.12 sz: 0.12 color: "#9fe8c8" glow: 3.5 }
+    object "o880" cylinder { x: 7.1 y: 6.3301 z: -38.7773 sx: 0.06 sy: 0.655 sz: 0.06 rx: 67.596 ry: 82.2348 color: "#dfe8f6" glow: 0.7 }
+    object "o881" cube { x: 7.4 y: 5.0525 z: -38.7364 sx: 0.022 sy: 2.8049 sz: 0.022 color: "#aebbd0" glow: 0.4 }
+    object "o882" sphere { x: 7.4 y: 6.4549 z: -38.7364 sx: 0.12 sy: 0.12 sz: 0.12 color: "#ffffff" glow: 3.5 }
+    object "o883" cylinder { x: 7.7 y: 6.5842 z: -38.6955 sx: 0.06 sy: 0.6584 sz: 0.06 rx: 66.8839 ry: 82.2348 color: "#dfe8f6" glow: 0.7 }
+    object "o884" cube { x: 8.0 y: 5.1817 z: -38.6545 sx: 0.022 sy: 3.0634 sz: 0.022 color: "#aebbd0" glow: 0.4 }
+    object "o885" sphere { x: 8.0 y: 6.7134 z: -38.6545 sx: 0.12 sy: 0.12 sz: 0.12 color: "#ffd2e4" glow: 3.5 }
+    object "o886" cylinder { x: 8.3 y: 6.8471 z: -38.6136 sx: 0.06 sy: 0.6619 sz: 0.06 rx: 66.1792 ry: 82.2348 color: "#dfe8f6" glow: 0.7 }
+    object "o887" cube { x: 8.6 y: 5.3154 z: -38.5727 sx: 0.022 sy: 3.3308 sz: 0.022 color: "#aebbd0" glow: 0.4 }
+    object "o888" sphere { x: 8.6 y: 6.9808 z: -38.5727 sx: 0.12 sy: 0.12 sz: 0.12 color: "#9fe8c8" glow: 3.5 }
+    object "o889" cylinder { x: 8.9 y: 7.1189 z: -38.5318 sx: 0.06 sy: 0.6656 sz: 0.06 rx: 65.4821 ry: 82.2348 color: "#dfe8f6" glow: 0.7 }
+    object "o890" cube { x: 9.2 y: 5.4535 z: -38.4909 sx: 0.022 sy: 3.607 sz: 0.022 color: "#aebbd0" glow: 0.4 }
+    object "o891" sphere { x: 9.2 y: 7.257 z: -38.4909 sx: 0.12 sy: 0.12 sz: 0.12 color: "#ffffff" glow: 3.5 }
+    object "o892" cylinder { x: 9.5 y: 7.3995 z: -38.45 sx: 0.06 sy: 0.6693 sz: 0.06 rx: 64.7927 ry: 82.2348 color: "#dfe8f6" glow: 0.7 }
+    object "o893" cube { x: 9.8 y: 5.596 z: -38.4091 sx: 0.022 sy: 3.892 sz: 0.022 color: "#aebbd0" glow: 0.4 }
+    object "o894" sphere { x: 9.8 y: 7.542 z: -38.4091 sx: 0.12 sy: 0.12 sz: 0.12 color: "#ffd2e4" glow: 3.5 }
+    object "o895" cylinder { x: 10.1 y: 7.689 z: -38.3682 sx: 0.06 sy: 0.6731 sz: 0.06 rx: 64.111 ry: 82.2348 color: "#dfe8f6" glow: 0.7 }
+    object "o896" cube { x: 10.4 y: 5.743 z: -38.3273 sx: 0.022 sy: 4.1859 sz: 0.022 color: "#aebbd0" glow: 0.4 }
+    object "o897" sphere { x: 10.4 y: 7.8359 z: -38.3273 sx: 0.12 sy: 0.12 sz: 0.12 color: "#9fe8c8" glow: 3.5 }
+    object "o898" cylinder { x: 10.7 y: 7.9873 z: -38.2864 sx: 0.06 sy: 0.677 sz: 0.06 rx: 63.4371 ry: 82.2348 color: "#dfe8f6" glow: 0.7 }
+    object "o899" cube { x: 11.0 y: 5.8943 z: -38.2455 sx: 0.022 sy: 4.4886 sz: 0.022 color: "#aebbd0" glow: 0.4 }
+    object "o900" sphere { x: 11.0 y: 8.1386 z: -38.2455 sx: 0.12 sy: 0.12 sz: 0.12 color: "#ffffff" glow: 3.5 }
+    object "o901" cylinder { x: 11.3 y: 8.2944 z: -38.2045 sx: 0.06 sy: 0.681 sz: 0.06 rx: 62.771 ry: 82.2348 color: "#dfe8f6" glow: 0.7 }
+    object "o902" cube { x: 11.6 y: 6.0501 z: -38.1636 sx: 0.022 sy: 4.8002 sz: 0.022 color: "#aebbd0" glow: 0.4 }
+    object "o903" sphere { x: 11.6 y: 8.4502 z: -38.1636 sx: 0.12 sy: 0.12 sz: 0.12 color: "#ffd2e4" glow: 3.5 }
+    object "o904" cylinder { x: 11.9 y: 8.6105 z: -38.1227 sx: 0.06 sy: 0.6851 sz: 0.06 rx: 62.1128 ry: 82.2348 color: "#dfe8f6" glow: 0.7 }
+    object "o905" cube { x: 12.2 y: 6.2103 z: -38.0818 sx: 0.022 sy: 5.1207 sz: 0.022 color: "#aebbd0" glow: 0.4 }
+    object "o906" sphere { x: 12.2 y: 8.7707 z: -38.0818 sx: 0.12 sy: 0.12 sz: 0.12 color: "#9fe8c8" glow: 3.5 }
+    object "o907" cylinder { x: 12.5 y: 8.9353 z: -38.0409 sx: 0.06 sy: 0.6893 sz: 0.06 rx: 61.4625 ry: 82.2348 color: "#dfe8f6" glow: 0.7 }
+    object "o908" cube { x: 12.8 y: 6.375 z: -38.0 sx: 0.022 sy: 5.45 sz: 0.022 color: "#aebbd0" glow: 0.4 }
+    object "o909" sphere { x: 12.8 y: 9.1 z: -38.0 sx: 0.12 sy: 0.12 sz: 0.12 color: "#ffffff" glow: 3.5 }
+    object "o910" cylinder { x: 13.32 y: 8.8699 z: -37.9291 sx: 0.06 sy: 1.1461 sz: 0.06 rx: 113.6776 ry: 82.2348 color: "#dfe8f6" glow: 0.7 }
+    object "o911" cube { x: 13.84 y: 6.1449 z: -37.8582 sx: 0.022 sy: 4.9897 sz: 0.022 color: "#aebbd0" glow: 0.4 }
+    object "o912" sphere { x: 13.84 y: 8.6397 z: -37.8582 sx: 0.12 sy: 0.12 sz: 0.12 color: "#ffffff" glow: 3.5 }
+    object "o913" cylinder { x: 14.36 y: 8.4315 z: -37.7873 sx: 0.06 sy: 1.1292 sz: 0.06 rx: 111.6403 ry: 82.2348 color: "#dfe8f6" glow: 0.7 }
+    object "o914" cube { x: 14.88 y: 5.9367 z: -37.7164 sx: 0.022 sy: 4.5733 sz: 0.022 color: "#aebbd0" glow: 0.4 }
+    object "o915" sphere { x: 14.88 y: 8.2233 z: -37.7164 sx: 0.12 sy: 0.12 sz: 0.12 color: "#ffd2e4" glow: 3.5 }
+    object "o916" cylinder { x: 15.4 y: 8.037 z: -37.6455 sx: 0.06 sy: 1.1138 sz: 0.06 rx: 109.5438 ry: 82.2348 color: "#dfe8f6" glow: 0.7 }
+    object "o917" cube { x: 15.92 y: 5.7504 z: -37.5745 sx: 0.022 sy: 4.2007 sz: 0.022 color: "#aebbd0" glow: 0.4 }
+    object "o918" sphere { x: 15.92 y: 7.8507 z: -37.5745 sx: 0.12 sy: 0.12 sz: 0.12 color: "#9fe8c8" glow: 3.5 }
+    object "o919" cylinder { x: 16.44 y: 7.6863 z: -37.5036 sx: 0.06 sy: 1.0999 sz: 0.06 rx: 107.3914 ry: 82.2348 color: "#dfe8f6" glow: 0.7 }
+    object "o920" cube { x: 16.96 y: 5.586 z: -37.4327 sx: 0.022 sy: 3.872 sz: 0.022 color: "#aebbd0" glow: 0.4 }
+    object "o921" sphere { x: 16.96 y: 7.522 z: -37.4327 sx: 0.12 sy: 0.12 sz: 0.12 color: "#ffffff" glow: 3.5 }
+    object "o922" cylinder { x: 17.48 y: 7.3795 z: -37.3618 sx: 0.06 sy: 1.0876 sz: 0.06 rx: 105.1872 ry: 82.2348 color: "#dfe8f6" glow: 0.7 }
+    object "o923" cube { x: 18.0 y: 5.4435 z: -37.2909 sx: 0.022 sy: 3.587 sz: 0.022 color: "#aebbd0" glow: 0.4 }
+    object "o924" sphere { x: 18.0 y: 7.237 z: -37.2909 sx: 0.12 sy: 0.12 sz: 0.12 color: "#ffd2e4" glow: 3.5 }
+    object "o925" cylinder { x: 18.52 y: 7.1165 z: -37.22 sx: 0.06 sy: 1.077 sz: 0.06 rx: 102.936 ry: 82.2348 color: "#dfe8f6" glow: 0.7 }
+    object "o926" cube { x: 19.04 y: 5.323 z: -37.1491 sx: 0.022 sy: 3.3459 sz: 0.022 color: "#aebbd0" glow: 0.4 }
+    object "o927" sphere { x: 19.04 y: 6.9959 z: -37.1491 sx: 0.12 sy: 0.12 sz: 0.12 color: "#9fe8c8" glow: 3.5 }
+    object "o928" cylinder { x: 19.56 y: 6.8973 z: -37.0782 sx: 0.06 sy: 1.068 sz: 0.06 rx: 100.6435 ry: 82.2348 color: "#dfe8f6" glow: 0.7 }
+    object "o929" cube { x: 20.08 y: 5.2243 z: -37.0073 sx: 0.022 sy: 3.1487 sz: 0.022 color: "#aebbd0" glow: 0.4 }
+    object "o930" sphere { x: 20.08 y: 6.7987 z: -37.0073 sx: 0.12 sy: 0.12 sz: 0.12 color: "#ffffff" glow: 3.5 }
+    object "o931" cylinder { x: 20.6 y: 6.722 z: -36.9364 sx: 0.06 sy: 1.0608 sz: 0.06 rx: 98.3159 ry: 82.2348 color: "#dfe8f6" glow: 0.7 }
+    object "o932" cube { x: 21.12 y: 5.1476 z: -36.8655 sx: 0.022 sy: 2.9953 sz: 0.022 color: "#aebbd0" glow: 0.4 }
+    object "o933" sphere { x: 21.12 y: 6.6453 z: -36.8655 sx: 0.12 sy: 0.12 sz: 0.12 color: "#ffd2e4" glow: 3.5 }
+    object "o934" cylinder { x: 21.64 y: 6.5905 z: -36.7945 sx: 0.06 sy: 1.0553 sz: 0.06 rx: 95.9604 ry: 82.2348 color: "#dfe8f6" glow: 0.7 }
+    object "o935" cube { x: 22.16 y: 5.0928 z: -36.7236 sx: 0.022 sy: 2.8857 sz: 0.022 color: "#aebbd0" glow: 0.4 }
+    object "o936" sphere { x: 22.16 y: 6.5357 z: -36.7236 sx: 0.12 sy: 0.12 sz: 0.12 color: "#9fe8c8" glow: 3.5 }
+    object "o937" cylinder { x: 22.68 y: 6.5028 z: -36.6527 sx: 0.06 sy: 1.0517 sz: 0.06 rx: 93.5845 ry: 82.2348 color: "#dfe8f6" glow: 0.7 }
+    object "o938" cube { x: 23.2 y: 5.06 z: -36.5818 sx: 0.022 sy: 2.8199 sz: 0.022 color: "#aebbd0" glow: 0.4 }
+    object "o939" sphere { x: 23.2 y: 6.4699 z: -36.5818 sx: 0.12 sy: 0.12 sz: 0.12 color: "#ffffff" glow: 3.5 }
+    object "o940" cylinder { x: 23.72 y: 6.459 z: -36.5109 sx: 0.06 sy: 1.0499 sz: 0.06 rx: 91.1962 ry: 82.2348 color: "#dfe8f6" glow: 0.7 }
+    object "o941" cube { x: 24.24 y: 5.049 z: -36.44 sx: 0.022 sy: 2.798 sz: 0.022 color: "#aebbd0" glow: 0.4 }
+    object "o942" sphere { x: 24.24 y: 6.448 z: -36.44 sx: 0.12 sy: 0.12 sz: 0.12 color: "#ffd2e4" glow: 3.5 }
+    object "o943" cylinder { x: 24.76 y: 6.459 z: -36.3691 sx: 0.06 sy: 1.0499 sz: 0.06 rx: 88.8038 ry: 82.2348 color: "#dfe8f6" glow: 0.7 }
+    object "o944" cube { x: 25.28 y: 5.06 z: -36.2982 sx: 0.022 sy: 2.8199 sz: 0.022 color: "#aebbd0" glow: 0.4 }
+    object "o945" sphere { x: 25.28 y: 6.4699 z: -36.2982 sx: 0.12 sy: 0.12 sz: 0.12 color: "#9fe8c8" glow: 3.5 }
+    object "o946" cylinder { x: 25.8 y: 6.5028 z: -36.2273 sx: 0.06 sy: 1.0517 sz: 0.06 rx: 86.4155 ry: 82.2348 color: "#dfe8f6" glow: 0.7 }
+    object "o947" cube { x: 26.32 y: 5.0928 z: -36.1564 sx: 0.022 sy: 2.8857 sz: 0.022 color: "#aebbd0" glow: 0.4 }
+    object "o948" sphere { x: 26.32 y: 6.5357 z: -36.1564 sx: 0.12 sy: 0.12 sz: 0.12 color: "#ffffff" glow: 3.5 }
+    object "o949" cylinder { x: 26.84 y: 6.5905 z: -36.0855 sx: 0.06 sy: 1.0553 sz: 0.06 rx: 84.0396 ry: 82.2348 color: "#dfe8f6" glow: 0.7 }
+    object "o950" cube { x: 27.36 y: 5.1476 z: -36.0145 sx: 0.022 sy: 2.9953 sz: 0.022 color: "#aebbd0" glow: 0.4 }
+    object "o951" sphere { x: 27.36 y: 6.6453 z: -36.0145 sx: 0.12 sy: 0.12 sz: 0.12 color: "#ffd2e4" glow: 3.5 }
+    object "o952" cylinder { x: 27.88 y: 6.722 z: -35.9436 sx: 0.06 sy: 1.0608 sz: 0.06 rx: 81.6841 ry: 82.2348 color: "#dfe8f6" glow: 0.7 }
+    object "o953" cube { x: 28.4 y: 5.2243 z: -35.8727 sx: 0.022 sy: 3.1487 sz: 0.022 color: "#aebbd0" glow: 0.4 }
+    object "o954" sphere { x: 28.4 y: 6.7987 z: -35.8727 sx: 0.12 sy: 0.12 sz: 0.12 color: "#9fe8c8" glow: 3.5 }
+    object "o955" cylinder { x: 28.92 y: 6.8973 z: -35.8018 sx: 0.06 sy: 1.068 sz: 0.06 rx: 79.3565 ry: 82.2348 color: "#dfe8f6" glow: 0.7 }
+    object "o956" cube { x: 29.44 y: 5.323 z: -35.7309 sx: 0.022 sy: 3.3459 sz: 0.022 color: "#aebbd0" glow: 0.4 }
+    object "o957" sphere { x: 29.44 y: 6.9959 z: -35.7309 sx: 0.12 sy: 0.12 sz: 0.12 color: "#ffffff" glow: 3.5 }
+    object "o958" cylinder { x: 29.96 y: 7.1165 z: -35.66 sx: 0.06 sy: 1.077 sz: 0.06 rx: 77.064 ry: 82.2348 color: "#dfe8f6" glow: 0.7 }
+    object "o959" cube { x: 30.48 y: 5.4435 z: -35.5891 sx: 0.022 sy: 3.587 sz: 0.022 color: "#aebbd0" glow: 0.4 }
+    object "o960" sphere { x: 30.48 y: 7.237 z: -35.5891 sx: 0.12 sy: 0.12 sz: 0.12 color: "#ffd2e4" glow: 3.5 }
+    object "o961" cylinder { x: 31.0 y: 7.3795 z: -35.5182 sx: 0.06 sy: 1.0876 sz: 0.06 rx: 74.8128 ry: 82.2348 color: "#dfe8f6" glow: 0.7 }
+    object "o962" cube { x: 31.52 y: 5.586 z: -35.4473 sx: 0.022 sy: 3.872 sz: 0.022 color: "#aebbd0" glow: 0.4 }
+    object "o963" sphere { x: 31.52 y: 7.522 z: -35.4473 sx: 0.12 sy: 0.12 sz: 0.12 color: "#9fe8c8" glow: 3.5 }
+    object "o964" cylinder { x: 32.04 y: 7.6863 z: -35.3764 sx: 0.06 sy: 1.0999 sz: 0.06 rx: 72.6086 ry: 82.2348 color: "#dfe8f6" glow: 0.7 }
+    object "o965" cube { x: 32.56 y: 5.7504 z: -35.3055 sx: 0.022 sy: 4.2007 sz: 0.022 color: "#aebbd0" glow: 0.4 }
+    object "o966" sphere { x: 32.56 y: 7.8507 z: -35.3055 sx: 0.12 sy: 0.12 sz: 0.12 color: "#ffffff" glow: 3.5 }
+    object "o967" cylinder { x: 33.08 y: 8.037 z: -35.2345 sx: 0.06 sy: 1.1138 sz: 0.06 rx: 70.4562 ry: 82.2348 color: "#dfe8f6" glow: 0.7 }
+    object "o968" cube { x: 33.6 y: 5.9367 z: -35.1636 sx: 0.022 sy: 4.5733 sz: 0.022 color: "#aebbd0" glow: 0.4 }
+    object "o969" sphere { x: 33.6 y: 8.2233 z: -35.1636 sx: 0.12 sy: 0.12 sz: 0.12 color: "#ffd2e4" glow: 3.5 }
+    object "o970" cylinder { x: 34.12 y: 8.4315 z: -35.0927 sx: 0.06 sy: 1.1292 sz: 0.06 rx: 68.3597 ry: 82.2348 color: "#dfe8f6" glow: 0.7 }
+    object "o971" cube { x: 34.64 y: 6.1449 z: -35.0218 sx: 0.022 sy: 4.9897 sz: 0.022 color: "#aebbd0" glow: 0.4 }
+    object "o972" sphere { x: 34.64 y: 8.6397 z: -35.0218 sx: 0.12 sy: 0.12 sz: 0.12 color: "#9fe8c8" glow: 3.5 }
+    object "o973" cylinder { x: 35.16 y: 8.8699 z: -34.9509 sx: 0.06 sy: 1.1461 sz: 0.06 rx: 66.3224 ry: 82.2348 color: "#dfe8f6" glow: 0.7 }
+    object "o974" cube { x: 35.68 y: 6.375 z: -34.88 sx: 0.022 sy: 5.45 sz: 0.022 color: "#aebbd0" glow: 0.4 }
+    object "o975" sphere { x: 35.68 y: 9.1 z: -34.88 sx: 0.12 sy: 0.12 sz: 0.12 color: "#ffffff" glow: 3.5 }
+    object "o976" cylinder { x: 36.06 y: 8.923 z: -34.8282 sx: 0.06 sy: 0.8448 sz: 0.06 rx: 114.7794 ry: 82.2348 color: "#dfe8f6" glow: 0.7 }
+    object "o977" cube { x: 36.44 y: 6.198 z: -34.7764 sx: 0.022 sy: 5.0959 sz: 0.022 color: "#aebbd0" glow: 0.4 }
+    object "o978" sphere { x: 36.44 y: 8.7459 z: -34.7764 sx: 0.12 sy: 0.12 sz: 0.12 color: "#ffffff" glow: 3.5 }
+    object "o979" cylinder { x: 36.82 y: 8.5745 z: -34.7245 sx: 0.06 sy: 0.8402 sz: 0.06 rx: 114.0852 ry: 82.2348 color: "#dfe8f6" glow: 0.7 }
+    object "o980" cube { x: 37.2 y: 6.0265 z: -34.6727 sx: 0.022 sy: 4.753 sz: 0.022 color: "#aebbd0" glow: 0.4 }
+    object "o981" sphere { x: 37.2 y: 8.403 z: -34.6727 sx: 0.12 sy: 0.12 sz: 0.12 color: "#ffd2e4" glow: 3.5 }
+    object "o982" cylinder { x: 37.58 y: 8.2372 z: -34.6209 sx: 0.06 sy: 0.8357 sz: 0.06 rx: 113.3834 ry: 82.2348 color: "#dfe8f6" glow: 0.7 }
+    object "o983" cube { x: 37.96 y: 5.8607 z: -34.5691 sx: 0.022 sy: 4.4214 sz: 0.022 color: "#aebbd0" glow: 0.4 }
+    object "o984" sphere { x: 37.96 y: 8.0714 z: -34.5691 sx: 0.12 sy: 0.12 sz: 0.12 color: "#9fe8c8" glow: 3.5 }
+    object "o985" cylinder { x: 38.34 y: 7.9112 z: -34.5173 sx: 0.06 sy: 0.8313 sz: 0.06 rx: 112.6741 ry: 82.2348 color: "#dfe8f6" glow: 0.7 }
+    object "o986" cube { x: 38.72 y: 5.7005 z: -34.4655 sx: 0.022 sy: 4.1009 sz: 0.022 color: "#aebbd0" glow: 0.4 }
+    object "o987" sphere { x: 38.72 y: 7.7509 z: -34.4655 sx: 0.12 sy: 0.12 sz: 0.12 color: "#ffffff" glow: 3.5 }
+    object "o988" cylinder { x: 39.1 y: 7.5963 z: -34.4136 sx: 0.06 sy: 0.827 sz: 0.06 rx: 111.9574 ry: 82.2348 color: "#dfe8f6" glow: 0.7 }
+    object "o989" cube { x: 39.48 y: 5.5458 z: -34.3618 sx: 0.022 sy: 3.7917 sz: 0.022 color: "#aebbd0" glow: 0.4 }
+    object "o990" sphere { x: 39.48 y: 7.4417 z: -34.3618 sx: 0.12 sy: 0.12 sz: 0.12 color: "#ffd2e4" glow: 3.5 }
+    object "o991" cylinder { x: 39.86 y: 7.2927 z: -34.31 sx: 0.06 sy: 0.8229 sz: 0.06 rx: 111.2334 ry: 82.2348 color: "#dfe8f6" glow: 0.7 }
+    object "o992" cube { x: 40.24 y: 5.3968 z: -34.2582 sx: 0.022 sy: 3.4937 sz: 0.022 color: "#aebbd0" glow: 0.4 }
+    object "o993" sphere { x: 40.24 y: 7.1437 z: -34.2582 sx: 0.12 sy: 0.12 sz: 0.12 color: "#9fe8c8" glow: 3.5 }
+    object "o994" cylinder { x: 40.62 y: 7.0003 z: -34.2064 sx: 0.06 sy: 0.8189 sz: 0.06 rx: 110.5022 ry: 82.2348 color: "#dfe8f6" glow: 0.7 }
+    object "o995" cube { x: 41.0 y: 5.2534 z: -34.1545 sx: 0.022 sy: 3.2068 sz: 0.022 color: "#aebbd0" glow: 0.4 }
+    object "o996" sphere { x: 41.0 y: 6.8568 z: -34.1545 sx: 0.12 sy: 0.12 sz: 0.12 color: "#ffffff" glow: 3.5 }
+    object "o997" cylinder { x: 41.38 y: 6.719 z: -34.1027 sx: 0.06 sy: 0.815 sz: 0.06 rx: 109.764 ry: 82.2348 color: "#dfe8f6" glow: 0.7 }
+    object "o998" cube { x: 41.76 y: 5.1156 z: -34.0509 sx: 0.022 sy: 2.9312 sz: 0.022 color: "#aebbd0" glow: 0.4 }
+    object "o999" sphere { x: 41.76 y: 6.5812 z: -34.0509 sx: 0.12 sy: 0.12 sz: 0.12 color: "#ffd2e4" glow: 3.5 }
+    object "o1000" cylinder { x: 42.14 y: 6.449 z: -33.9991 sx: 0.06 sy: 0.8113 sz: 0.06 rx: 109.0188 ry: 82.2348 color: "#dfe8f6" glow: 0.7 }
+    object "o1001" cube { x: 42.52 y: 4.9834 z: -33.9473 sx: 0.022 sy: 2.6669 sz: 0.022 color: "#aebbd0" glow: 0.4 }
+    object "o1002" sphere { x: 42.52 y: 6.3169 z: -33.9473 sx: 0.12 sy: 0.12 sz: 0.12 color: "#9fe8c8" glow: 3.5 }
+    object "o1003" cylinder { x: 42.9 y: 6.1903 z: -33.8955 sx: 0.06 sy: 0.8077 sz: 0.06 rx: 108.2669 ry: 82.2348 color: "#dfe8f6" glow: 0.7 }
+    object "o1004" cube { x: 43.28 y: 4.8568 z: -33.8436 sx: 0.022 sy: 2.4137 sz: 0.022 color: "#aebbd0" glow: 0.4 }
+    object "o1005" sphere { x: 43.28 y: 6.0637 z: -33.8436 sx: 0.12 sy: 0.12 sz: 0.12 color: "#ffffff" glow: 3.5 }
+    object "o1006" cylinder { x: 43.66 y: 5.9427 z: -33.7918 sx: 0.06 sy: 0.8043 sz: 0.06 rx: 107.5085 ry: 82.2348 color: "#dfe8f6" glow: 0.7 }
+    object "o1007" cube { x: 44.04 y: 4.7359 z: -33.74 sx: 0.022 sy: 2.1717 sz: 0.022 color: "#aebbd0" glow: 0.4 }
+    object "o1008" sphere { x: 44.04 y: 5.8217 z: -33.74 sx: 0.12 sy: 0.12 sz: 0.12 color: "#ffd2e4" glow: 3.5 }
+    object "o1009" cylinder { x: 44.42 y: 5.7063 z: -33.6882 sx: 0.06 sy: 0.801 sz: 0.06 rx: 106.7436 ry: 82.2348 color: "#dfe8f6" glow: 0.7 }
+    object "o1010" cube { x: 44.8 y: 4.6205 z: -33.6364 sx: 0.022 sy: 1.9409 sz: 0.022 color: "#aebbd0" glow: 0.4 }
+    object "o1011" sphere { x: 44.8 y: 5.5909 z: -33.6364 sx: 0.12 sy: 0.12 sz: 0.12 color: "#9fe8c8" glow: 3.5 }
+    object "o1012" cylinder { x: 45.18 y: 5.4812 z: -33.5845 sx: 0.06 sy: 0.7978 sz: 0.06 rx: 105.9726 ry: 82.2348 color: "#dfe8f6" glow: 0.7 }
+    object "o1013" cube { x: 45.56 y: 4.5107 z: -33.5327 sx: 0.022 sy: 1.7214 sz: 0.022 color: "#aebbd0" glow: 0.4 }
+    object "o1014" sphere { x: 45.56 y: 5.3714 z: -33.5327 sx: 0.12 sy: 0.12 sz: 0.12 color: "#ffffff" glow: 3.5 }
+    object "o1015" cylinder { x: 45.94 y: 5.2672 z: -33.4809 sx: 0.06 sy: 0.7948 sz: 0.06 rx: 105.1956 ry: 82.2348 color: "#dfe8f6" glow: 0.7 }
+    object "o1016" cube { x: 46.32 y: 4.4065 z: -33.4291 sx: 0.022 sy: 1.5131 sz: 0.022 color: "#aebbd0" glow: 0.4 }
+    object "o1017" sphere { x: 46.32 y: 5.1631 z: -33.4291 sx: 0.12 sy: 0.12 sz: 0.12 color: "#ffd2e4" glow: 3.5 }
+    object "o1018" cylinder { x: 46.7 y: 5.0645 z: -33.3773 sx: 0.06 sy: 0.792 sz: 0.06 rx: 104.4128 ry: 82.2348 color: "#dfe8f6" glow: 0.7 }
+    object "o1019" cube { x: 47.08 y: 4.308 z: -33.3255 sx: 0.022 sy: 1.3159 sz: 0.022 color: "#aebbd0" glow: 0.4 }
+    object "o1020" sphere { x: 47.08 y: 4.9659 z: -33.3255 sx: 0.12 sy: 0.12 sz: 0.12 color: "#9fe8c8" glow: 3.5 }
+    object "o1021" cylinder { x: 47.46 y: 4.873 z: -33.2736 sx: 0.06 sy: 0.7892 sz: 0.06 rx: 103.6245 ry: 82.2348 color: "#dfe8f6" glow: 0.7 }
+    object "o1022" cube { x: 47.84 y: 4.215 z: -33.2218 sx: 0.022 sy: 1.13 sz: 0.022 color: "#aebbd0" glow: 0.4 }
+    object "o1023" sphere { x: 47.84 y: 4.78 z: -33.2218 sx: 0.12 sy: 0.12 sz: 0.12 color: "#ffffff" glow: 3.5 }
+    object "o1024" cylinder { x: 48.22 y: 4.6927 z: -33.17 sx: 0.06 sy: 0.7867 sz: 0.06 rx: 102.8308 ry: 82.2348 color: "#dfe8f6" glow: 0.7 }
+    object "o1025" cube { x: 48.6 y: 4.1277 z: -33.1182 sx: 0.022 sy: 0.9553 sz: 0.022 color: "#aebbd0" glow: 0.4 }
+    object "o1026" sphere { x: 48.6 y: 4.6053 z: -33.1182 sx: 0.12 sy: 0.12 sz: 0.12 color: "#ffd2e4" glow: 3.5 }
+    object "o1027" cylinder { x: 48.98 y: 4.5236 z: -33.0664 sx: 0.06 sy: 0.7843 sz: 0.06 rx: 102.0322 ry: 82.2348 color: "#dfe8f6" glow: 0.7 }
+    object "o1028" cube { x: 49.36 y: 4.0459 z: -33.0145 sx: 0.022 sy: 0.7918 sz: 0.022 color: "#aebbd0" glow: 0.4 }
+    object "o1029" sphere { x: 49.36 y: 4.4418 z: -33.0145 sx: 0.12 sy: 0.12 sz: 0.12 color: "#9fe8c8" glow: 3.5 }
+    object "o1030" cylinder { x: 49.74 y: 4.3657 z: -32.9627 sx: 0.06 sy: 0.782 sz: 0.06 rx: 101.2288 ry: 82.2348 color: "#dfe8f6" glow: 0.7 }
+    object "o1031" cube { x: 50.12 y: 3.9698 z: -32.9109 sx: 0.022 sy: 0.6396 sz: 0.022 color: "#aebbd0" glow: 0.4 }
+    object "o1032" sphere { x: 50.12 y: 4.2896 z: -32.9109 sx: 0.12 sy: 0.12 sz: 0.12 color: "#ffffff" glow: 3.5 }
+    object "o1033" cylinder { x: 50.5 y: 4.219 z: -32.8591 sx: 0.06 sy: 0.7799 sz: 0.06 rx: 100.4208 ry: 82.2348 color: "#dfe8f6" glow: 0.7 }
+    object "o1034" cube { x: 50.88 y: 3.8992 z: -32.8073 sx: 0.022 sy: 0.4985 sz: 0.022 color: "#aebbd0" glow: 0.4 }
+    object "o1035" sphere { x: 50.88 y: 4.1485 z: -32.8073 sx: 0.12 sy: 0.12 sz: 0.12 color: "#ffd2e4" glow: 3.5 }
+    object "o1036" cylinder { x: 51.26 y: 4.0836 z: -32.7555 sx: 0.06 sy: 0.7779 sz: 0.06 rx: 99.6087 ry: 82.2348 color: "#dfe8f6" glow: 0.7 }
+    object "o1037" cube { x: 51.64 y: 3.8343 z: -32.7036 sx: 0.022 sy: 0.3686 sz: 0.022 color: "#aebbd0" glow: 0.4 }
+    object "o1038" sphere { x: 51.64 y: 4.0186 z: -32.7036 sx: 0.12 sy: 0.12 sz: 0.12 color: "#9fe8c8" glow: 3.5 }
+    object "o1039" cylinder { x: 52.02 y: 3.9593 z: -32.6518 sx: 0.06 sy: 0.7762 sz: 0.06 rx: 98.7926 ry: 82.2348 color: "#dfe8f6" glow: 0.7 }
+    object "o1040" cube { x: 52.4 y: 3.775 z: -32.6 sx: 0.022 sy: 0.25 sz: 0.022 color: "#aebbd0" glow: 0.4 }
+    object "o1041" sphere { x: 52.4 y: 3.9 z: -32.6 sx: 0.12 sy: 0.12 sz: 0.12 color: "#ffffff" glow: 3.5 }
+    object "o1042" sphere { x: 39.928 y: 3.84 z: -34.5007 sx: 0.1 sy: 0.08 sz: 0.1 color: "#fff2dc" glow: 4.0 }
+    object "o1043" sphere { x: 29.0215 y: 3.84 z: -35.638 sx: 0.1 sy: 0.08 sz: 0.1 color: "#ff3018" glow: 4.0 }
+    object "o1044" sphere { x: 1.0505 y: 3.84 z: -39.8022 sx: 0.1 sy: 0.08 sz: 0.1 color: "#fff2dc" glow: 4.0 }
+    object "o1045" sphere { x: 2.2733 y: 3.84 z: -39.2855 sx: 0.1 sy: 0.08 sz: 0.1 color: "#ff3018" glow: 4.0 }
+    object "o1046" sphere { x: 6.4702 y: 3.84 z: -39.0631 sx: 0.1 sy: 0.08 sz: 0.1 color: "#fff2dc" glow: 4.0 }
+    object "o1047" sphere { x: 18.4574 y: 3.84 z: -37.0785 sx: 0.1 sy: 0.08 sz: 0.1 color: "#ff3018" glow: 4.0 }
+    object "o1048" sphere { x: 44.9973 y: 3.84 z: -33.8095 sx: 0.1 sy: 0.08 sz: 0.1 color: "#fff2dc" glow: 4.0 }
+    object "o1049" sphere { x: 49.7188 y: 3.84 z: -32.8156 sx: 0.1 sy: 0.08 sz: 0.1 color: "#ff3018" glow: 4.0 }
+    object "o1050" sphere { x: 31.9137 y: 3.84 z: -35.5936 sx: 0.1 sy: 0.08 sz: 0.1 color: "#fff2dc" glow: 4.0 }
+    object "o1051" sphere { x: 11.8019 y: 3.84 z: -37.9861 sx: 0.1 sy: 0.08 sz: 0.1 color: "#ff3018" glow: 4.0 }
+    object "o1052" sphere { x: 22.2461 y: 3.84 z: -36.9119 sx: 0.1 sy: 0.08 sz: 0.1 color: "#fff2dc" glow: 4.0 }
+    object "o1053" sphere { x: 18.7353 y: 3.84 z: -37.0406 sx: 0.1 sy: 0.08 sz: 0.1 color: "#ff3018" glow: 4.0 }
+    object "o1054" sphere { x: 17.0436 y: 3.84 z: -37.6213 sx: 0.1 sy: 0.08 sz: 0.1 color: "#fff2dc" glow: 4.0 }
+    object "o1055" sphere { x: 0.2571 y: 3.84 z: -39.5604 sx: 0.1 sy: 0.08 sz: 0.1 color: "#ff3018" glow: 4.0 }
+    object "o1056" sphere { x: 30.4573 y: 3.84 z: -35.7922 sx: 0.1 sy: 0.08 sz: 0.1 color: "#fff2dc" glow: 4.0 }
+    object "o1057" sphere { x: 43.2615 y: 3.84 z: -33.6962 sx: 0.1 sy: 0.08 sz: 0.1 color: "#ff3018" glow: 4.0 }
+    object "o1058" sphere { x: 37.9768 y: 3.84 z: -34.7668 sx: 0.1 sy: 0.08 sz: 0.1 color: "#fff2dc" glow: 4.0 }
+    object "o1059" sphere { x: 4.6317 y: 3.84 z: -38.9639 sx: 0.1 sy: 0.08 sz: 0.1 color: "#ff3018" glow: 4.0 }
+    object "o1060" sphere { x: 27.6005 y: 3.84 z: -36.1818 sx: 0.1 sy: 0.08 sz: 0.1 color: "#fff2dc" glow: 4.0 }
+    object "o1061" sphere { x: 8.6391 y: 3.84 z: -38.4174 sx: 0.1 sy: 0.08 sz: 0.1 color: "#ff3018" glow: 4.0 }
+    object "o1062" sphere { x: 37.0581 y: 3.84 z: -34.8921 sx: 0.1 sy: 0.08 sz: 0.1 color: "#fff2dc" glow: 4.0 }
+    object "o1063" sphere { x: 23.1602 y: 3.84 z: -36.4373 sx: 0.1 sy: 0.08 sz: 0.1 color: "#ff3018" glow: 4.0 }
+    object "o1064" sphere { x: 49.1548 y: 3.84 z: -33.2425 sx: 0.1 sy: 0.08 sz: 0.1 color: "#fff2dc" glow: 4.0 }
+    object "o1065" sphere { x: 41.5642 y: 3.84 z: -33.9276 sx: 0.1 sy: 0.08 sz: 0.1 color: "#ff3018" glow: 4.0 }
+    object "o1066" sphere { x: 5.8411 y: 3.84 z: -39.1489 sx: 0.1 sy: 0.08 sz: 0.1 color: "#fff2dc" glow: 4.0 }
+    object "o1067" sphere { x: 16.3416 y: 3.84 z: -37.3671 sx: 0.1 sy: 0.08 sz: 0.1 color: "#ff3018" glow: 4.0 }
+    object "o1068" sphere { x: 47.9116 y: 3.84 z: -33.4121 sx: 0.1 sy: 0.08 sz: 0.1 color: "#fff2dc" glow: 4.0 }
+    object "o1069" sphere { x: 23.9406 y: 3.84 z: -36.3308 sx: 0.1 sy: 0.08 sz: 0.1 color: "#ff3018" glow: 4.0 }
+    object "o1070" sphere { x: 22.5234 y: 3.84 z: -36.8741 sx: 0.1 sy: 0.08 sz: 0.1 color: "#fff2dc" glow: 4.0 }
+    object "o1071" sphere { x: 22.9072 y: 3.84 z: -36.4717 sx: 0.1 sy: 0.08 sz: 0.1 color: "#ff3018" glow: 4.0 }
+    object "o1072" sphere { x: 40.124 y: 3.84 z: -34.474 sx: 0.1 sy: 0.08 sz: 0.1 color: "#fff2dc" glow: 4.0 }
+    object "o1073" sphere { x: 49.0364 y: 3.84 z: -32.9087 sx: 0.1 sy: 0.08 sz: 0.1 color: "#ff3018" glow: 4.0 }
+    object "o1074" sphere { x: 27.7213 y: 3.84 z: -36.1653 sx: 0.1 sy: 0.08 sz: 0.1 color: "#fff2dc" glow: 4.0 }
+    object "o1075" sphere { x: 50.7983 y: 3.84 z: -32.6684 sx: 0.1 sy: 0.08 sz: 0.1 color: "#ff3018" glow: 4.0 }
+    object "o1076" sphere { x: 31.0696 y: 3.84 z: -35.7087 sx: 0.1 sy: 0.08 sz: 0.1 color: "#fff2dc" glow: 4.0 }
+    object "o1077" sphere { x: 5.0681 y: 3.84 z: -38.9043 sx: 0.1 sy: 0.08 sz: 0.1 color: "#ff3018" glow: 4.0 }
+    object "o1078" sphere { x: 42.5929 y: 3.84 z: -34.1373 sx: 0.1 sy: 0.08 sz: 0.1 color: "#fff2dc" glow: 4.0 }
+    object "o1079" sphere { x: 21.7473 y: 3.84 z: -36.6299 sx: 0.1 sy: 0.08 sz: 0.1 color: "#ff3018" glow: 4.0 }
+    object "o1080" sphere { x: 2.362 y: 3.84 z: -39.6234 sx: 0.1 sy: 0.08 sz: 0.1 color: "#fff2dc" glow: 4.0 }
+    object "o1081" sphere { x: 51.2389 y: 3.84 z: -32.6083 sx: 0.1 sy: 0.08 sz: 0.1 color: "#ff3018" glow: 4.0 }
+    object "o1082" sphere { x: 1.3356 y: 3.84 z: -39.7633 sx: 0.1 sy: 0.08 sz: 0.1 color: "#fff2dc" glow: 4.0 }
+    object "o1083" sphere { x: 30.0651 y: 3.84 z: -35.4957 sx: 0.1 sy: 0.08 sz: 0.1 color: "#ff3018" glow: 4.0 }
+    object "o1084" sphere { x: 25.0493 y: 3.84 z: -36.5296 sx: 0.1 sy: 0.08 sz: 0.1 color: "#fff2dc" glow: 4.0 }
+    object "o1085" sphere { x: 46.1585 y: 3.84 z: -33.3011 sx: 0.1 sy: 0.08 sz: 0.1 color: "#ff3018" glow: 4.0 }
+    object "o1086" sphere { x: 20.3355 y: 3.84 z: -37.1724 sx: 0.1 sy: 0.08 sz: 0.1 color: "#fff2dc" glow: 4.0 }
+    object "o1087" sphere { x: 10.9847 y: 3.84 z: -38.0975 sx: 0.1 sy: 0.08 sz: 0.1 color: "#ff3018" glow: 4.0 }
+    object "o1088" sphere { x: 14.228 y: 3.84 z: -38.0053 sx: 0.1 sy: 0.08 sz: 0.1 color: "#fff2dc" glow: 4.0 }
+    object "o1089" sphere { x: 10.2211 y: 3.84 z: -38.2017 sx: 0.1 sy: 0.08 sz: 0.1 color: "#ff3018" glow: 4.0 }
+    object "o1090" sphere { x: 29.2964 y: 3.84 z: -35.9505 sx: 0.1 sy: 0.08 sz: 0.1 color: "#fff2dc" glow: 4.0 }
+    object "o1091" sphere { x: 18.449 y: 3.84 z: -37.0797 sx: 0.1 sy: 0.08 sz: 0.1 color: "#ff3018" glow: 4.0 }
+    object "o1092" sphere { x: 39.257 y: 3.84 z: -34.5922 sx: 0.1 sy: 0.08 sz: 0.1 color: "#fff2dc" glow: 4.0 }
+    object "o1093" sphere { x: 12.3543 y: 3.84 z: -37.9108 sx: 0.1 sy: 0.08 sz: 0.1 color: "#ff3018" glow: 4.0 }
+    object "o1094" sphere { x: 18.1735 y: 3.84 z: -37.4672 sx: 0.1 sy: 0.08 sz: 0.1 color: "#fff2dc" glow: 4.0 }
+    object "o1095" sphere { x: 12.707 y: 3.84 z: -37.8627 sx: 0.1 sy: 0.08 sz: 0.1 color: "#ff3018" glow: 4.0 }
+    object "o1096" sphere { x: 51.4718 y: 3.84 z: -32.9266 sx: 0.1 sy: 0.08 sz: 0.1 color: "#fff2dc" glow: 4.0 }
+    object "o1097" sphere { x: 43.9631 y: 3.84 z: -33.6005 sx: 0.1 sy: 0.08 sz: 0.1 color: "#ff3018" glow: 4.0 }
+    object "o1098" sphere { x: 44.4712 y: 3.84 z: -33.8812 sx: 0.1 sy: 0.08 sz: 0.1 color: "#fff2dc" glow: 4.0 }
+    object "o1099" sphere { x: 32.2385 y: 3.84 z: -35.1993 sx: 0.1 sy: 0.08 sz: 0.1 color: "#ff3018" glow: 4.0 }
+    object "o1100" sphere { x: 20.7653 y: 3.84 z: -37.1138 sx: 0.1 sy: 0.08 sz: 0.1 color: "#fff2dc" glow: 4.0 }
+    object "o1101" sphere { x: 7.1533 y: 3.84 z: -38.62 sx: 0.1 sy: 0.08 sz: 0.1 color: "#ff3018" glow: 4.0 }
+    object "o1102" sphere { x: 43.5127 y: 3.84 z: -34.0119 sx: 0.1 sy: 0.08 sz: 0.1 color: "#fff2dc" glow: 4.0 }
+    object "o1103" sphere { x: 25.478 y: 3.84 z: -36.1212 sx: 0.1 sy: 0.08 sz: 0.1 color: "#ff3018" glow: 4.0 }
+    object "o1104" sphere { x: 1.5929 y: 3.84 z: -39.7282 sx: 0.1 sy: 0.08 sz: 0.1 color: "#fff2dc" glow: 4.0 }
+    object "o1105" sphere { x: 8.5526 y: 3.84 z: -38.4292 sx: 0.1 sy: 0.08 sz: 0.1 color: "#ff3018" glow: 4.0 }
+    object "o1106" sphere { x: 4.8124 y: 3.84 z: -39.2892 sx: 0.1 sy: 0.08 sz: 0.1 color: "#fff2dc" glow: 4.0 }
+    object "o1107" sphere { x: 37.4941 y: 3.84 z: -34.4826 sx: 0.1 sy: 0.08 sz: 0.1 color: "#ff3018" glow: 4.0 }
+    object "o1108" sphere { x: 47.1296 y: 3.84 z: -33.5187 sx: 0.1 sy: 0.08 sz: 0.1 color: "#fff2dc" glow: 4.0 }
+    object "o1109" sphere { x: 10.1239 y: 3.84 z: -38.2149 sx: 0.1 sy: 0.08 sz: 0.1 color: "#ff3018" glow: 4.0 }
+    object "o1110" sphere { x: 41.6835 y: 3.84 z: -34.2613 sx: 0.1 sy: 0.08 sz: 0.1 color: "#fff2dc" glow: 4.0 }
+    object "o1111" sphere { x: 16.7104 y: 3.84 z: -37.3168 sx: 0.1 sy: 0.08 sz: 0.1 color: "#ff3018" glow: 4.0 }
+    object "o1112" outline { x: 1.2 y: 0.15 z: -18.0 sx: 1.0 sy: 1.0 sz: 1.0 make: standing thickness: 0.62 soft: 0.0 color: "#1a1310" roughness: 0.5 corner -1.5000 0.1600 corner -1.2000 -0.1500 corner 1.2000 -0.1500 corner 1.5500 0.2000 }
+    object "o1113" cube { x: 1.2 y: 0.44 z: -18.0 sx: 2.0 sy: 0.3 sz: 0.5 color: "#ffb25a" glow: 0.8 }
+    object "o1114" outline { x: 1.2 y: 0.66 z: -18.0 sx: 1.0 sy: 1.0 sz: 1.0 make: standing thickness: 0.7 soft: 0.0 color: "#2a1a12" roughness: 0.6 corner -1.2000 -0.0400 corner 1.2000 -0.0400 corner 1.0500 0.0700 corner -1.0500 0.0700 }
+    object "o1115" cube { x: 0.2 y: 0.44 z: -17.74 sx: 0.03 sy: 0.3 sz: 0.02 color: "#23140c" }
+    object "o1116" sphere { x: 0.15 y: 0.57 z: -17.64 sx: 0.085 sy: 0.11 sz: 0.085 color: "#ff4a1c" glow: 2.6 }
+    object "o1117" cube { x: 0.3667 y: 0.44 z: -17.74 sx: 0.03 sy: 0.3 sz: 0.02 color: "#23140c" }
+    object "o1118" sphere { x: 0.325 y: 0.57 z: -17.64 sx: 0.085 sy: 0.11 sz: 0.085 color: "#ff4a1c" glow: 2.6 }
+    object "o1119" cube { x: 0.5333 y: 0.44 z: -17.74 sx: 0.03 sy: 0.3 sz: 0.02 color: "#23140c" }
+    object "o1120" sphere { x: 0.5 y: 0.57 z: -17.64 sx: 0.085 sy: 0.11 sz: 0.085 color: "#ff4a1c" glow: 2.6 }
+    object "o1121" cube { x: 0.7 y: 0.44 z: -17.74 sx: 0.03 sy: 0.3 sz: 0.02 color: "#23140c" }
+    object "o1122" sphere { x: 0.675 y: 0.57 z: -17.64 sx: 0.085 sy: 0.11 sz: 0.085 color: "#ff4a1c" glow: 2.6 }
+    object "o1123" cube { x: 0.8667 y: 0.44 z: -17.74 sx: 0.03 sy: 0.3 sz: 0.02 color: "#23140c" }
+    object "o1124" sphere { x: 0.85 y: 0.57 z: -17.64 sx: 0.085 sy: 0.11 sz: 0.085 color: "#ff4a1c" glow: 2.6 }
+    object "o1125" cube { x: 1.0333 y: 0.44 z: -17.74 sx: 0.03 sy: 0.3 sz: 0.02 color: "#23140c" }
+    object "o1126" sphere { x: 1.025 y: 0.57 z: -17.64 sx: 0.085 sy: 0.11 sz: 0.085 color: "#ff4a1c" glow: 2.6 }
+    object "o1127" cube { x: 1.2 y: 0.44 z: -17.74 sx: 0.03 sy: 0.3 sz: 0.02 color: "#23140c" }
+    object "o1128" sphere { x: 1.2 y: 0.57 z: -17.64 sx: 0.085 sy: 0.11 sz: 0.085 color: "#ff4a1c" glow: 2.6 }
+    object "o1129" cube { x: 1.3667 y: 0.44 z: -17.74 sx: 0.03 sy: 0.3 sz: 0.02 color: "#23140c" }
+    object "o1130" sphere { x: 1.375 y: 0.57 z: -17.64 sx: 0.085 sy: 0.11 sz: 0.085 color: "#ff4a1c" glow: 2.6 }
+    object "o1131" cube { x: 1.5333 y: 0.44 z: -17.74 sx: 0.03 sy: 0.3 sz: 0.02 color: "#23140c" }
+    object "o1132" sphere { x: 1.55 y: 0.57 z: -17.64 sx: 0.085 sy: 0.11 sz: 0.085 color: "#ff4a1c" glow: 2.6 }
+    object "o1133" cube { x: 1.7 y: 0.44 z: -17.74 sx: 0.03 sy: 0.3 sz: 0.02 color: "#23140c" }
+    object "o1134" sphere { x: 1.725 y: 0.57 z: -17.64 sx: 0.085 sy: 0.11 sz: 0.085 color: "#ff4a1c" glow: 2.6 }
+    object "o1135" cube { x: 1.8667 y: 0.44 z: -17.74 sx: 0.03 sy: 0.3 sz: 0.02 color: "#23140c" }
+    object "o1136" sphere { x: 1.9 y: 0.57 z: -17.64 sx: 0.085 sy: 0.11 sz: 0.085 color: "#ff4a1c" glow: 2.6 }
+    object "o1137" cube { x: 2.0333 y: 0.44 z: -17.74 sx: 0.03 sy: 0.3 sz: 0.02 color: "#23140c" }
+    object "o1138" sphere { x: 2.075 y: 0.57 z: -17.64 sx: 0.085 sy: 0.11 sz: 0.085 color: "#ff4a1c" glow: 2.6 }
+    object "o1139" cube { x: 2.2 y: 0.44 z: -17.74 sx: 0.03 sy: 0.3 sz: 0.02 color: "#23140c" }
+    object "o1140" sphere { x: 2.25 y: 0.57 z: -17.64 sx: 0.085 sy: 0.11 sz: 0.085 color: "#ff4a1c" glow: 2.6 }
+    object "o1141" outline { x: -15.5 y: 0.15 z: -27.0 sx: 1.0 sy: 1.0 sz: 1.0 make: standing thickness: 0.62 soft: 0.0 color: "#1a1310" roughness: 0.5 corner -1.5000 0.1600 corner -1.2000 -0.1500 corner 1.2000 -0.1500 corner 1.5500 0.2000 }
+    object "o1142" cube { x: -15.5 y: 0.44 z: -27.0 sx: 2.0 sy: 0.3 sz: 0.5 color: "#ffb25a" glow: 0.8 }
+    object "o1143" outline { x: -15.5 y: 0.66 z: -27.0 sx: 1.0 sy: 1.0 sz: 1.0 make: standing thickness: 0.7 soft: 0.0 color: "#2a1a12" roughness: 0.6 corner -1.2000 -0.0400 corner 1.2000 -0.0400 corner 1.0500 0.0700 corner -1.0500 0.0700 }
+    object "o1144" cube { x: -16.5 y: 0.44 z: -26.74 sx: 0.03 sy: 0.3 sz: 0.02 color: "#23140c" }
+    object "o1145" sphere { x: -16.55 y: 0.57 z: -26.64 sx: 0.085 sy: 0.11 sz: 0.085 color: "#ff4a1c" glow: 2.6 }
+    object "o1146" cube { x: -16.2778 y: 0.44 z: -26.74 sx: 0.03 sy: 0.3 sz: 0.02 color: "#23140c" }
+    object "o1147" sphere { x: -16.3167 y: 0.57 z: -26.64 sx: 0.085 sy: 0.11 sz: 0.085 color: "#ff4a1c" glow: 2.6 }
+    object "o1148" cube { x: -16.0556 y: 0.44 z: -26.74 sx: 0.03 sy: 0.3 sz: 0.02 color: "#23140c" }
+    object "o1149" sphere { x: -16.0833 y: 0.57 z: -26.64 sx: 0.085 sy: 0.11 sz: 0.085 color: "#ff4a1c" glow: 2.6 }
+    object "o1150" cube { x: -15.8333 y: 0.44 z: -26.74 sx: 0.03 sy: 0.3 sz: 0.02 color: "#23140c" }
+    object "o1151" sphere { x: -15.85 y: 0.57 z: -26.64 sx: 0.085 sy: 0.11 sz: 0.085 color: "#ff4a1c" glow: 2.6 }
+    object "o1152" cube { x: -15.6111 y: 0.44 z: -26.74 sx: 0.03 sy: 0.3 sz: 0.02 color: "#23140c" }
+    object "o1153" sphere { x: -15.6167 y: 0.57 z: -26.64 sx: 0.085 sy: 0.11 sz: 0.085 color: "#ff4a1c" glow: 2.6 }
+    object "o1154" cube { x: -15.3889 y: 0.44 z: -26.74 sx: 0.03 sy: 0.3 sz: 0.02 color: "#23140c" }
+    object "o1155" sphere { x: -15.3833 y: 0.57 z: -26.64 sx: 0.085 sy: 0.11 sz: 0.085 color: "#ff4a1c" glow: 2.6 }
+    object "o1156" cube { x: -15.1667 y: 0.44 z: -26.74 sx: 0.03 sy: 0.3 sz: 0.02 color: "#23140c" }
+    object "o1157" sphere { x: -15.15 y: 0.57 z: -26.64 sx: 0.085 sy: 0.11 sz: 0.085 color: "#ff4a1c" glow: 2.6 }
+    object "o1158" cube { x: -14.9444 y: 0.44 z: -26.74 sx: 0.03 sy: 0.3 sz: 0.02 color: "#23140c" }
+    object "o1159" sphere { x: -14.9167 y: 0.57 z: -26.64 sx: 0.085 sy: 0.11 sz: 0.085 color: "#ff4a1c" glow: 2.6 }
+    object "o1160" cube { x: -14.7222 y: 0.44 z: -26.74 sx: 0.03 sy: 0.3 sz: 0.02 color: "#23140c" }
+    object "o1161" sphere { x: -14.6833 y: 0.57 z: -26.64 sx: 0.085 sy: 0.11 sz: 0.085 color: "#ff4a1c" glow: 2.6 }
+    object "o1162" cube { x: -14.5 y: 0.44 z: -26.74 sx: 0.03 sy: 0.3 sz: 0.02 color: "#23140c" }
+    object "o1163" sphere { x: -14.45 y: 0.57 z: -26.64 sx: 0.085 sy: 0.11 sz: 0.085 color: "#ff4a1c" glow: 2.6 }
+    light "Flood" point at -9.0 9.0 -54.0 { color: "#ff7a30" intensity: 90.0 range: 26.0 shadows: false }
+}

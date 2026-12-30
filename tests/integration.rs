@@ -22,6 +22,7 @@ fn syntax_catalog_prechecks_with_zero_errors_and_zero_warnings() {
         "board",
         "doc",
         "scene3d",
+        "canvas3d",
         "cutscene",
         "game",
         "character",

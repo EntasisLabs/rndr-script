@@ -38,11 +38,15 @@ pub struct AssetBundle {
     pub name: String,
     pub recipe: AssetRecipe,
     pub material_ref: Option<String>,
+    /// How strongly it shines with its own colours.
+    pub glow: f32,
     pub rig_kind: String,
     pub attachments: Vec<AnatomyAttachment>,
     pub cloths: Vec<ClothAttachmentSpec>,
     pub streaming_bundle: bool,
     pub collision_proxy: String,
+    /// What an author should know about it. See [`crate::lint`].
+    pub notes: Vec<String>,
 }
 
 fn pbr_hints_to_extensions(h: PbrSurfaceHints) -> PbrExtensions {
@@ -95,8 +99,15 @@ impl AssetBundle {
         for att in &self.attachments {
             executor = executor.with_attachment(att.clone());
         }
-        AssetPipeline::compile(&self.recipe, cache, &executor)
-            .map_err(|e| anyhow::anyhow!("asset '{}' pipeline failed: {e}", self.name))
+        let mut compiled = AssetPipeline::compile(&self.recipe, cache, &executor)
+            .map_err(|e| anyhow::anyhow!("asset '{}' pipeline failed: {e}", self.name))?;
+        if self.glow > 0.0
+            && let Some(glb) = compiled.glb_bytes.as_mut()
+        {
+            *glb = crate::glb_export::with_emission(glb, self.glow)
+                .map_err(|e| anyhow::anyhow!("asset '{}' can't glow: {e}", self.name))?;
+        }
+        Ok(compiled)
     }
 
     /// Compile and package a multi-LOD [`StreamingAssetBundle`] with Forsyth
@@ -207,11 +218,21 @@ fn quality_defaults(tier: Option<&str>) -> Result<QualityDefaults> {
 
 fn build_poly_mesh(shape: &str, children: &[Item]) -> Result<HalfEdgeMesh> {
     match shape {
-        "box" => Ok(HalfEdgeMesh::box_mesh(Vec3::new(
-            prop_f32(children, "sx").unwrap_or(0.5),
-            prop_f32(children, "sy").unwrap_or(0.5),
-            prop_f32(children, "sz").unwrap_or(0.5),
-        ))),
+        "box" => {
+            // `sx`, `sy` and `sz` are half as long as the box is. The other three are how
+            // long it really is, as they are for an `object`.
+            let half = |half: &str, whole: &str| {
+                prop_f32(children, whole)
+                    .map(|whole| whole * 0.5)
+                    .or_else(|| prop_f32(children, half))
+                    .unwrap_or(0.5)
+            };
+            Ok(HalfEdgeMesh::box_mesh(Vec3::new(
+                half("sx", "width"),
+                half("sy", "height"),
+                half("sz", "depth"),
+            )))
+        }
         "cylinder" => {
             let radius = prop_f32(children, "radius").unwrap_or(0.35);
             let height = prop_f32(children, "height").unwrap_or(1.0);
@@ -450,7 +471,17 @@ pub fn lower_asset(ext: &MirExtension) -> Result<AssetBundle> {
                     "linear_array" => Modifier::LinearArray {
                         count: prop_u32(children, "count").unwrap_or(3),
                         offset: Vec3::new(
-                            prop_f32(children, "dx").unwrap_or(0.5),
+                            // Only a row that goes nowhere gets a way to go.
+                            prop_f32(children, "dx").unwrap_or(
+                                if ["dy", "dz"]
+                                    .iter()
+                                    .any(|at| prop_f32(children, at).is_some())
+                                {
+                                    0.0
+                                } else {
+                                    0.5
+                                },
+                            ),
                             prop_f32(children, "dy").unwrap_or(0.0),
                             prop_f32(children, "dz").unwrap_or(0.0),
                         ),
@@ -743,10 +774,12 @@ pub fn lower_asset(ext: &MirExtension) -> Result<AssetBundle> {
         name: ext.name.clone(),
         recipe,
         material_ref,
+        glow: prop_f32(&ext.items, "glow").unwrap_or(0.0).max(0.0),
         rig_kind,
         attachments,
         cloths,
         streaming_bundle,
         collision_proxy,
+        notes: Vec::new(),
     })
 }

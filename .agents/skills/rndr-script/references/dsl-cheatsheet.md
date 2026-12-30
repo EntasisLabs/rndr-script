@@ -3,13 +3,14 @@
 Verified reference for authoring `.gr` files validated by `capabilities/rndr/syntax.gr`.
 Run `rndr-script catalog` for the full grammar JSON, and `rndr-script sliders` for all 63 character sculpt sliders.
 
-## All 17 Top-Level Declarations
+## All 18 Top-Level Declarations
 
 | Keyword | Purpose | Primary `build` Output |
 | --- | --- | --- |
 | `scene3d <Name>` | Full 3D world (terrain, water, foliage, env_kit, clutter, heroes, GI, TAA) | **`<Name>.glb`** (complete unified scene), `<Name>.scene.json`, `env/<Name>/*.glb` + `manifest.json` |
 | `asset <Name>` | Multi-lane 3D model (`sdf`, `poly` + `lathe`/`extrude` + `modifier`, `part` kitbash, `multires` `stamp`) | `<Name>.glb` (with PBR extensions), `<Name>.bundle.json` |
 | `character <Name>` | Hyper-realistic rigged humanoid (`Style::Real` 1024px skin/pores/strand-hair/cloth-weave) | `<Name>.glb` |
+| `canvas3d <Name>` | 2D artwork (signs, windows, shelves, posters) baked onto the faces of a `scene3d` `object` | Baked into the scene and its `.glb` |
 | `material <Name>` | Layered geometry-aware PBR smart-material stack + clearcoat/sheen/anisotropy/subsurface | `<Name>.material.json` |
 | `screen <Name>` | Native desktop UI window layout & embedded views | Live UI (`run`) |
 | `chart <Name> as <kind>` | Bar, line, area, scatter, pie, donut, heatmap charts | Embedded / UI |
@@ -268,6 +269,106 @@ scene3d HarborShrine {
     place_hero "Raider" coastal_raider at 4.0 0.02 0.5 { stance: combat_ready ry: -120.0 ring_color: "#ef4444" on_terrain: true }
 }
 ```
+
+## 4. Photographs: Signs, Wet Streets, People and Lenses
+
+Everything below is baked or drawn by the engine, so a handful of objects replaces the
+thousands of slivers that it takes to build a sign or a lit facade out of cubes.
+
+```grapheme
+// Artwork has its own units (centimetres are handy). `resolution` is pixels for each unit.
+canvas3d RamenSign {
+    width: 90.0 height: 300.0 resolution: 4.0
+    background: "#ffb400"
+    font: "Noto Sans CJK JP"        // falls back to any installed font that has the letters
+    rect 6.0 6.0 78.0 288.0 { color: "#ff3d7f" stroke: 3.0 round: 8.0 neon: 5.0 }
+    text "ラーメン" at 45.0 150.0 { size: 60.0 vertical: true weight: 900 color: "#a30b0b" }
+    grime 0.2
+}
+canvas3d Facade {
+    width: 600.0 height: 600.0 resolution: 2.0
+    background: "#1b1c1f"
+    windows 5 4 { lit: 0.6 warmth: 0.7 seed: 3 }    // curtains, blinds, lamps, people
+}
+canvas3d Shop {
+    width: 400.0 height: 220.0 resolution: 3.0
+    background: "#f5f6ee"
+    shelves 5 { seed: 4 }
+    // also: circle, line, image "poster.png" (next to the .gr file)
+}
+character Mei { preset: simple man: 0.0 }
+
+scene3d WetStreet {
+    sky: night floor: none tonemap: aces exposure: 0.5 ao: 0.9
+    camera { yaw: 0.1 pitch: 0.05 distance: 8.0 fov: 40.0 ty: 1.6 }
+    taa { enabled: true }
+    fog { density: 0.02 color: "#40385f" }
+
+    // A true reflection for ground whose top is at `level`, sharp in puddles and long on tar.
+    mirror { level: 0.0 strength: 2.0 ripples: 0.3 samples: 48 }
+    rain { drops: 3000 width: 9.0 height: 8.0 depth: 24.0 slant: 4.0 splashes: 300 }
+    post_fx {
+        vignette: 0.25 film_grain: 0.02 chromatic_aberration: 0.1 temperature: -0.05
+        gain: rgb(1.02, 1.0, 0.98)
+        dof_focus_distance: 7.0 dof_aperture: 1.0 dof_max_blur: 10.0    // in pixels
+    }
+
+    // Surfaces at true scale, continuous from one object to the next:
+    // asphalt | concrete | plaster | ceramic_tile | pavers | corrugated_metal |
+    // roller_shutter | painted_metal, next to the older tiling presets.
+    object "Road" cube { y: -0.05 sx: 6.0 sy: 0.1 sz: 20.0 surface: asphalt wetness: 0.9 texture_size: 2048 }
+    object "Wall" cube { x: -3.4 y: 3.0 sx: 0.6 sy: 6.0 sz: 12.0 surface: ceramic_tile tint: "#b9a892" grime: 0.5 }
+
+    // `glow` goes past 1 for lamps. `cast_light` lights what is around in the artwork's colour.
+    object "Sign" cube {
+        x: -2.4 y: 3.4 z: -2.0 sx: 0.9 sy: 3.0 sz: 0.2
+        canvas: "RamenSign" canvas_face: front_back glow: 1.2 cast_light: 6.0 cast_range: 8.0
+    }
+    object "Windows" cube { x: 3.4 y: 4.0 sx: 0.6 sy: 6.0 sz: 6.0 canvas: "Facade" canvas_face: left glow: 1.0 }
+    object "Window" cube { x: 0.0 y: 1.1 z: -9.0 sx: 4.0 sy: 2.2 sz: 0.1 canvas: "Shop" glow: 0.6 cast_light: 5.0 }
+
+    object "Vending" cube { x: 2.4 y: 0.93 z: -3.0 sx: 1.0 sy: 1.86 sz: 0.7 bevel: 0.03 color: "#c61e26" clearcoat: 0.6 }
+    // Any flat shape with rounded corners and holes: standing | lying | spun
+    object "Tyre" outline {
+        x: 1.2 y: 0.33 z: -2.0 thickness: 0.05 soft: 0.6 color: "#0c0c0d"
+        corner -0.33 -0.33 { round: 1.0 }
+        corner 0.33 -0.33 { round: 1.0 }
+        corner 0.33 0.33 { round: 1.0 }
+        corner -0.33 0.33 { round: 1.0 }
+        hole_corner 0 -0.28 -0.28 { round: 1.0 }
+        hole_corner 0 0.28 -0.28 { round: 1.0 }
+        hole_corner 0 0.28 0.28 { round: 1.0 }
+        hole_corner 0 -0.28 0.28 { round: 1.0 }
+    }
+
+    // rest | idle (default) | walk | run | jump | cheer | ...   `pose_phase` is 0..1 of the clip.
+    place_character "Her" "Mei" at 0.4 0.0 0.0 {
+        ry: 176.0 pose: walk pose_phase: 0.1 umbrella: "#e6f0f6" umbrella_opacity: 0.26
+    }
+
+    light "Shopfront" area at 0.0 2.3 -8.8 { width: 4.0 height: 0.6 dz: 1.0 dy: -0.5 color: "#eef6ff" intensity: 6.0 range: 9.0 }
+    emitter "Grate" steam at 1.6 0.02 -5.0 { extent: 0.3 opacity: 0.9 }     // fire | sparks | smoke | steam | snow | magic
+    decal dirt at -3.09 1.0 1.0 { facing: right sx: 1.0 sy: 0.3 sz: 1.0 }   // for walls
+}
+```
+
+Render the final picture larger than you need and scale it down:
+
+```bash
+rndr-script render street.gr --width 1920 --height 1080 --supersample 2 --passes 16
+```
+
+What to know:
+
+- **32 lights** shine at once. The ones that matter most from the camera are kept, and
+  `check` warns when there are more. `cast_light` counts.
+- `mirror` and `--supersample` are for `render`. The interactive window uses `ssr` instead.
+- `color`, `roughness` and `metallic` do nothing on an object with a `surface` or `material`;
+  use `tint`, `wetness` and `grime`. `check` warns about this too.
+- `sx`, `sy`, `sz` of an **object** are its full size. Those of a `poly box` or `part box` in an
+  **asset** are half of it; use `width`, `height`, `depth` there for the full size.
+- Through anything see-through, depth of field focuses on the see-through thing, so what is
+  behind a clear umbrella stays sharp.
 
 ## Loading Exported `.glb` Files in an `rndr` Rust App
 
