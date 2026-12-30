@@ -47,6 +47,17 @@ grapheme new my-island --template rndr-script:starter
 > allow = ["exec.native"]
 > ```
 
+### Use With AI Coding Agents
+
+This repository ships a ready-to-use **Agent Skill** at [`.agents/skills/rndr-script/SKILL.md`](.agents/skills/rndr-script/SKILL.md) (with [`references/dsl-cheatsheet.md`](.agents/skills/rndr-script/references/dsl-cheatsheet.md)) plus a root [`AGENTS.md`](AGENTS.md) so coding agents can set up the zero-toolchain CLI and produce SDK-ready `.glb` assets or playable `.gr` worlds autonomously:
+
+- **Point any agent at the repo**: tell your agent *"Set up `rndr-script` from `https://github.com/EntasisLabs/rndr-script` and follow `.agents/skills/rndr-script/SKILL.md`."*
+- **Install the skill into your agent** (Antigravity, Claude Code, Codex, Cursor, etc.):
+  ```bash
+  npx skills add EntasisLabs/rndr-script
+  ```
+  Or copy `.agents/skills/rndr-script/` directly into your workspace's `.agents/skills/` (or `~/.agents/skills/`).
+
 ---
 
 ## Playable Interactive Controls
