@@ -169,7 +169,36 @@ asset DragonBuckler {
     stamp scales at 0.0 0.04 0.0 { extent: 0.22 strength: 0.022 level: 2 }
     stamp soft_dome at 0.0 0.04 0.0 { extent: 0.12 strength: 0.065 level: 1 }
 }
+
+// Chains, weathered hard-surface, relief carving, and torn cloth hems
+asset SkullWarHammer {
+    quality: hero
+    material: "DamascusSteel"
+
+    part "Haft" cylinder { radius: 0.028 height: 0.92 segments: 16 y: 0.46 }
+    part "Head" box { parent: "Haft" y: 0.50 width: 0.28 height: 0.16 depth: 0.14 bevel: 0.012 }
+    modifier weather { chip: 0.62 dent: 0.38 rough: 0.004 seed: 17 }
+    modifier carve { pattern: skull mode: deboss x: 0.0 y: 0.96 z: 0.07 extent: 0.09 strength: 0.018 }
+}
+
+asset ForearmChainWrap {
+    quality: hero
+    material: "DamascusSteel"
+    part "Forearm" cylinder { radius: 0.07 height: 0.42 segments: 20 y: 0.21 }
+    chain "Wrap" links { wrap: "Forearm" turns: 3.2 size: 0.038 thickness: 0.007 twist: 90 hang: 0.22 }
+    // also: chain "Strap" rope|strap|belt { pt x y z ... sag hang }
+}
+
+asset TornLoincloth {
+    quality: standard
+    poly grid { cols: 8 rows: 10 sx: 0.42 sz: 0.55 }
+    cloth "Loincloth" on "Pelvis" { cols: 8 rows: 10 width: 0.42 height: 0.55 ragged: 0.78 holes: 0.22 seed: 9 }
+}
 ```
+
+`modifier weather` chips sharp edges, dents the surface, and adds noise roughness.
+`modifier carve` accepts `pattern: skull | rivets | runes | noise | height`, `mode: emboss | deboss`, and optional `image: "relief.png"` for a grayscale height map.
+`chain` kinds: `links` (interlocking, alternating `twist`), `rope`, `strap`, `belt`. Wrap a named `part` with `wrap` + `turns`, or follow `pt` samples.
 
 ---
 

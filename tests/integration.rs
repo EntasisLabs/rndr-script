@@ -775,3 +775,33 @@ fn asset_supports_all_four_modeling_lanes_quality_presets_and_pbr_extensions() {
     let _model =
         rndr_motion::Model::read(glb).expect("rndr_motion::Model::read must load biped GLB");
 }
+
+#[test]
+fn weathered_hammer_chain_wrap_and_torn_cloth_compile() {
+    let src = include_str!("../examples/weathered_war_kit.gr");
+    let bundle = rndr_script::compile_source(src).expect("weathered_war_kit.gr should compile");
+    let mut cache = PipelineCache::new();
+    for name in ["SkullWarHammer", "ForearmChainWrap", "TornLoincloth"] {
+        let asset = &bundle.assets[name];
+        let mat = asset
+            .material_ref
+            .as_deref()
+            .and_then(|m| bundle.materials.get(m));
+        let compiled = asset
+            .compile_with_pbr(
+                mat.map(|m| &m.stack),
+                mat.map(|m| m.pbr_hints).unwrap_or_default(),
+                &mut cache,
+            )
+            .unwrap_or_else(|e| panic!("asset '{name}' failed to compile: {e}"));
+        let glb = compiled
+            .glb_bytes
+            .as_ref()
+            .unwrap_or_else(|| panic!("asset '{name}' must emit GLB bytes"));
+        assert!(glb.starts_with(b"glTF"), "{name} GLB magic");
+        rndr_motion::Model::read(glb.clone())
+            .unwrap_or_else(|e| panic!("Model::read failed on '{name}.glb': {e}"));
+    }
+    assert!(bundle.assets["ForearmChainWrap"].cloths.is_empty());
+    assert_eq!(bundle.assets["TornLoincloth"].cloths[0].ragged, 0.78);
+}

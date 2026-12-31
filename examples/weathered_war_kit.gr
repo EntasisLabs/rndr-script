@@ -1,0 +1,103 @@
+// Skull-carved weathered war hammer, forearm chain wrap, and a torn cloth panel.
+//
+//   rndr-script check examples/weathered_war_kit.gr
+//   rndr-script render examples/weathered_war_kit.gr --out ./previews --sheet ./previews/sheet.png
+//   rndr-script build examples/weathered_war_kit.gr --out ./dist
+
+material HammerIron {
+    preset: forged_steel
+    primary_color: "#6d7178"
+    secondary_color: "#c5c0b4"
+    accent_color: "#2a2118"
+}
+
+material ChainIron {
+    preset: forged_steel
+    primary_color: "#4a463f"
+    secondary_color: "#9a9184"
+    accent_color: "#1c1814"
+}
+
+material WrapCloth {
+    preset: tactical_woven_cloth
+    primary_color: "#3a2a22"
+    secondary_color: "#6a4030"
+    accent_color: "#1a120e"
+}
+
+asset SkullWarHammer {
+    quality: standard
+    material: "HammerIron"
+    auto_smooth: 38.0
+    retopo_triangles: 0
+    bake_size: 256
+    ao_samples: 8
+
+    part "Haft" cylinder { radius: 0.028 height: 0.92 segments: 16 y: 0.46 }
+    part "Collar" cylinder { parent: "Haft" radius: 0.038 height: 0.05 segments: 12 y: 0.42 }
+    part "Head" box {
+        parent: "Haft" y: 0.50
+        width: 0.28 height: 0.16 depth: 0.14
+        bevel: 0.012 subdivide: 3
+    }
+    part "Peen" box {
+        parent: "Head" x: -0.16
+        width: 0.08 height: 0.10 depth: 0.08
+        bevel: 0.008
+    }
+
+    modifier weather { chip: 0.62 dent: 0.38 rough: 0.004 seed: 17 }
+    modifier carve {
+        pattern: skull mode: deboss
+        x: 0.0 y: 0.96 z: 0.07
+        nx: 0.0 ny: 0.0 nz: 1.0
+        extent: 0.12 strength: 0.055
+    }
+}
+
+asset ForearmChainWrap {
+    quality: standard
+    material: "ChainIron"
+    auto_smooth: 42.0
+    retopo_triangles: 6000
+    bake_size: 256
+    ao_samples: 8
+
+    part "Forearm" cylinder { radius: 0.11 height: 0.70 segments: 24 rings: 6 y: 0.35 }
+    chain "Wrap" links {
+        wrap: "Forearm"
+        turns: 3.4
+        size: 0.055
+        thickness: 0.010
+        twist: 90
+        sag: 0.01
+        hang: 0.28
+    }
+}
+
+asset TornLoincloth {
+    quality: standard
+    material: "WrapCloth"
+    auto_smooth: 50.0
+    retopo_triangles: 1200
+    bake_size: 128
+    ao_samples: 8
+
+    poly grid { cols: 8 rows: 10 sx: 0.42 sz: 0.55 }
+    cloth "Loincloth" on "Pelvis" {
+        cols: 8 rows: 10 width: 0.42 height: 0.55 steps: 18
+        ragged: 0.78 holes: 0.22 seed: 9
+    }
+}
+
+scene3d WarKitPreview {
+    sky: day
+    floor: plain
+    ao: 0.55
+    exposure: 0.04
+    camera { yaw: 0.08 pitch: 0.12 distance: 2.15 fov: 32.0 tx: -0.05 ty: 0.70 tz: 0.0 }
+    sun { dx: 0.35 dy: 0.72 dz: 0.58 color: "#fff3dd" intensity: 1.85 ambient: 0.32 softness: 0.03 }
+    place_asset "Hammer" "SkullWarHammer" at -0.42 0.0 0.0 { ry: 0.0 }
+    place_asset "Chain" "ForearmChainWrap" at 0.38 0.0 0.02 { ry: -8.0 }
+    place_asset "Cloth" "TornLoincloth" at 0.05 1.05 -0.55 { ry: 0.0 }
+}

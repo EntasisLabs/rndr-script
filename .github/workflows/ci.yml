@@ -49,6 +49,7 @@ jobs:
         run: |
           cargo run -- check examples/studio.gr
           cargo run -- check examples/isle_of_embers.gr
+          cargo run -- check examples/weathered_war_kit.gr
           cargo run -- check capabilities/rndr/templates/starter/main.gr
           cargo run -- build examples/isle_of_embers.gr --out /tmp/isle-build
 
