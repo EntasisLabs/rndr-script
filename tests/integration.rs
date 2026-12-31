@@ -775,3 +775,43 @@ fn asset_supports_all_four_modeling_lanes_quality_presets_and_pbr_extensions() {
     let _model =
         rndr_motion::Model::read(glb).expect("rndr_motion::Model::read must load biped GLB");
 }
+
+#[test]
+fn creature_geometry_masks_combine_cavity_height_and_streaks() {
+    let src = include_str!("../examples/creature_materials.gr");
+    let bundle = rndr_script::compile_source(src).expect("creature_materials.gr must compile");
+    let flesh = &bundle.materials["BruteFlesh"];
+    assert!(flesh.stack.layers.len() >= 6);
+    assert!(
+        flesh
+            .stack
+            .layers
+            .iter()
+            .any(|layer| layer.name == "DriedBlood")
+    );
+    assert!(
+        flesh
+            .stack
+            .layers
+            .iter()
+            .any(|layer| layer.mask.needs_geometry())
+    );
+
+    let chain = &bundle.materials["RustyChain"];
+    assert!(
+        chain
+            .stack
+            .layers
+            .iter()
+            .any(|layer| layer.name == "DripRust")
+    );
+
+    let mut cache = PipelineCache::new();
+    let compiled = bundle.assets["BruteBust"]
+        .compile_with_pbr(Some(&flesh.stack), flesh.pbr_hints, &mut cache)
+        .expect("creature flesh asset must bake");
+    let glb = compiled
+        .glb_bytes
+        .expect("creature flesh asset must emit GLB");
+    assert!(glb.starts_with(b"glTF"));
+}

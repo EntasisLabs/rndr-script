@@ -991,7 +991,7 @@ syntax surface {
 // ── 12. Geometry-Aware PBR Smart Materials (`rndr_pipeline::material_stack`) ─
 
 syntax material {
-    prop preset: custom | worn_robot_armor | organic_creature_hide | tactical_woven_cloth | cobalt_axle_mech | ossified_brute_flesh | forged_steel | brushed_brass | aged_wood | carved_marble | oiled_leather | glazed_ceramic | velvet_cloth | human_skin | obsidian_glass?
+    prop preset: custom | worn_robot_armor | organic_creature_hide | tactical_woven_cloth | cobalt_axle_mech | ossified_brute_flesh | forged_steel | brushed_brass | aged_wood | carved_marble | oiled_leather | glazed_ceramic | velvet_cloth | human_skin | obsidian_glass | creature_flesh | rusty_chain_metal?
     prop bump_strength: Float?
     prop patina: Float?
     prop primary_color: String?
@@ -1011,6 +1011,7 @@ syntax material {
 }
 
 block MatLayer {
+    prop finish: dried_blood | dirt | bone | flesh | wet | rust?
     prop color: String?
     prop roughness: Float?
     prop metallic: Float?
@@ -1021,12 +1022,25 @@ block MatLayer {
     prop opacity: Float?
     prop enabled: Bool?
     prop blend: normal | multiply | screen | overlay | add | darken | lighten?
-    prop mask: full | chamfer_wear | chipped_paint | recess_grime | top_dust | subsurface_thin | triplanar_noise | fabric_weave | height_band | decal?
+    prop mask: full | chamfer_wear | chipped_paint | recess_grime | top_dust | subsurface_thin | triplanar_noise | fabric_weave | height_band | decal | cavity | convex | concave | occlusion | height | voronoi | streaks | noise?
     prop threshold: Float?
     prop sharpness: Float?
     prop scale: Float?
     prop contrast: Float?
     prop seed: Int(0..=1000000)?
+    prop combine: multiply | add | subtract | min | max?
+    prop with: full | chamfer_wear | chipped_paint | recess_grime | top_dust | subsurface_thin | triplanar_noise | fabric_weave | height_band | decal | cavity | convex | concave | occlusion | height | voronoi | streaks | noise?
+    prop also: full | chamfer_wear | chipped_paint | recess_grime | top_dust | subsurface_thin | triplanar_noise | fabric_weave | height_band | decal | cavity | convex | concave | occlusion | height | voronoi | streaks | noise?
+    prop invert: Bool?
+    prop breakup: Float?
+    prop levels_low: Float?
+    prop levels_high: Float?
+    prop gamma: Float?
+    prop from_y: Float?
+    prop to_y: Float?
+    prop min_y: Float?
+    prop max_y: Float?
+    prop stretch: Float?
 }
 
 // ── 12b. 2D Artwork Baked Onto 3D Faces (`rndr_motion::PaintCanvas3d`) ───────

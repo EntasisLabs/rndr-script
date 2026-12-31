@@ -72,7 +72,11 @@ character ElenaVance {
 ## 2. Hyper-Realistic `asset` (All 4 Modeling Lanes) + Photoreal `material` Presets
 
 Material presets:
-`forged_steel`, `brushed_brass`, `aged_wood`, `carved_marble`, `oiled_leather`, `glazed_ceramic`, `velvet_cloth`, `human_skin`, `obsidian_glass`, `worn_robot_armor`, `cobalt_axle_mech`, `organic_creature_hide`, `ossified_brute_flesh`, `tactical_woven_cloth`, `custom`.
+`forged_steel`, `brushed_brass`, `aged_wood`, `carved_marble`, `oiled_leather`, `glazed_ceramic`, `velvet_cloth`, `human_skin`, `obsidian_glass`, `worn_robot_armor`, `cobalt_axle_mech`, `organic_creature_hide`, `ossified_brute_flesh`, `creature_flesh`, `rusty_chain_metal`, `tactical_woven_cloth`, `custom`.
+
+Geometry masks on `layer`: `full`, `chamfer_wear`, `chipped_paint`, `recess_grime`, `top_dust`, `subsurface_thin`, `triplanar_noise`, `fabric_weave`, `height_band`, `decal`, `cavity`, `convex`, `concave`, `occlusion`, `height`, `voronoi`, `streaks`, `noise`.
+Combine extra masks with `with:` / `also:` and `combine: multiply | add | subtract | min | max`. Adjust with `invert`, `breakup`, `levels_low`, `levels_high`, `gamma`.
+Layer `finish:` presets: `dried_blood`, `dirt`, `bone`, `flesh`, `wet`, `rust`.
 
 Quality tiers on `asset`:
 `quality: draft | standard | hero | ultra` (sets crisp `voxel_size`, `retopo_triangles`, `uv_atlas`, `bake_size`, `ao_samples`, and `supersample: 2`).
@@ -105,6 +109,46 @@ material AncientBrass {
     primary_color: "#b9863a"
     secondary_color: "#e6c36c"
     accent_color: "#2b3827"
+}
+
+material BruteFlesh {
+    preset: creature_flesh
+    primary_color: "#8a8478"
+    secondary_color: "#cfc6b4"
+    accent_color: "#3a1210"
+    layer "DriedBlood" {
+        finish: dried_blood
+        mask: cavity
+        with: height
+        also: noise
+        combine: multiply
+        contrast: 1.5
+        from_y: 1.2
+        to_y: 0.1
+        scale: 9.0
+        breakup: 0.42
+    }
+    layer "EdgeWornBone" {
+        finish: bone
+        mask: convex
+        threshold: 0.58
+        breakup: 0.30
+    }
+}
+
+material RustyChain {
+    preset: rusty_chain_metal
+    primary_color: "#2c2d30"
+    secondary_color: "#8b8e93"
+    accent_color: "#6b3819"
+    layer "DripRust" {
+        finish: rust
+        mask: cavity
+        with: streaks
+        combine: add
+        stretch: 6.5
+        breakup: 0.40
+    }
 }
 
 // Lane 1: Organic SDF Sculpting + Rigging (`biped | quadruped | winged_dragon | serpentine | asymmetric_mech`)

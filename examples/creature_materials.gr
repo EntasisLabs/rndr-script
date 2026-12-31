@@ -1,0 +1,107 @@
+// Creature flesh and rusty chain materials driven by cavity, convex ridges,
+// world height, and streak masks.
+//
+//   rndr-script check examples/creature_materials.gr
+//   rndr-script render examples/creature_materials.gr --out ./previews --sheet ./previews/sheet.png
+//   rndr-script build examples/creature_materials.gr --out ./dist
+
+material BruteFlesh {
+    preset: creature_flesh
+    primary_color: "#8a8478"
+    secondary_color: "#cfc6b4"
+    accent_color: "#3a1210"
+    bump_strength: 2.1
+    patina: 0.90
+    subsurface: 0.38
+    subsurface_color: "#8f2a22"
+    subsurface_extent: 0.024
+
+    layer "CavityGrime" {
+        finish: dirt
+        blend: multiply
+        opacity: 0.88
+        mask: cavity
+        contrast: 1.65
+        breakup: 0.38
+        scale: 11.0
+    }
+    layer "DriedBlood" {
+        finish: dried_blood
+        opacity: 0.78
+        mask: cavity
+        with: height
+        also: noise
+        combine: multiply
+        contrast: 1.50
+        from_y: 1.20
+        to_y: 0.10
+        scale: 9.0
+        breakup: 0.42
+    }
+    layer "EdgeWornBone" {
+        finish: bone
+        opacity: 0.74
+        mask: convex
+        threshold: 0.58
+        sharpness: 5.0
+        breakup: 0.30
+        scale: 13.0
+    }
+    layer "WetFolds" {
+        finish: wet
+        color: "#6a4a42"
+        opacity: 0.28
+        mask: concave
+        with: streaks
+        combine: multiply
+        threshold: 0.46
+        sharpness: 5.5
+        scale: 7.0
+        stretch: 5.0
+    }
+}
+
+material RustyChain {
+    preset: rusty_chain_metal
+    primary_color: "#2c2d30"
+    secondary_color: "#8b8e93"
+    accent_color: "#6b3819"
+    bump_strength: 1.35
+    patina: 0.82
+
+    layer "DripRust" {
+        finish: rust
+        blend: multiply
+        opacity: 0.70
+        mask: cavity
+        with: streaks
+        combine: add
+        contrast: 1.40
+        scale: 10.0
+        stretch: 6.5
+        breakup: 0.40
+    }
+}
+
+asset BruteBust {
+    quality: draft
+    material: "BruteFlesh"
+    sdf union sphere { x: 0.0 y: 0.55 z: 0.0 radius: 0.42 }
+    sdf smooth_union sphere { x: 0.0 y: 1.05 z: 0.0 radius: 0.28 blend: 0.10 }
+    sdf smooth_union tapered_limb {
+        x: 0.0 y: 0.95 z: 0.0
+        ex: 0.38 ey: 0.72 ez: 0.0
+        thickness: 0.16
+        tip_thickness: 0.10
+        blend: 0.08
+    }
+    sdf subtract sphere { x: 0.10 y: 1.10 z: 0.20 radius: 0.07 }
+    sdf subtract sphere { x: -0.10 y: 1.10 z: 0.20 radius: 0.07 }
+}
+
+asset ChainLink {
+    quality: draft
+    material: "RustyChain"
+    poly cylinder { radius: 0.18 height: 0.08 segments: 20 rings: 2 }
+    modifier bevel { width: 0.02 }
+}
