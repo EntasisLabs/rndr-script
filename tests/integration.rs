@@ -775,3 +775,98 @@ fn asset_supports_all_four_modeling_lanes_quality_presets_and_pbr_extensions() {
     let _model =
         rndr_motion::Model::read(glb).expect("rndr_motion::Model::read must load biped GLB");
 }
+
+#[test]
+fn horned_brute_anatomy_sdf_compiles_and_exports_rigged_glb() {
+    let src = include_str!("../examples/horned_brute.gr");
+    let bundle = rndr_script::compile_source(src).expect("horned brute example must compile");
+    let asset = &bundle.assets["HornedBrute"];
+    assert_eq!(asset.rig_kind, "biped");
+    match &asset.recipe.source {
+        rndr_pipeline::GeometrySource::Sdf { field, .. } => {
+            assert!(
+                field.nodes.len() >= 16,
+                "brute blockout should contain anatomical sdf nodes"
+            );
+            assert!(
+                field.nodes.iter().any(|node| matches!(
+                    node.primitive,
+                    rndr_pipeline::SdfPrimitive::Skull { .. }
+                )),
+                "brute needs a skull form"
+            );
+            assert!(
+                field.nodes.iter().any(|node| matches!(
+                    node.primitive,
+                    rndr_pipeline::SdfPrimitive::LongBone { .. }
+                )),
+                "brute needs a skeletal arm of long bones"
+            );
+            assert!(
+                field.nodes.iter().any(|node| matches!(
+                    node.primitive,
+                    rndr_pipeline::SdfPrimitive::Muscle { .. }
+                )),
+                "brute needs muscle bellies"
+            );
+            assert!(
+                field
+                    .nodes
+                    .iter()
+                    .any(|node| matches!(node.primitive, rndr_pipeline::SdfPrimitive::Rib { .. })),
+                "brute needs rib arcs"
+            );
+            assert!(
+                field.nodes.iter().any(|node| matches!(
+                    node.primitive,
+                    rndr_pipeline::SdfPrimitive::SpiralHorn { .. }
+                )),
+                "brute needs spiral horns"
+            );
+            assert!(
+                !field.displacements.is_empty(),
+                "brute should carry sdf displacement"
+            );
+            assert!(
+                field
+                    .nodes
+                    .iter()
+                    .all(|node| node.mirror == rndr_pipeline::SdfMirror::None),
+                "asymmetry is the default; this brute does not mirror"
+            );
+        }
+        other => panic!("expected SDF source, got {other:?}"),
+    }
+
+    let draft = src.replace("quality: standard", "quality: draft");
+    let draft_bundle = rndr_script::compile_source(&draft).expect("draft brute must compile");
+    let mat = &draft_bundle.materials["BruteHide"];
+    let mut cache = PipelineCache::new();
+    let compiled = draft_bundle.assets["HornedBrute"]
+        .compile_with_pbr(Some(&mat.stack), mat.pbr_hints, &mut cache)
+        .expect("horned brute pipeline must succeed");
+    let glb = compiled.glb_bytes.expect("rigged brute must emit a GLB");
+    assert!(glb.starts_with(b"glTF"));
+    let _model = rndr_motion::Model::read(glb).expect("brute GLB must load");
+}
+
+#[test]
+fn sdf_mirror_and_displace_syntax_lowers() {
+    let src = r#"
+        asset MirrorNoise {
+            quality: draft
+            sdf union sphere { x: 0.35 y: 0.0 z: 0.0 radius: 0.18 mirror: x }
+            sdf smooth_union capsule { x: 0.0 y: -0.2 z: 0.0 ex: 0.0 ey: 0.4 ez: 0.0 thickness: 0.08 rx: 12 blend: 0.04 }
+            displace fbm { amplitude: 0.01 frequency: 4.0 octaves: 2 seed: 2 }
+        }
+    "#;
+    let bundle = rndr_script::compile_source(src).expect("mirror/displace asset must compile");
+    match &bundle.assets["MirrorNoise"].recipe.source {
+        rndr_pipeline::GeometrySource::Sdf { field, .. } => {
+            assert_eq!(field.nodes[0].mirror, rndr_pipeline::SdfMirror::X);
+            assert_eq!(field.displacements.len(), 1);
+            assert!(field.evaluate(rndr_motion::glam::Vec3::new(-0.35, 0.0, 0.0)) < 0.0);
+        }
+        other => panic!("expected SDF source, got {other:?}"),
+    }
+}

@@ -11,8 +11,9 @@ use rndr_pipeline::{
     BoneSpec, CompiledAsset, CreatureMaterialSpec, FullPipelineExecutor, GeometrySource,
     HalfEdgeMesh, KitbashAssembly, KitbashPart, LodStageSpec, MaterialStack, MaterialStageSpec,
     Modifier, ModifierStack, MultiresAlphaKind, MultiresStampSpec, PbrSurfaceHints, PipelineCache,
-    ProxyBuildConfig, RetopoStageSpec, RigStageSpec, SdfBoolOp, SdfField, SdfNode, SdfPrimitive,
-    SkeletonTemplate, StreamingAssetBundle, SymmetryAxis,
+    ProxyBuildConfig, RetopoStageSpec, RigStageSpec, SdfBoolOp, SdfDisplacement, SdfField,
+    SdfMirror, SdfNode, SdfNoiseKind, SdfPrimitive, SdfTransform, SkeletonTemplate,
+    StreamingAssetBundle, SymmetryAxis,
 };
 use serde::Serialize;
 
@@ -301,6 +302,271 @@ fn parse_symmetry_axis(s: Option<&str>) -> Result<SymmetryAxis> {
     }
 }
 
+fn sdf_center(children: &[Item]) -> Vec3 {
+    Vec3::new(
+        prop_f32(children, "x").unwrap_or(0.0),
+        prop_f32(children, "y").unwrap_or(0.0),
+        prop_f32(children, "z").unwrap_or(0.0),
+    )
+}
+
+fn sdf_end(children: &[Item], center: Vec3, default_dy: f32) -> Vec3 {
+    Vec3::new(
+        prop_f32(children, "ex").unwrap_or(center.x),
+        prop_f32(children, "ey").unwrap_or(center.y + default_dy),
+        prop_f32(children, "ez").unwrap_or(center.z),
+    )
+}
+
+fn lower_sdf_points(children: &[Item], default_radius: f32) -> Result<(Vec<Vec3>, Vec<f32>)> {
+    let mut points = Vec::new();
+    let mut radii = Vec::new();
+    for child in children {
+        if let Item::Clause {
+            clause,
+            children: pt_props,
+            ..
+        } = child
+            && clause == "pt"
+        {
+            points.push(Vec3::new(
+                slot_f32(child, "x")?,
+                slot_f32(child, "y")?,
+                slot_f32(child, "z")?,
+            ));
+            radii.push(prop_f32(pt_props, "radius").unwrap_or(default_radius));
+        }
+    }
+    Ok((points, radii))
+}
+
+fn lower_sdf_primitive(shape: &str, children: &[Item]) -> Result<SdfPrimitive> {
+    let center = sdf_center(children);
+    Ok(match shape {
+        "sphere" => SdfPrimitive::Sphere {
+            center,
+            extent: prop_f32(children, "radius").unwrap_or(0.5),
+        },
+        "ellipsoid" => SdfPrimitive::Ellipsoid {
+            center,
+            half_axes: Vec3::new(
+                prop_f32(children, "sx").unwrap_or(0.5),
+                prop_f32(children, "sy").unwrap_or(0.6),
+                prop_f32(children, "sz").unwrap_or(0.4),
+            ),
+        },
+        "capsule" => SdfPrimitive::Capsule {
+            start: center,
+            end: sdf_end(children, center, 0.8),
+            thickness: prop_f32(children, "thickness").unwrap_or(0.2),
+        },
+        "rounded_box" => SdfPrimitive::RoundedBox {
+            center,
+            half_extents: Vec3::new(
+                prop_f32(children, "sx").unwrap_or(0.4),
+                prop_f32(children, "sy").unwrap_or(0.4),
+                prop_f32(children, "sz").unwrap_or(0.4),
+            ),
+            rounding: prop_f32(children, "rounding").unwrap_or(0.05),
+        },
+        "tapered_limb" => SdfPrimitive::TaperedLimb {
+            start: center,
+            end: sdf_end(children, center, 0.7),
+            start_thickness: prop_f32(children, "thickness").unwrap_or(0.18),
+            end_thickness: prop_f32(children, "tip_thickness").unwrap_or(0.08),
+        },
+        "curved_horn" => {
+            let end = Vec3::new(
+                prop_f32(children, "ex").unwrap_or(center.x + 0.3),
+                prop_f32(children, "ey").unwrap_or(center.y + 0.6),
+                prop_f32(children, "ez").unwrap_or(center.z - 0.2),
+            );
+            let default_mid = (center + end) * 0.5 + Vec3::new(0.0, 0.15, 0.0);
+            SdfPrimitive::CurvedHorn {
+                base: center,
+                mid: Vec3::new(
+                    prop_f32(children, "mx").unwrap_or(default_mid.x),
+                    prop_f32(children, "my").unwrap_or(default_mid.y),
+                    prop_f32(children, "mz").unwrap_or(default_mid.z),
+                ),
+                tip: end,
+                base_thickness: prop_f32(children, "thickness").unwrap_or(0.1),
+                tip_thickness: prop_f32(children, "tip_thickness").unwrap_or(0.02),
+            }
+        }
+        "torus" => SdfPrimitive::Torus {
+            center,
+            axis: Vec3::new(
+                prop_f32(children, "ax").unwrap_or(0.0),
+                prop_f32(children, "ay").unwrap_or(1.0),
+                prop_f32(children, "az").unwrap_or(0.0),
+            )
+            .normalize_or(Vec3::Y),
+            major_extent: prop_f32(children, "radius").unwrap_or(0.45),
+            minor_thickness: prop_f32(children, "thickness").unwrap_or(0.12),
+        },
+        "spline_tube" => {
+            let default_radius = prop_f32(children, "thickness")
+                .or_else(|| prop_f32(children, "radius"))
+                .unwrap_or(0.08);
+            let (points, radii) = lower_sdf_points(children, default_radius)?;
+            ensure!(
+                points.len() >= 2,
+                "sdf spline_tube requires at least 2 `pt <x> <y> <z>` points"
+            );
+            SdfPrimitive::SplineTube { points, radii }
+        }
+        "muscle" => SdfPrimitive::Muscle {
+            origin: center,
+            insertion: sdf_end(children, center, 0.45),
+            origin_radius: prop_f32(children, "thickness").unwrap_or(0.07),
+            insertion_radius: prop_f32(children, "tip_thickness").unwrap_or(0.045),
+            belly_radius: prop_f32(children, "belly")
+                .or_else(|| prop_f32(children, "radius"))
+                .unwrap_or(0.13),
+        },
+        "long_bone" => SdfPrimitive::LongBone {
+            start: center,
+            end: sdf_end(children, center, 0.45),
+            shaft_radius: prop_f32(children, "thickness").unwrap_or(0.035),
+            condyle_radius: prop_f32(children, "radius").unwrap_or(0.055),
+        },
+        "rib" => SdfPrimitive::Rib {
+            center,
+            axis: Vec3::new(
+                prop_f32(children, "ax").unwrap_or(0.0),
+                prop_f32(children, "ay").unwrap_or(1.0),
+                prop_f32(children, "az").unwrap_or(0.0),
+            )
+            .normalize_or(Vec3::Y),
+            radius: prop_f32(children, "radius").unwrap_or(0.22),
+            thickness: prop_f32(children, "thickness").unwrap_or(0.025),
+            arc_radians: prop_f32(children, "arc").unwrap_or(160.0).to_radians(),
+            start_radians: prop_f32(children, "ry").unwrap_or(0.0).to_radians(),
+        },
+        "skull" => SdfPrimitive::Skull {
+            center,
+            half_extents: Vec3::new(
+                prop_f32(children, "sx").unwrap_or(0.13),
+                prop_f32(children, "sy").unwrap_or(0.15),
+                prop_f32(children, "sz").unwrap_or(0.14),
+            ),
+        },
+        "spiral_horn" => SdfPrimitive::SpiralHorn {
+            base: center,
+            tip: Vec3::new(
+                prop_f32(children, "ex").unwrap_or(center.x + 0.12),
+                prop_f32(children, "ey").unwrap_or(center.y + 0.45),
+                prop_f32(children, "ez").unwrap_or(center.z - 0.08),
+            ),
+            helix_radius: prop_f32(children, "radius").unwrap_or(0.05),
+            turns: prop_f32(children, "turns").unwrap_or(1.25),
+            base_thickness: prop_f32(children, "thickness").unwrap_or(0.07),
+            tip_thickness: prop_f32(children, "tip_thickness").unwrap_or(0.015),
+        },
+        other => bail!("unsupported sdf shape '{other}'"),
+    })
+}
+
+fn lower_sdf_transform(primitive: &SdfPrimitive, children: &[Item]) -> SdfTransform {
+    let rx = prop_f32(children, "rx").unwrap_or(0.0);
+    let ry = prop_f32(children, "ry").unwrap_or(0.0);
+    let rz = prop_f32(children, "rz").unwrap_or(0.0);
+    let scale = prop_f32(children, "scale").unwrap_or(1.0);
+    if rx == 0.0 && ry == 0.0 && rz == 0.0 && (scale - 1.0).abs() <= f32::EPSILON {
+        return SdfTransform::identity();
+    }
+    let [min_p, max_p] = primitive.bounding_box();
+    SdfTransform {
+        pivot: (min_p + max_p) * 0.5,
+        rotation: Quat::from_euler(
+            EulerRot::YXZ,
+            ry.to_radians(),
+            rx.to_radians(),
+            rz.to_radians(),
+        ),
+        scale: Vec3::splat(scale.max(1e-4)),
+    }
+}
+
+fn lower_sdf_mirror(children: &[Item]) -> Result<SdfMirror> {
+    match prop_str(children, "mirror").unwrap_or("none") {
+        "none" => Ok(SdfMirror::None),
+        "x" => Ok(SdfMirror::X),
+        "y" => Ok(SdfMirror::Y),
+        "z" => Ok(SdfMirror::Z),
+        other => bail!("unsupported sdf mirror '{other}'"),
+    }
+}
+
+fn lower_sdf_node(item: &Item, children: &[Item]) -> Result<SdfNode> {
+    let op_str = slot_str(item, "op")?;
+    let shape_str = slot_str(item, "shape")?;
+    let blend = prop_f32(children, "blend").unwrap_or(0.15);
+    let op = match op_str {
+        "union" => SdfBoolOp::Union,
+        "smooth_union" => SdfBoolOp::SmoothUnion { blend },
+        "subtract" => SdfBoolOp::Subtract,
+        "smooth_subtract" => SdfBoolOp::SmoothSubtract { blend },
+        "intersect" => SdfBoolOp::Intersect,
+        "smooth_intersect" => SdfBoolOp::SmoothIntersect { blend },
+        other => bail!("unsupported sdf op '{other}'"),
+    };
+    let primitive = lower_sdf_primitive(shape_str, children)?;
+    // Rib uses `ry` as the arc start angle, so skip node yaw for that shape.
+    let transform = if shape_str == "rib" {
+        let rx = prop_f32(children, "rx").unwrap_or(0.0);
+        let rz = prop_f32(children, "rz").unwrap_or(0.0);
+        let scale = prop_f32(children, "scale").unwrap_or(1.0);
+        if rx == 0.0 && rz == 0.0 && (scale - 1.0).abs() <= f32::EPSILON {
+            SdfTransform::identity()
+        } else {
+            let [min_p, max_p] = primitive.bounding_box();
+            SdfTransform {
+                pivot: (min_p + max_p) * 0.5,
+                rotation: Quat::from_euler(EulerRot::YXZ, 0.0, rx.to_radians(), rz.to_radians()),
+                scale: Vec3::splat(scale.max(1e-4)),
+            }
+        }
+    } else {
+        lower_sdf_transform(&primitive, children)
+    };
+    Ok(SdfNode {
+        op,
+        primitive,
+        material_id: prop_u32(children, "material_slot").unwrap_or(0),
+        transform,
+        mirror: lower_sdf_mirror(children)?,
+    })
+}
+
+fn lower_sdf_displacement(item: &Item, children: &[Item]) -> Result<SdfDisplacement> {
+    let kind = match slot_str(item, "kind")? {
+        "fbm" => SdfNoiseKind::Fbm,
+        "ridged" => SdfNoiseKind::Ridged,
+        "voronoi" => SdfNoiseKind::Voronoi,
+        other => bail!("unsupported sdf displace kind '{other}'"),
+    };
+    let mask_center = if ["x", "y", "z"]
+        .iter()
+        .any(|name| prop_f32(children, name).is_some())
+    {
+        Some(sdf_center(children))
+    } else {
+        None
+    };
+    Ok(SdfDisplacement {
+        kind,
+        amplitude: prop_f32(children, "amplitude").unwrap_or(0.02),
+        frequency: prop_f32(children, "frequency").unwrap_or(4.0),
+        octaves: prop_u32(children, "octaves").unwrap_or(3),
+        seed: prop_u32(children, "seed").unwrap_or(1),
+        mask_center,
+        mask_radius: prop_f32(children, "radius").unwrap_or(0.35),
+        mask_falloff: prop_f32(children, "falloff").unwrap_or(0.15),
+    })
+}
+
 pub fn lower_asset(ext: &MirExtension) -> Result<AssetBundle> {
     let q = quality_defaults(prop_str(&ext.items, "quality"))?;
     let voxel_size = prop_f32(&ext.items, "voxel_size").unwrap_or(q.voxel_size);
@@ -351,101 +617,12 @@ pub fn lower_asset(ext: &MirExtension) -> Result<AssetBundle> {
         };
         match clause.as_str() {
             "sdf" => {
-                let op_str = slot_str(item, "op")?;
-                let shape_str = slot_str(item, "shape")?;
-                let blend = prop_f32(children, "blend").unwrap_or(0.15);
-                let op = match op_str {
-                    "union" => SdfBoolOp::Union,
-                    "smooth_union" => SdfBoolOp::SmoothUnion { blend },
-                    "subtract" => SdfBoolOp::Subtract,
-                    "smooth_subtract" => SdfBoolOp::SmoothSubtract { blend },
-                    "intersect" => SdfBoolOp::Intersect,
-                    "smooth_intersect" => SdfBoolOp::SmoothIntersect { blend },
-                    other => bail!("unsupported sdf op '{other}'"),
-                };
-                let cx = prop_f32(children, "x").unwrap_or(0.0);
-                let cy = prop_f32(children, "y").unwrap_or(0.0);
-                let cz = prop_f32(children, "z").unwrap_or(0.0);
-                let center = Vec3::new(cx, cy, cz);
-                let primitive = match shape_str {
-                    "sphere" => SdfPrimitive::Sphere {
-                        center,
-                        extent: prop_f32(children, "radius").unwrap_or(0.5),
-                    },
-                    "ellipsoid" => SdfPrimitive::Ellipsoid {
-                        center,
-                        half_axes: Vec3::new(
-                            prop_f32(children, "sx").unwrap_or(0.5),
-                            prop_f32(children, "sy").unwrap_or(0.6),
-                            prop_f32(children, "sz").unwrap_or(0.4),
-                        ),
-                    },
-                    "capsule" => SdfPrimitive::Capsule {
-                        start: center,
-                        end: Vec3::new(
-                            prop_f32(children, "ex").unwrap_or(cx),
-                            prop_f32(children, "ey").unwrap_or(cy + 0.8),
-                            prop_f32(children, "ez").unwrap_or(cz),
-                        ),
-                        thickness: prop_f32(children, "thickness").unwrap_or(0.2),
-                    },
-                    "rounded_box" => SdfPrimitive::RoundedBox {
-                        center,
-                        half_extents: Vec3::new(
-                            prop_f32(children, "sx").unwrap_or(0.4),
-                            prop_f32(children, "sy").unwrap_or(0.4),
-                            prop_f32(children, "sz").unwrap_or(0.4),
-                        ),
-                        rounding: prop_f32(children, "rounding").unwrap_or(0.05),
-                    },
-                    "tapered_limb" => SdfPrimitive::TaperedLimb {
-                        start: center,
-                        end: Vec3::new(
-                            prop_f32(children, "ex").unwrap_or(cx),
-                            prop_f32(children, "ey").unwrap_or(cy + 0.7),
-                            prop_f32(children, "ez").unwrap_or(cz),
-                        ),
-                        start_thickness: prop_f32(children, "thickness").unwrap_or(0.18),
-                        end_thickness: prop_f32(children, "tip_thickness").unwrap_or(0.08),
-                    },
-                    "curved_horn" => {
-                        let end = Vec3::new(
-                            prop_f32(children, "ex").unwrap_or(cx + 0.3),
-                            prop_f32(children, "ey").unwrap_or(cy + 0.6),
-                            prop_f32(children, "ez").unwrap_or(cz - 0.2),
-                        );
-                        let default_mid = (center + end) * 0.5 + Vec3::new(0.0, 0.15, 0.0);
-                        let mid = Vec3::new(
-                            prop_f32(children, "mx").unwrap_or(default_mid.x),
-                            prop_f32(children, "my").unwrap_or(default_mid.y),
-                            prop_f32(children, "mz").unwrap_or(default_mid.z),
-                        );
-                        SdfPrimitive::CurvedHorn {
-                            base: center,
-                            mid,
-                            tip: end,
-                            base_thickness: prop_f32(children, "thickness").unwrap_or(0.1),
-                            tip_thickness: prop_f32(children, "tip_thickness").unwrap_or(0.02),
-                        }
-                    }
-                    "torus" => SdfPrimitive::Torus {
-                        center,
-                        axis: Vec3::new(
-                            prop_f32(children, "ax").unwrap_or(0.0),
-                            prop_f32(children, "ay").unwrap_or(1.0),
-                            prop_f32(children, "az").unwrap_or(0.0),
-                        )
-                        .normalize_or(Vec3::Y),
-                        major_extent: prop_f32(children, "radius").unwrap_or(0.45),
-                        minor_thickness: prop_f32(children, "thickness").unwrap_or(0.12),
-                    },
-                    other => bail!("unsupported sdf shape '{other}'"),
-                };
-                field.nodes.push(SdfNode {
-                    op,
-                    primitive,
-                    material_id: prop_u32(children, "material_slot").unwrap_or(0),
-                });
+                field.nodes.push(lower_sdf_node(item, children)?);
+            }
+            "displace" => {
+                field
+                    .displacements
+                    .push(lower_sdf_displacement(item, children)?);
             }
             "poly" => {
                 let shape_str = slot_str(item, "shape")?;

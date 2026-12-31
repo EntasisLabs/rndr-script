@@ -620,8 +620,8 @@ impl Artwork {
         ] {
             let at = row * self.width as usize + column;
             let alpha = self.color[at][3];
-            for side in 0..3 {
-                color[side] += self.color[at][side] * alpha * much;
+            for (side, channel) in color.iter_mut().enumerate().take(3) {
+                *channel += self.color[at][side] * alpha * much;
             }
             color[3] += alpha * much;
             for (sum, own) in surface.iter_mut().zip(self.surface[at]) {
@@ -629,8 +629,9 @@ impl Artwork {
             }
         }
         if color[3] > 1e-4 {
-            for side in 0..3 {
-                color[side] /= color[3];
+            let alpha = color[3];
+            for channel in color.iter_mut().take(3) {
+                *channel /= alpha;
             }
         }
         (color, surface)
