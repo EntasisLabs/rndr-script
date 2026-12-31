@@ -1,0 +1,36 @@
+// Cinematic sculpt/bake showcase: high-res SDF source, game retopo, 4K detail maps.
+// Validate:  rndr-script check examples/hero_brute.gr
+// Export:    rndr-script build examples/hero_brute.gr --out ./dist
+// Preview:   rndr-script render examples/hero_brute.gr --out ./previews --sheet ./previews/sheet.png
+//
+// `quality: cinematic` sculpts at voxel_size 0.008, retopos to 60k triangles, and
+// bakes 4096 maps. Override any of those (`bake_size: 4096`, `retopo_triangles: 60000`).
+// Named maps land in the GLB (`materials[0].extras.rndr_bake_maps`) and as sidecars:
+//   <Name>_ao.png, <Name>_cavity.png, <Name>_curvature.png,
+//   <Name>_height.png, <Name>_displacement.png, <Name>_sculpt_normal.png
+// Cavity/curvature are the masks the material-mask lane consumes for grime and blood.
+
+material BruteHide {
+    preset: ossified_brute_flesh
+    primary_color: "#8a8174"
+    secondary_color: "#cfc3b0"
+    accent_color: "#3a221c"
+}
+
+asset OssifiedBrute {
+    quality: cinematic
+    material: "BruteHide"
+    export_maps: true
+    streaming_bundle: true
+
+    sdf union ellipsoid { x: 0.0 y: 1.15 z: 0.0 sx: 0.42 sy: 0.55 sz: 0.28 }
+    sdf smooth_union sphere { x: 0.0 y: 1.78 z: 0.04 radius: 0.22 blend: 0.08 }
+    sdf smooth_union capsule { x: 0.38 y: 1.42 z: 0.0 ex: 0.72 ey: 0.95 ez: 0.04 thickness: 0.16 blend: 0.07 }
+    sdf smooth_union capsule { x: -0.38 y: 1.42 z: 0.0 ex: -0.72 ey: 0.95 ez: 0.04 thickness: 0.16 blend: 0.07 }
+    sdf smooth_union capsule { x: 0.16 y: 0.72 z: 0.0 ex: 0.18 ey: 0.08 ez: 0.04 thickness: 0.14 blend: 0.06 }
+    sdf smooth_union capsule { x: -0.16 y: 0.72 z: 0.0 ex: -0.18 ey: 0.08 ez: 0.04 thickness: 0.14 blend: 0.06 }
+    sdf smooth_union curved_horn { x: 0.12 y: 1.92 z: 0.02 mx: 0.28 my: 2.18 mz: -0.08 ex: 0.22 ey: 2.28 ez: -0.22 thickness: 0.07 tip_thickness: 0.015 blend: 0.04 }
+    sdf smooth_union curved_horn { x: -0.12 y: 1.92 z: 0.02 mx: -0.28 my: 2.18 mz: -0.08 ex: -0.22 ey: 2.28 ez: -0.22 thickness: 0.07 tip_thickness: 0.015 blend: 0.04 }
+    sdf smooth_subtract sphere { x: 0.08 y: 1.80 z: 0.18 radius: 0.06 blend: 0.03 }
+    sdf smooth_subtract sphere { x: -0.08 y: 1.80 z: 0.18 radius: 0.06 blend: 0.03 }
+}
