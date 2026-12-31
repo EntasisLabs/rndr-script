@@ -171,28 +171,35 @@ asset DragonBuckler {
 }
 
 // Lane 4b: Curve sculpt strokes on the same multires stack (`stroke` + `pt`)
-asset BruteTorsoArm {
-    quality: draft
+// `strength` is the stroke total; denser `spacing` does not stack extra displacement.
+asset BruteTorso {
+    quality: hero
     material: "AncientBrass"
-    subdivision_levels: 2
+    subdivision_levels: 4
 
-    poly cylinder { radius: 0.28 height: 0.92 segments: 20 rings: 4 }
+    poly lathe {
+        pt 0.03 0.00
+        pt 0.30 0.22 { round: 0.45 }
+        pt 0.34 0.70 { round: 0.30 }
+        pt 0.10 1.12 { round: 0.35 }
+        pt 0.03 1.16
+    }
     stroke clay {
-        radius: 0.11 strength: 0.045 spacing: 0.28 level: 2 mirror: x curve: spline
-        pt 0.10 0.22 0.24 { radius: 0.12 pressure: 1.0 }
-        pt 0.12 0.08 0.26 { radius: 0.11 pressure: 0.9 }
-        pt 0.09 -0.06 0.25 { radius: 0.09 pressure: 0.75 }
+        radius: 0.11 strength: 0.28 spacing: 0.22 level: 4 mirror: x curve: spline
+        pt 0.11 0.20 0.30 { radius: 0.12 pressure: 1.0 }
+        pt 0.13 0.10 0.32 { radius: 0.11 pressure: 0.95 }
+        pt 0.10 0.00 0.30 { radius: 0.09 pressure: 0.8 }
     }
     stroke crease {
-        radius: 0.035 strength: 0.028 level: 2 mirror: x alpha: wrinkle frequency: 7.0
-        pt 0.04 0.30 0.27
-        pt 0.03 0.05 0.28
-        pt 0.02 -0.22 0.26
+        radius: 0.018 strength: 0.22 spacing: 0.14 level: 4 mirror: none
+        pt 0.00 0.28 0.33
+        pt 0.00 0.08 0.34
+        pt 0.00 -0.12 0.32
     }
     stroke crease {
-        radius: 0.028 strength: 0.022 level: 2 mirror: none alpha: scar
-        pt 0.33 0.16 0.08
-        pt 0.35 0.02 0.07
+        radius: 0.010 strength: 0.12 level: 4 mirror: none alpha: scar
+        pt 0.18 0.16 0.26
+        pt 0.20 0.04 0.25
     }
     // Also: inflate | pinch | smooth | flatten
     // alpha: soft_dome | wrinkle | crack | pore | scar | image

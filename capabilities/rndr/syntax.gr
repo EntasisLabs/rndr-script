@@ -1118,7 +1118,7 @@ syntax asset {
     prop narrow_band: Float?
     prop smooth_iterations: Int(0..=32)?
     prop auto_smooth: Float?
-    prop subdivision_levels: Int(1..=4)?
+    prop subdivision_levels: Int(1..=5)?
     prop retopo_triangles: Int(0..=100000)?
     prop uv_atlas: Int(64..=4096)?
     prop bake_size: Int(32..=2048)?
@@ -1256,7 +1256,7 @@ block SculptStrokeBlock {
     prop pressure: Float?
     prop strength: Float?
     prop spacing: Float?
-    prop level: Int(0..=4)?
+    prop level: Int(0..=5)?
     prop mirror: none | x | y | z?
     prop curve: polyline | spline?
     prop alpha: soft_dome | wrinkle | crack | pore | scar | image?

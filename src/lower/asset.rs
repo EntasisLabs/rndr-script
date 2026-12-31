@@ -927,7 +927,10 @@ fn parse_stroke(
         points,
         strength: prop_f32(children, "strength").unwrap_or(default_strength),
         spacing: prop_f32(children, "spacing")
-            .unwrap_or(0.30)
+            .unwrap_or(match brush {
+                SculptBrushKind::Crease | SculptBrushKind::Pinch => 0.16,
+                _ => 0.28,
+            })
             .clamp(0.08, 1.5),
         alpha,
         mirror,
