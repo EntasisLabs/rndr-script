@@ -810,6 +810,7 @@ fn creature_geometry_masks_combine_cavity_height_and_streaks() {
     let compiled = bundle.assets["BruteBust"]
         .compile_with_pbr(Some(&flesh.stack), flesh.pbr_hints, &mut cache)
         .expect("creature flesh asset must bake");
+    assert!(bundle.scenes3d.contains_key("CreatureStudy"));
     let glb = compiled
         .glb_bytes
         .expect("creature flesh asset must emit GLB");

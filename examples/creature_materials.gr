@@ -2,106 +2,211 @@
 // world height, and streak masks.
 //
 //   rndr-script check examples/creature_materials.gr
-//   rndr-script render examples/creature_materials.gr --out ./previews --sheet ./previews/sheet.png
+//   rndr-script render examples/creature_materials.gr --out ./previews --width 1280 --height 720 --sheet ./previews/sheet.png
 //   rndr-script build examples/creature_materials.gr --out ./dist
 
 material BruteFlesh {
     preset: creature_flesh
-    primary_color: "#8a8478"
-    secondary_color: "#cfc6b4"
-    accent_color: "#3a1210"
-    bump_strength: 2.1
-    patina: 0.90
-    subsurface: 0.38
+    primary_color: "#9a8b78"
+    secondary_color: "#d8d0c0"
+    accent_color: "#4a1612"
+    bump_strength: 2.4
+    patina: 0.92
+    subsurface: 0.42
     subsurface_color: "#8f2a22"
-    subsurface_extent: 0.024
+    subsurface_extent: 0.028
 
     layer "CavityGrime" {
         finish: dirt
+        color: "#14100d"
         blend: multiply
-        opacity: 0.88
+        opacity: 0.95
         mask: cavity
-        contrast: 1.65
-        breakup: 0.38
-        scale: 11.0
+        contrast: 2.05
+        breakup: 0.52
+        scale: 15.0
     }
     layer "DriedBlood" {
         finish: dried_blood
-        opacity: 0.78
+        color: "#7a1812"
+        roughness: 0.32
+        opacity: 0.94
         mask: cavity
         with: height
-        also: noise
         combine: multiply
-        contrast: 1.50
-        from_y: 1.20
-        to_y: 0.10
-        scale: 9.0
-        breakup: 0.42
+        contrast: 1.55
+        from_y: 1.70
+        to_y: 0.20
+        levels_low: 0.08
+        levels_high: 0.85
+        breakup: 0.28
+        scale: 10.0
     }
     layer "EdgeWornBone" {
         finish: bone
-        opacity: 0.74
+        color: "#e4dccb"
+        opacity: 0.80
         mask: convex
-        threshold: 0.58
-        sharpness: 5.0
-        breakup: 0.30
-        scale: 13.0
+        threshold: 0.56
+        sharpness: 6.5
+        breakup: 0.34
+        scale: 16.0
     }
     layer "WetFolds" {
         finish: wet
-        color: "#6a4a42"
-        opacity: 0.28
+        color: "#6e433c"
+        roughness: 0.18
+        opacity: 0.34
         mask: concave
         with: streaks
         combine: multiply
-        threshold: 0.46
-        sharpness: 5.5
-        scale: 7.0
-        stretch: 5.0
+        threshold: 0.45
+        sharpness: 6.0
+        scale: 8.0
+        stretch: 6.0
     }
 }
 
 material RustyChain {
     preset: rusty_chain_metal
-    primary_color: "#2c2d30"
-    secondary_color: "#8b8e93"
-    accent_color: "#6b3819"
-    bump_strength: 1.35
-    patina: 0.82
+    primary_color: "#2a2c30"
+    secondary_color: "#c5c9d0"
+    accent_color: "#a34716"
+    bump_strength: 1.55
+    patina: 0.88
 
     layer "DripRust" {
         finish: rust
-        blend: multiply
-        opacity: 0.70
+        color: "#a34716"
+        roughness: 0.88
+        metallic: 0.06
+        blend: normal
+        opacity: 0.86
         mask: cavity
         with: streaks
         combine: add
-        contrast: 1.40
-        scale: 10.0
-        stretch: 6.5
-        breakup: 0.40
+        contrast: 1.55
+        scale: 12.0
+        stretch: 7.5
+        breakup: 0.48
+    }
+    layer "LinkEdgeWear" {
+        finish: rust
+        color: "#c5c8ce"
+        roughness: 0.28
+        metallic: 0.94
+        opacity: 0.62
+        mask: convex
+        threshold: 0.52
+        sharpness: 7.0
+        breakup: 0.22
+        scale: 14.0
     }
 }
 
 asset BruteBust {
-    quality: draft
+    quality: hero
     material: "BruteFlesh"
-    sdf union sphere { x: 0.0 y: 0.55 z: 0.0 radius: 0.42 }
-    sdf smooth_union sphere { x: 0.0 y: 1.05 z: 0.0 radius: 0.28 blend: 0.10 }
-    sdf smooth_union tapered_limb {
-        x: 0.0 y: 0.95 z: 0.0
-        ex: 0.38 ey: 0.72 ez: 0.0
+    auto_smooth: 48.0
+
+    sdf union ellipsoid { x: 0.0 y: 0.62 z: 0.0 sx: 0.46 sy: 0.52 sz: 0.34 }
+    sdf smooth_union sphere { x: 0.22 y: 0.78 z: 0.08 radius: 0.22 blend: 0.10 }
+    sdf smooth_union sphere { x: -0.22 y: 0.78 z: 0.08 radius: 0.22 blend: 0.10 }
+    sdf smooth_union capsule {
+        x: 0.0 y: 1.02 z: 0.02
+        ex: 0.0 ey: 1.18 ez: 0.04
         thickness: 0.16
-        tip_thickness: 0.10
         blend: 0.08
     }
-    sdf subtract sphere { x: 0.10 y: 1.10 z: 0.20 radius: 0.07 }
-    sdf subtract sphere { x: -0.10 y: 1.10 z: 0.20 radius: 0.07 }
+    sdf smooth_union sphere { x: 0.0 y: 1.38 z: 0.04 radius: 0.30 blend: 0.08 }
+    sdf smooth_union rounded_box {
+        x: 0.0 y: 1.46 z: 0.16
+        sx: 0.22 sy: 0.06 sz: 0.10
+        rounding: 0.04
+        blend: 0.05
+    }
+    sdf smooth_union curved_horn {
+        x: 0.16 y: 1.52 z: -0.02
+        ex: 0.34 ey: 1.78 ez: -0.10
+        mx: 0.28 my: 1.68 mz: -0.02
+        thickness: 0.055
+        tip_thickness: 0.018
+        blend: 0.04
+    }
+    sdf smooth_union curved_horn {
+        x: -0.16 y: 1.52 z: -0.02
+        ex: -0.34 ey: 1.78 ez: -0.10
+        mx: -0.28 my: 1.68 mz: -0.02
+        thickness: 0.055
+        tip_thickness: 0.018
+        blend: 0.04
+    }
+    sdf subtract sphere { x: 0.11 y: 1.40 z: 0.24 radius: 0.085 }
+    sdf subtract sphere { x: -0.11 y: 1.40 z: 0.24 radius: 0.085 }
+    sdf subtract sphere { x: 0.0 y: 1.24 z: 0.26 radius: 0.07 }
+    sdf subtract rounded_box {
+        x: 0.0 y: 0.70 z: 0.28
+        sx: 0.05 sy: 0.28 sz: 0.08
+        rounding: 0.02
+    }
+    sdf subtract capsule {
+        x: -0.18 y: 1.08 z: 0.10
+        ex: 0.18 ey: 1.08 ez: 0.10
+        thickness: 0.035
+    }
 }
 
-asset ChainLink {
-    quality: draft
+asset ChainLinks {
+    quality: hero
     material: "RustyChain"
-    poly cylinder { radius: 0.18 height: 0.08 segments: 20 rings: 2 }
-    modifier bevel { width: 0.02 }
+    auto_smooth: 36.0
+
+    sdf union torus { x: 0.0 y: 0.22 z: 0.0 radius: 0.16 thickness: 0.045 ax: 0.0 ay: 0.0 az: 1.0 }
+    sdf union torus { x: 0.0 y: 0.46 z: 0.0 radius: 0.16 thickness: 0.045 ax: 1.0 ay: 0.0 az: 0.0 }
+    sdf union torus { x: 0.0 y: 0.70 z: 0.0 radius: 0.16 thickness: 0.045 ax: 0.0 ay: 0.0 az: 1.0 }
+    sdf union torus { x: 0.0 y: 0.94 z: 0.0 radius: 0.16 thickness: 0.045 ax: 1.0 ay: 0.0 az: 0.0 }
+    sdf union torus { x: 0.0 y: 1.18 z: 0.0 radius: 0.16 thickness: 0.045 ax: 0.0 ay: 0.0 az: 1.0 }
+}
+
+scene3d CreatureStudy {
+    sky: night
+    floor: plain
+    ao: 0.84
+    exposure: -0.08
+    soft_penumbra: 1.45
+    contact_shadow: 0.90
+    shadow_resolution: 2048
+    tonemap: agx
+    post: cinematic
+    camera { yaw: 0.36 pitch: 0.06 distance: 2.85 fov: 30.0 tx: 0.04 ty: 1.12 tz: 0.0 }
+    sun { dx: 0.48 dy: 0.72 dz: 0.50 color: "#f3e6d4" intensity: 1.55 ambient: 0.08 softness: 0.024 }
+    sky_palette { top: "#05070b" horizon: "#12151b" fog: 0.02 }
+    post_fx { vignette: 0.22 contrast: 1.12 saturation: 1.08 }
+    taa { enabled: true }
+
+    object "Plinth" cylinder {
+        x: 0.0 y: 0.04 z: 0.0
+        sx: 1.7 sy: 0.08 sz: 1.7
+        color: "#101216"
+        roughness: 0.70
+    }
+    place_asset "Brute" "BruteBust" at -0.42 0.08 0.0 { ry: 18.0 }
+    place_asset "Chain" "ChainLinks" at 0.62 0.08 0.12 { ry: -24.0 }
+
+    light "Key" area at 1.4 2.2 1.6 {
+        width: 1.1 height: 0.7
+        dx: -0.45 dy: -0.55 dz: -0.70
+        color: "#f0e2d2"
+        intensity: 6.4
+        range: 8.0
+    }
+    light "Fill" point at -1.6 1.5 1.2 { color: "#8aa0bc" intensity: 2.2 range: 7.0 }
+    light "Rim" spot at -0.2 2.1 -1.5 {
+        dx: 0.10 dy: -0.35 dz: 0.92
+        color: "#d7e6ff"
+        intensity: 6.2
+        range: 8.0
+        inner_cone: 18.0
+        outer_cone: 34.0
+    }
 }
