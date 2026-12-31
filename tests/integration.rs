@@ -775,3 +775,70 @@ fn asset_supports_all_four_modeling_lanes_quality_presets_and_pbr_extensions() {
     let _model =
         rndr_motion::Model::read(glb).expect("rndr_motion::Model::read must load biped GLB");
 }
+
+#[test]
+fn creature_curve_strokes_compile_and_legacy_stamps_still_work() {
+    let src = include_str!("../examples/creature_strokes.gr");
+    let bundle = rndr_script::compile_source(src).expect("creature_strokes.gr should compile");
+    let asset = &bundle.assets["BruteTorsoArm"];
+    match &asset.recipe.source {
+        rndr_pipeline::GeometrySource::Multires {
+            stamps, strokes, ..
+        } => {
+            assert_eq!(stamps.len(), 1, "legacy soft_dome stamp must still lower");
+            assert!(
+                strokes.len() >= 6,
+                "expected curve strokes on the creature torso/arm, got {}",
+                strokes.len()
+            );
+            assert!(strokes.iter().any(|s| s.mirror.is_some()));
+            assert!(strokes.iter().any(|s| s.mirror.is_none()));
+        }
+        other => panic!("expected Multires source, got {other:?}"),
+    }
+
+    let mut cache = PipelineCache::new();
+    let compiled = asset
+        .compile(None, &mut cache)
+        .expect("creature stroke asset must compile through the pipeline");
+    assert!(compiled.high_poly.triangle_count() > 0);
+
+    let buckler_src = include_str!("../examples/photoreal_assets.gr");
+    let buckler_bundle =
+        rndr_script::compile_source(buckler_src).expect("photoreal_assets.gr should compile");
+    match &buckler_bundle.assets["DragonBuckler"].recipe.source {
+        rndr_pipeline::GeometrySource::Multires {
+            stamps, strokes, ..
+        } => {
+            assert_eq!(stamps.len(), 3);
+            assert!(strokes.is_empty());
+        }
+        other => panic!("DragonBuckler should stay a stamp-only Multires asset, got {other:?}"),
+    }
+}
+
+#[test]
+fn stroke_image_alpha_requires_path_and_legacy_unknown_stamp_still_fails() {
+    let missing_path = r#"
+        asset BadStroke {
+            poly cylinder { radius: 0.2 height: 0.4 }
+            stroke clay {
+                alpha: image
+                pt 0.0 0.0 0.2
+            }
+        }
+    "#;
+    let err = rndr_script::compile_source(missing_path).unwrap_err();
+    assert!(
+        err.to_string().contains("alpha_path"),
+        "expected alpha_path error, got: {err}"
+    );
+
+    let bad_stamp = r#"
+        asset BadStamp {
+            poly cylinder { radius: 0.2 height: 0.4 }
+            stamp wrinkle at 0.0 0.0 0.2 { extent: 0.1 strength: 0.02 }
+        }
+    "#;
+    assert!(rndr_script::compile_source(bad_stamp).is_err());
+}
