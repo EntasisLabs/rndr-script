@@ -76,7 +76,7 @@ Material presets:
 
 Quality tiers on `asset`:
 `quality: draft | standard | hero | ultra | cinematic`.
-Existing tiers keep their previous defaults. `cinematic` sculpts at `voxel_size: 0.008`, retopos to `60000` triangles, and bakes `4096` maps with named detail outputs. Override any of those (`bake_size: 4096`, `retopo_triangles: 60000`, `voxel_size`, `export_maps`, `tile_size`).
+Existing tiers keep their previous defaults. `cinematic` sculpts at `voxel_size: 0.008`, retopos to `60000` triangles, and bakes `4096` maps with named detail outputs. The bake is tiled and multithreaded so the 4K path stays usable; `supersample: 2` remains available as an override. Override any of those (`bake_size: 4096`, `retopo_triangles: 60000`, `voxel_size`, `export_maps`, `tile_size`).
 
 When `export_maps: true` (default for `cinematic`), `build` writes the maps into the GLB at `materials[0].extras.rndr_bake_maps` and as sidecars `<Name>_ao.png`, `<Name>_cavity.png`, `<Name>_curvature.png`, `<Name>_height.png`, `<Name>_displacement.png`, `<Name>_sculpt_normal.png`, plus `<Name>.maps.json`.
 - `cavity`: 0 open, 1 deep cavity — `(0.5 - curvature) * 2`. Material masks for grime/blood should sample this.
