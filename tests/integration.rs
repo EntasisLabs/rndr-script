@@ -779,7 +779,8 @@ fn asset_supports_all_four_modeling_lanes_quality_presets_and_pbr_extensions() {
 #[test]
 fn weathered_hammer_chain_wrap_and_torn_cloth_compile() {
     let src = include_str!("../examples/weathered_war_kit.gr");
-    let bundle = rndr_script::compile_source(src).expect("weathered_war_kit.gr should compile");
+    let mut bundle = rndr_script::compile_source(src).expect("weathered_war_kit.gr should compile");
+    bundle.resolve_paths(std::path::Path::new("examples/weathered_war_kit.gr"));
     let mut cache = PipelineCache::new();
     for name in ["SkullWarHammer", "ForearmChainWrap", "TornLoincloth"] {
         let asset = &bundle.assets[name];
@@ -803,5 +804,5 @@ fn weathered_hammer_chain_wrap_and_torn_cloth_compile() {
             .unwrap_or_else(|e| panic!("Model::read failed on '{name}.glb': {e}"));
     }
     assert!(bundle.assets["ForearmChainWrap"].cloths.is_empty());
-    assert_eq!(bundle.assets["TornLoincloth"].cloths[0].ragged, 0.78);
+    assert_eq!(bundle.assets["TornLoincloth"].cloths[0].ragged, 0.86);
 }

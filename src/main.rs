@@ -202,7 +202,8 @@ fn build_artifacts(path: &Path, out_dir: &Path) -> Result<()> {
     let src =
         fs::read_to_string(path).with_context(|| format!("failed to read {}", path.display()))?;
     let ir = rndr_script::emit_ext_ir(&src)?;
-    let bundle = rndr_script::compile_source(&src)?;
+    let mut bundle = rndr_script::compile_source(&src)?;
+    bundle.resolve_paths(path);
 
     fs::create_dir_all(out_dir)?;
     fs::write(
