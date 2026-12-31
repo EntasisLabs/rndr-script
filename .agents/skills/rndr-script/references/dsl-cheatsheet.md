@@ -180,14 +180,14 @@ New shapes:
 - `muscle` — origin `x y z`, insertion `ex ey ez`, `thickness` / `tip_thickness` / `belly`
 - `long_bone` — `x y z` to `ex ey ez`, shaft `thickness`, condyle `radius`
 - `rib` — `radius`, `thickness`, `arc` (degrees), plane `ax ay az`; `ry` is the arc start angle
-- `skull` — cranial `sx sy sz`
+- `skull` — cranial `sx sy sz`, with brow, jaw, cheekbones, and carved eye sockets
 - `spiral_horn` — base `x y z`, tip `ex ey ez`, helix `radius`, `turns`, `thickness` / `tip_thickness`
 
 Per-node pose (identity by default, so existing assets stay unchanged): `rx` `ry` `rz` (degrees), `scale`, `mirror: none|x|y|z`. Mirroring is opt-in.
 
 Surface breakup: `displace fbm|ridged|voronoi { amplitude frequency octaves seed x y z radius falloff }`. Omit `x y z` to apply the noise everywhere.
 
-`rig: biped` still auto-skins by nearest bone segment. Match the template joints (pelvis ~0.94, chest ~1.40, head ~1.64, hands ~±0.68) or a posed preview can tear. Horns near the skull bind to `Head`. Thin bones and ribs need `voxel_size` smaller than their radius; default retopo can drop those extremities, so a blockout can set `retopo_triangles: 0`. See [`examples/horned_brute.gr`](../../../../examples/horned_brute.gr).
+`rig: biped` still auto-skins by nearest bone segment. Match the template joints (pelvis ~0.94, chest ~1.40, head ~1.64, hands ~±0.68) or a posed preview can tear. Horns near the skull bind to `Head`. Thin bones and ribs need `voxel_size` smaller than their radius; default retopo can drop those extremities, so a blockout can set `retopo_triangles: 0` to keep the extracted mesh. UV unwrap still runs, so the bake does not fall back to spherical UVs.
 
 ```grapheme
 asset HornedBruteBlockout {

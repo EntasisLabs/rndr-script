@@ -903,8 +903,11 @@ pub fn lower_asset(ext: &MirExtension) -> Result<AssetBundle> {
     };
 
     let mut recipe = AssetRecipe::new(&ext.name, source);
+    // `retopo_triangles: 0` keeps the extracted density so thin horns and bones
+    // survive. UV unwrap still has to run: skipping the stage leaves spherical
+    // fallback UVs, and the bake then paints height bands across the creature.
     recipe.retopo = RetopoStageSpec {
-        enabled: retopo_triangles > 0,
+        enabled: true,
         target_triangles: retopo_triangles,
         uv_atlas_size: uv_atlas,
         ..RetopoStageSpec::default()
