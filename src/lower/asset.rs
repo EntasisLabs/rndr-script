@@ -1179,9 +1179,9 @@ fn resolve_chain_path(
         let axis = chain.axis.normalize_or(Vec3::Y);
         let center = bounds.center();
         let size = bounds.size();
-        let radius = chain
-            .radius
-            .unwrap_or_else(|| size.x.max(size.z) * 0.5 + chain.spec.thickness * 2.0);
+        let radius = chain.radius.unwrap_or_else(|| {
+            size.x.max(size.z) * 0.5 + chain.spec.size * 0.32 + chain.spec.thickness
+        });
         let height = chain.height.unwrap_or(size.y * 0.85);
         let origin = center - axis * (height * 0.5);
         return Ok(wrap_helix_path(

@@ -175,10 +175,10 @@ asset SkullWarHammer {
     quality: hero
     material: "DamascusSteel"
 
-    part "Haft" cylinder { radius: 0.028 height: 0.92 segments: 16 y: 0.46 }
-    part "Head" box { parent: "Haft" y: 0.50 width: 0.28 height: 0.16 depth: 0.14 bevel: 0.012 }
-    modifier weather { chip: 0.62 dent: 0.38 rough: 0.004 seed: 17 }
-    modifier carve { pattern: skull mode: deboss x: 0.0 y: 0.96 z: 0.07 extent: 0.09 strength: 0.018 }
+    part "Haft" cylinder { radius: 0.040 height: 0.98 segments: 24 y: 0.49 }
+    part "Head" box { parent: "Haft" y: 0.52 width: 0.40 height: 0.18 depth: 0.16 bevel: 0.028 }
+    modifier weather { chip: 0.34 dent: 0.20 rough: 0.0024 seed: 17 }
+    modifier carve { pattern: skull mode: emboss x: 0.0 y: 1.01 z: 0.08 extent: 0.13 strength: 0.028 }
 }
 
 asset ForearmChainWrap {

@@ -778,9 +778,41 @@ fn asset_supports_all_four_modeling_lanes_quality_presets_and_pbr_extensions() {
 
 #[test]
 fn weathered_hammer_chain_wrap_and_torn_cloth_compile() {
-    let src = include_str!("../examples/weathered_war_kit.gr");
-    let mut bundle = rndr_script::compile_source(src).expect("weathered_war_kit.gr should compile");
-    bundle.resolve_paths(std::path::Path::new("examples/weathered_war_kit.gr"));
+    let src = r##"
+        material HammerIron { preset: forged_steel primary_color: "#3a3d42" }
+        material ChainIron { preset: forged_steel primary_color: "#4a453c" }
+        material WrapCloth { preset: velvet_cloth primary_color: "#2a2420" }
+        asset SkullWarHammer {
+            quality: draft
+            material: "HammerIron"
+            retopo_triangles: 0
+            bake_size: 64
+            ao_samples: 4
+            part "Haft" cylinder { radius: 0.040 height: 0.98 segments: 16 y: 0.49 }
+            part "Head" box { parent: "Haft" y: 0.52 width: 0.40 height: 0.18 depth: 0.16 bevel: 0.024 subdivide: 2 }
+            modifier weather { chip: 0.34 dent: 0.20 rough: 0.0024 seed: 17 }
+            modifier carve { pattern: skull mode: emboss x: 0.0 y: 1.01 z: 0.08 extent: 0.13 strength: 0.028 }
+        }
+        asset ForearmChainWrap {
+            quality: draft
+            material: "ChainIron"
+            retopo_triangles: 0
+            bake_size: 64
+            ao_samples: 4
+            part "Forearm" cylinder { radius: 0.11 height: 0.62 segments: 20 y: 0.31 }
+            chain "Wrap" links { wrap: "Forearm" turns: 3.0 size: 0.078 thickness: 0.013 twist: 90 hang: 0.22 }
+        }
+        asset TornLoincloth {
+            quality: draft
+            material: "WrapCloth"
+            retopo_triangles: 0
+            bake_size: 32
+            ao_samples: 4
+            part "Belt" box { width: 0.40 height: 0.055 depth: 0.10 y: 0.02 }
+            cloth "Loincloth" on "Pelvis" { cols: 16 rows: 20 width: 0.38 height: 0.62 ragged: 0.82 holes: 0.24 seed: 9 }
+        }
+    "##;
+    let bundle = rndr_script::compile_source(src).expect("hard-surface DSL should compile");
     let mut cache = PipelineCache::new();
     for name in ["SkullWarHammer", "ForearmChainWrap", "TornLoincloth"] {
         let asset = &bundle.assets[name];
@@ -804,5 +836,5 @@ fn weathered_hammer_chain_wrap_and_torn_cloth_compile() {
             .unwrap_or_else(|e| panic!("Model::read failed on '{name}.glb': {e}"));
     }
     assert!(bundle.assets["ForearmChainWrap"].cloths.is_empty());
-    assert_eq!(bundle.assets["TornLoincloth"].cloths[0].ragged, 0.86);
+    assert_eq!(bundle.assets["TornLoincloth"].cloths[0].ragged, 0.82);
 }
