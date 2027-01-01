@@ -775,3 +775,130 @@ fn asset_supports_all_four_modeling_lanes_quality_presets_and_pbr_extensions() {
     let _model =
         rndr_motion::Model::read(glb).expect("rndr_motion::Model::read must load biped GLB");
 }
+
+#[test]
+fn horned_brute_anatomy_sdf_compiles_and_exports_rigged_glb() {
+    let src = r##"
+        material BruteHide {
+            preset: organic_creature_hide
+            primary_color: "#8d847a"
+            secondary_color: "#d2c8ba"
+        }
+        asset HornedBrute {
+            quality: draft
+            material: "BruteHide"
+            rig: biped
+            retopo_triangles: 0
+            sdf union ellipsoid { x: 0.0 y: 0.94 z: 0.0 sx: 0.22 sy: 0.14 sz: 0.16 }
+            sdf smooth_union ellipsoid { x: 0.03 y: 1.40 z: 0.02 sx: 0.34 sy: 0.20 sz: 0.17 blend: 0.10 }
+            sdf smooth_union skull { x: 0.0 y: 1.74 z: 0.05 sx: 0.16 sy: 0.17 sz: 0.16 blend: 0.05 }
+            sdf smooth_union spiral_horn { x: 0.12 y: 1.84 z: 0.02 ex: 0.32 ey: 2.16 ez: -0.16 thickness: 0.070 tip_thickness: 0.016 radius: 0.055 turns: 1.45 blend: 0.04 }
+            sdf smooth_union spiral_horn { x: -0.12 y: 1.84 z: 0.02 ex: -0.26 ey: 2.08 ez: -0.20 thickness: 0.064 tip_thickness: 0.016 radius: 0.048 turns: 1.20 blend: 0.04 }
+            sdf smooth_union rib { x: -0.06 y: 1.40 z: 0.15 radius: 0.19 thickness: 0.032 arc: 155 ry: 202 ax: 0.05 ay: 0.06 az: 1.0 blend: 0.028 }
+            sdf smooth_union muscle { x: 0.30 y: 1.46 z: 0.02 ex: 0.50 ey: 1.22 ez: 0.04 thickness: 0.095 tip_thickness: 0.078 belly: 0.155 blend: 0.06 }
+            sdf smooth_union muscle { x: 0.50 y: 1.22 z: 0.04 ex: 0.68 ey: 1.02 ez: 0.08 thickness: 0.088 tip_thickness: 0.070 belly: 0.135 blend: 0.05 }
+            sdf smooth_union long_bone { x: -0.28 y: 1.46 z: 0.00 ex: -0.48 ey: 1.22 ez: 0.02 thickness: 0.058 radius: 0.082 blend: 0.035 }
+            sdf smooth_union long_bone { x: -0.48 y: 1.22 z: 0.04 ex: -0.66 ey: 1.02 ez: 0.06 thickness: 0.040 radius: 0.058 blend: 0.028 }
+            sdf smooth_union muscle { x: 0.15 y: 0.92 z: 0.00 ex: 0.14 ey: 0.50 ez: 0.03 thickness: 0.130 tip_thickness: 0.100 belly: 0.195 blend: 0.06 }
+            sdf smooth_union muscle { x: -0.15 y: 0.92 z: 0.00 ex: -0.14 ey: 0.50 ez: 0.03 thickness: 0.130 tip_thickness: 0.100 belly: 0.195 blend: 0.06 }
+            sdf smooth_union muscle { x: 0.14 y: 0.50 z: 0.03 ex: 0.13 ey: 0.12 ez: 0.04 thickness: 0.108 tip_thickness: 0.082 belly: 0.140 blend: 0.045 }
+            sdf smooth_union muscle { x: -0.14 y: 0.50 z: 0.03 ex: -0.13 ey: 0.12 ez: 0.04 thickness: 0.108 tip_thickness: 0.082 belly: 0.140 blend: 0.045 }
+            sdf smooth_union rounded_box { x: 0.13 y: 0.06 z: 0.11 sx: 0.10 sy: 0.05 sz: 0.16 rounding: 0.024 blend: 0.03 }
+            sdf smooth_union rounded_box { x: -0.13 y: 0.06 z: 0.11 sx: 0.10 sy: 0.05 sz: 0.16 rounding: 0.024 blend: 0.03 }
+            displace fbm { amplitude: 0.007 frequency: 5.5 octaves: 3 seed: 11 x: 0.20 y: 1.42 z: 0.08 radius: 0.36 falloff: 0.12 }
+        }
+    "##;
+    let bundle = rndr_script::compile_source(src).expect("horned brute anatomy must compile");
+    let asset = &bundle.assets["HornedBrute"];
+    assert_eq!(asset.rig_kind, "biped");
+    assert!(
+        asset.recipe.retopo.enabled,
+        "retopo_triangles 0 must still unwrap UVs"
+    );
+    assert_eq!(asset.recipe.retopo.target_triangles, 0);
+    match &asset.recipe.source {
+        rndr_pipeline::GeometrySource::Sdf { field, .. } => {
+            assert!(
+                field.nodes.len() >= 16,
+                "brute blockout should contain anatomical sdf nodes"
+            );
+            assert!(
+                field.nodes.iter().any(|node| matches!(
+                    node.primitive,
+                    rndr_pipeline::SdfPrimitive::Skull { .. }
+                )),
+                "brute needs a skull form"
+            );
+            assert!(
+                field.nodes.iter().any(|node| matches!(
+                    node.primitive,
+                    rndr_pipeline::SdfPrimitive::LongBone { .. }
+                )),
+                "brute needs a skeletal arm of long bones"
+            );
+            assert!(
+                field.nodes.iter().any(|node| matches!(
+                    node.primitive,
+                    rndr_pipeline::SdfPrimitive::Muscle { .. }
+                )),
+                "brute needs muscle bellies"
+            );
+            assert!(
+                field
+                    .nodes
+                    .iter()
+                    .any(|node| matches!(node.primitive, rndr_pipeline::SdfPrimitive::Rib { .. })),
+                "brute needs rib arcs"
+            );
+            assert!(
+                field.nodes.iter().any(|node| matches!(
+                    node.primitive,
+                    rndr_pipeline::SdfPrimitive::SpiralHorn { .. }
+                )),
+                "brute needs spiral horns"
+            );
+            assert!(
+                !field.displacements.is_empty(),
+                "brute should carry sdf displacement"
+            );
+            assert!(
+                field
+                    .nodes
+                    .iter()
+                    .all(|node| node.mirror == rndr_pipeline::SdfMirror::None),
+                "asymmetry is the default; this brute does not mirror"
+            );
+        }
+        other => panic!("expected SDF source, got {other:?}"),
+    }
+
+    let mat = &bundle.materials["BruteHide"];
+    let mut cache = PipelineCache::new();
+    let compiled = bundle.assets["HornedBrute"]
+        .compile_with_pbr(Some(&mat.stack), mat.pbr_hints, &mut cache)
+        .expect("horned brute pipeline must succeed");
+    let glb = compiled.glb_bytes.expect("rigged brute must emit a GLB");
+    assert!(glb.starts_with(b"glTF"));
+    let _model = rndr_motion::Model::read(glb).expect("brute GLB must load");
+}
+
+#[test]
+fn sdf_mirror_and_displace_syntax_lowers() {
+    let src = r#"
+        asset MirrorNoise {
+            quality: draft
+            sdf union sphere { x: 0.35 y: 0.0 z: 0.0 radius: 0.18 mirror: x }
+            sdf smooth_union capsule { x: 0.0 y: -0.2 z: 0.0 ex: 0.0 ey: 0.4 ez: 0.0 thickness: 0.08 rx: 12 blend: 0.04 }
+            displace fbm { amplitude: 0.01 frequency: 4.0 octaves: 2 seed: 2 }
+        }
+    "#;
+    let bundle = rndr_script::compile_source(src).expect("mirror/displace asset must compile");
+    match &bundle.assets["MirrorNoise"].recipe.source {
+        rndr_pipeline::GeometrySource::Sdf { field, .. } => {
+            assert_eq!(field.nodes[0].mirror, rndr_pipeline::SdfMirror::X);
+            assert_eq!(field.displacements.len(), 1);
+            assert!(field.evaluate(rndr_motion::glam::Vec3::new(-0.35, 0.0, 0.0)) < 0.0);
+        }
+        other => panic!("expected SDF source, got {other:?}"),
+    }
+}
