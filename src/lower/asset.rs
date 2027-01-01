@@ -877,6 +877,7 @@ pub fn lower_asset(ext: &MirExtension) -> Result<AssetBundle> {
                 base_mesh: base,
                 subdivision_levels,
                 stamps,
+                strokes: Vec::new(),
             }
         } else {
             let mut stack = ModifierStack::new(base);
@@ -922,6 +923,10 @@ pub fn lower_asset(ext: &MirExtension) -> Result<AssetBundle> {
         thickness_samples: (ao_samples / 2).max(2),
         dilation_px,
         supersample,
+        export_detail_maps: false,
+        tile_size: 0,
+        displacement_range: 0.0,
+        parallax_scale: 0.0,
     };
     recipe.material = MaterialStageSpec {
         preset_name: material_ref
