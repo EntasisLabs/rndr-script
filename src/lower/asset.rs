@@ -13,9 +13,9 @@ use rndr_pipeline::{
     HalfEdgeMesh, KitbashAssembly, KitbashPart, LodStageSpec, MaterialStack, MaterialStageSpec,
     Modifier, ModifierStack, MultiresAlpha, MultiresAlphaKind, MultiresSculpt, MultiresStampSpec,
     PbrSurfaceHints, PipelineCache, ProxyBuildConfig, RetopoStageSpec, RigStageSpec, SdfBoolOp,
-    SdfField, SdfNode, SdfPrimitive, SkeletonTemplate, SparseSdfGrid, StreamingAssetBundle,
-    SymmetryAxis, apply_carve, build_chain_mesh, decode_height_png, extract_surface_mesh,
-    mesh_bounds, tear_cloth_mesh, wrap_helix_path,
+    SdfField, SdfMirror, SdfNode, SdfPrimitive, SdfTransform, SkeletonTemplate, SparseSdfGrid,
+    StreamingAssetBundle, SymmetryAxis, apply_carve, build_chain_mesh, decode_height_png,
+    extract_surface_mesh, hard_surface::mesh_bounds, tear_cloth_mesh, wrap_helix_path,
 };
 use serde::Serialize;
 
@@ -518,6 +518,8 @@ pub fn lower_asset(ext: &MirExtension) -> Result<AssetBundle> {
                     op,
                     primitive,
                     material_id: prop_u32(children, "material_slot").unwrap_or(0),
+                    transform: SdfTransform::default(),
+                    mirror: SdfMirror::None,
                 });
             }
             "poly" => {
@@ -790,6 +792,7 @@ pub fn lower_asset(ext: &MirExtension) -> Result<AssetBundle> {
                 base_mesh: base,
                 subdivision_levels,
                 stamps,
+                strokes: Vec::new(),
             }
         } else {
             let mut stack = ModifierStack::new(base);
@@ -854,6 +857,7 @@ pub fn lower_asset(ext: &MirExtension) -> Result<AssetBundle> {
         thickness_samples: (ao_samples / 2).max(2),
         dilation_px,
         supersample,
+        ..BakeStageSpec::default()
     };
     recipe.material = MaterialStageSpec {
         preset_name: material_ref
@@ -1047,6 +1051,7 @@ fn geometry_to_mesh(source: &GeometrySource) -> Result<HalfEdgeMesh> {
             base_mesh,
             subdivision_levels,
             stamps,
+            strokes: _,
         } => {
             let sculpt_mesh = base_mesh.to_sculpt_mesh();
             let (raw_positions, _, _, raw_indices) = sculpt_mesh.to_triangles();
@@ -1094,6 +1099,9 @@ fn geometry_to_mesh(source: &GeometrySource) -> Result<HalfEdgeMesh> {
             sculpt.reconstruct_fine();
             let extracted = sculpt.active_mesh(max_level);
             triangles_to_mesh(&extracted.positions, &extracted.indices)
+        }
+        GeometrySource::SculptSurface { .. } => {
+            bail!("sculpt-surface sources are evaluated by the asset pipeline")
         }
     }
 }
