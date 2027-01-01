@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use anyhow::{Result, bail, ensure};
+use anyhow::{Context, Result, bail, ensure};
 use grapheme_artifact::{MirExtension, MirExtensionItem as Item};
 use rndr_character::PbrExtensions;
 use rndr_core::Color;
@@ -79,6 +79,7 @@ pub struct AssetBundle {
     pub notes: Vec<String>,
     /// Height-map carves waiting for [`Self::resolve_paths`].
     pub pending_carves: Vec<PendingCarveImage>,
+    cinematic: bool,
     auto_smooth_deg: f32,
 }
 
@@ -94,6 +95,34 @@ fn pbr_hints_to_extensions(h: PbrSurfaceHints) -> PbrExtensions {
         subsurface_color: h.subsurface_color,
         subsurface_extent: h.subsurface_extent,
     }
+}
+
+/// Keep one stable inode across jobs. Removing a lock file while another process
+/// is waiting on it would allow a third process to lock a different file.
+fn lock_cinematic_bake() -> Result<std::fs::File> {
+    let dir = std::env::home_dir()
+        .context("cinematic baking requires a user home directory")?
+        .join(".rndr-script");
+    std::fs::create_dir_all(&dir).with_context(|| format!("cannot create {}", dir.display()))?;
+    let path = dir.join("cinematic-bake.lock");
+    let file = std::fs::File::options()
+        .create(true)
+        .truncate(false)
+        .read(true)
+        .write(true)
+        .open(&path)
+        .with_context(|| format!("cannot open {}", path.display()))?;
+    match file.try_lock() {
+        Ok(()) => {}
+        Err(std::fs::TryLockError::WouldBlock) => {
+            eprintln!("Waiting for the current cinematic bake to finish");
+            file.lock().context("waiting for cinematic bake lock")?;
+        }
+        Err(std::fs::TryLockError::Error(err)) => {
+            return Err(err).context("locking cinematic bake");
+        }
+    }
+    Ok(file)
 }
 
 impl AssetBundle {
@@ -132,6 +161,21 @@ impl AssetBundle {
         for att in &self.attachments {
             executor = executor.with_attachment(att.clone());
         }
+        // All build, preview and placed-asset paths meet here. The OS releases
+        // the file lock on return, failure or process exit.
+        let bake = &self.recipe.bake;
+        let large = bake.texture_width.max(bake.texture_height) >= 4096;
+        let _guard = (bake.enabled && (self.cinematic || large))
+            .then(lock_cinematic_bake)
+            .transpose()?;
+        // Don't retain multi-GiB atlases in a scene-wide cache after this bake.
+        let mut local_cache;
+        let cache = if large {
+            local_cache = PipelineCache::new();
+            &mut local_cache
+        } else {
+            cache
+        };
         let recipe = self.recipe_with_resolved_carves()?;
         let mut compiled = AssetPipeline::compile(&recipe, cache, &executor)
             .map_err(|e| anyhow::anyhow!("asset '{}' pipeline failed: {e}", self.name))?;
@@ -682,7 +726,8 @@ fn lower_sdf_displacement(item: &Item, children: &[Item]) -> Result<SdfDisplacem
 }
 
 pub fn lower_asset(ext: &MirExtension) -> Result<AssetBundle> {
-    let q = quality_defaults(prop_str(&ext.items, "quality"))?;
+    let quality = prop_str(&ext.items, "quality");
+    let q = quality_defaults(quality)?;
     let voxel_size = prop_f32(&ext.items, "voxel_size").unwrap_or(q.voxel_size);
     let narrow_band_voxels = prop_f32(&ext.items, "narrow_band").unwrap_or(2.5).max(2.0);
     let smooth_iterations = prop_u32(&ext.items, "smooth_iterations").unwrap_or(2);
@@ -1088,6 +1133,7 @@ pub fn lower_asset(ext: &MirExtension) -> Result<AssetBundle> {
         ..RetopoStageSpec::default()
     };
     recipe.bake = BakeStageSpec {
+        memory_budget_bytes: 0,
         enabled: true,
         texture_width: bake_size,
         texture_height: bake_size,
@@ -1130,6 +1176,7 @@ pub fn lower_asset(ext: &MirExtension) -> Result<AssetBundle> {
         .to_string();
 
     Ok(AssetBundle {
+        cinematic: quality == Some("cinematic"),
         name: ext.name.clone(),
         recipe,
         material_ref,

@@ -311,3 +311,15 @@ cargo run --release --features render -- render examples/isle_of_embers.gr --out
 ## License
 
 MIT
+
+### Running multiple asset workers
+
+Builds and renders serialize `quality: cinematic` bakes and bakes of 4096 pixels
+or larger per side across processes sharing a home directory. Other bakes
+still run concurrently. The OS releases the lock when compilation ends or the
+worker exits, including after a crash. Leave `~/.rndr-script/cinematic-bake.lock`
+in place. Its presence does not mean a worker is running. A writable home
+directory with file locking is required for these bakes.
+
+This limits concurrent baking, not total application memory. RNDR's
+`RNDR_BAKE_MEMORY_POOL_BYTES` still controls the pool within each process.
