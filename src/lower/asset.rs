@@ -45,6 +45,8 @@ pub struct AssetBundle {
     pub cloths: Vec<ClothAttachmentSpec>,
     pub streaming_bundle: bool,
     pub collision_proxy: String,
+    /// When true, `build` writes named bake-map PNG sidecars next to the GLB.
+    pub export_maps: bool,
     /// What an author should know about it. See [`crate::lint`].
     pub notes: Vec<String>,
 }
@@ -176,6 +178,9 @@ struct QualityDefaults {
     bake_size: u32,
     ao_samples: u32,
     supersample: u32,
+    export_maps: bool,
+    subdivision_levels: u32,
+    lod_ratios: Vec<f32>,
 }
 
 fn quality_defaults(tier: Option<&str>) -> Result<QualityDefaults> {
@@ -187,6 +192,9 @@ fn quality_defaults(tier: Option<&str>) -> Result<QualityDefaults> {
             bake_size: 64,
             ao_samples: 8,
             supersample: 1,
+            export_maps: false,
+            subdivision_levels: 2,
+            lod_ratios: vec![1.0, 0.5],
         }),
         "standard" => Ok(QualityDefaults {
             voxel_size: 0.07,
@@ -195,6 +203,9 @@ fn quality_defaults(tier: Option<&str>) -> Result<QualityDefaults> {
             bake_size: 256,
             ao_samples: 12,
             supersample: 1,
+            export_maps: false,
+            subdivision_levels: 2,
+            lod_ratios: vec![1.0, 0.5],
         }),
         "hero" => Ok(QualityDefaults {
             voxel_size: 0.04,
@@ -203,6 +214,9 @@ fn quality_defaults(tier: Option<&str>) -> Result<QualityDefaults> {
             bake_size: 512,
             ao_samples: 24,
             supersample: 2,
+            export_maps: false,
+            subdivision_levels: 2,
+            lod_ratios: vec![1.0, 0.5],
         }),
         "ultra" => Ok(QualityDefaults {
             voxel_size: 0.025,
@@ -211,6 +225,20 @@ fn quality_defaults(tier: Option<&str>) -> Result<QualityDefaults> {
             bake_size: 1024,
             ao_samples: 32,
             supersample: 2,
+            export_maps: false,
+            subdivision_levels: 2,
+            lod_ratios: vec![1.0, 0.5],
+        }),
+        "cinematic" => Ok(QualityDefaults {
+            voxel_size: 0.008,
+            retopo_triangles: 60000,
+            uv_atlas: 4096,
+            bake_size: 4096,
+            ao_samples: 32,
+            supersample: 1,
+            export_maps: true,
+            subdivision_levels: 4,
+            lod_ratios: vec![1.0, 0.5, 0.25],
         }),
         other => bail!("unsupported asset quality tier '{other}'"),
     }
@@ -307,7 +335,8 @@ pub fn lower_asset(ext: &MirExtension) -> Result<AssetBundle> {
     let narrow_band_voxels = prop_f32(&ext.items, "narrow_band").unwrap_or(2.5).max(2.0);
     let smooth_iterations = prop_u32(&ext.items, "smooth_iterations").unwrap_or(2);
     let auto_smooth_deg = prop_f32(&ext.items, "auto_smooth").unwrap_or(42.0);
-    let subdivision_levels = prop_u32(&ext.items, "subdivision_levels").unwrap_or(2);
+    let subdivision_levels =
+        prop_u32(&ext.items, "subdivision_levels").unwrap_or(q.subdivision_levels);
     let retopo_triangles =
         prop_u32(&ext.items, "retopo_triangles").unwrap_or(q.retopo_triangles) as usize;
     let uv_atlas = prop_u32(&ext.items, "uv_atlas").unwrap_or(q.uv_atlas);
@@ -317,10 +346,14 @@ pub fn lower_asset(ext: &MirExtension) -> Result<AssetBundle> {
     let cage_offset = prop_f32(&ext.items, "cage_offset").unwrap_or(0.05);
     let max_ray_distance = prop_f32(&ext.items, "max_ray_distance").unwrap_or(0.25);
     let dilation_px = prop_u32(&ext.items, "dilation_px").unwrap_or(4);
+    let export_maps = prop_bool(&ext.items, "export_maps").unwrap_or(q.export_maps);
+    let tile_size = prop_u32(&ext.items, "tile_size").unwrap_or(0);
+    let displacement_range = prop_f32(&ext.items, "displacement_range").unwrap_or(0.0);
+    let parallax_scale = prop_f32(&ext.items, "parallax_scale").unwrap_or(0.0);
     let material_ref = prop_str(&ext.items, "material").map(str::to_string);
     let rig_kind = prop_str(&ext.items, "rig").unwrap_or("none").to_string();
 
-    let mut lod_ratios = vec![1.0, 0.5];
+    let mut lod_ratios = q.lod_ratios.clone();
     for item in &ext.items {
         if let Item::Prop {
             name,
@@ -742,6 +775,10 @@ pub fn lower_asset(ext: &MirExtension) -> Result<AssetBundle> {
         thickness_samples: (ao_samples / 2).max(2),
         dilation_px,
         supersample,
+        export_detail_maps: export_maps,
+        tile_size,
+        displacement_range,
+        parallax_scale,
     };
     recipe.material = MaterialStageSpec {
         preset_name: material_ref
@@ -780,6 +817,7 @@ pub fn lower_asset(ext: &MirExtension) -> Result<AssetBundle> {
         cloths,
         streaming_bundle,
         collision_proxy,
+        export_maps,
         notes: Vec::new(),
     })
 }

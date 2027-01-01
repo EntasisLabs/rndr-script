@@ -75,7 +75,13 @@ Material presets:
 `forged_steel`, `brushed_brass`, `aged_wood`, `carved_marble`, `oiled_leather`, `glazed_ceramic`, `velvet_cloth`, `human_skin`, `obsidian_glass`, `worn_robot_armor`, `cobalt_axle_mech`, `organic_creature_hide`, `ossified_brute_flesh`, `tactical_woven_cloth`, `custom`.
 
 Quality tiers on `asset`:
-`quality: draft | standard | hero | ultra` (sets crisp `voxel_size`, `retopo_triangles`, `uv_atlas`, `bake_size`, `ao_samples`, and `supersample: 2`).
+`quality: draft | standard | hero | ultra | cinematic`.
+Existing tiers keep their previous defaults. `cinematic` sculpts at `voxel_size: 0.008`, retopos to `60000` triangles, and bakes `4096` maps with named detail outputs. The bake is tiled and multithreaded so the 4K path stays usable; `supersample: 2` remains available as an override. Override any of those (`bake_size: 4096`, `retopo_triangles: 60000`, `voxel_size`, `export_maps`, `tile_size`).
+
+When `export_maps: true` (default for `cinematic`), `build` writes the maps into the GLB at `materials[0].extras.rndr_bake_maps` and as sidecars `<Name>_ao.png`, `<Name>_cavity.png`, `<Name>_curvature.png`, `<Name>_height.png`, `<Name>_displacement.png`, `<Name>_sculpt_normal.png`, plus `<Name>.maps.json`.
+- `cavity`: 0 open, 1 deep cavity — `(0.5 - curvature) * 2`. Material masks for grime/blood should sample this.
+- `curvature`: 0.5 flat, >0.5 convex, <0.5 concave.
+- `height` / `displacement`: high-to-low sculpt offset; the viewport uses `height` for parallax.
 
 ```grapheme
 material CobaltCeramic {
@@ -156,6 +162,15 @@ asset TemplarSword {
         pt 0.0 0.52
         pt -0.028 0.36 { round: 0.2 }
     }
+}
+
+// Cinematic high-to-low bake: fine sculpt source, game retopo, named 4K maps.
+asset OssifiedBrute {
+    quality: cinematic          // voxel 0.008, 60k retopo, 4096 bakes, export_maps
+    bake_size: 4096
+    retopo_triangles: 60000
+    export_maps: true
+    sdf union ellipsoid { x: 0.0 y: 1.15 z: 0.0 sx: 0.42 sy: 0.55 sz: 0.28 }
 }
 
 // Lane 4: Multiresolution Loop-Subdivision Sculpt with Displacement Stamps (`MultiresSculpt`)

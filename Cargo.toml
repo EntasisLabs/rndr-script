@@ -23,21 +23,21 @@ grapheme-compiler = { git = "https://github.com/EntasisLabs/grapheme.git", rev =
 grapheme-artifact = { git = "https://github.com/EntasisLabs/grapheme.git", rev = "1d9d9381b448f1186c69a34856bbd5370803b735" }
 
 # Real rndr capability crates (100% headless by default)
-rndr_core = { git = "https://github.com/EntasisLabs/rndr.git", rev = "86d10fd74f137c2daf0381601f3aa928c030932e", default-features = false }
-rndr_paint = { git = "https://github.com/EntasisLabs/rndr.git", rev = "86d10fd74f137c2daf0381601f3aa928c030932e" }
-rndr_ui = { git = "https://github.com/EntasisLabs/rndr.git", rev = "86d10fd74f137c2daf0381601f3aa928c030932e" }
-rndr_view = { git = "https://github.com/EntasisLabs/rndr.git", rev = "86d10fd74f137c2daf0381601f3aa928c030932e" }
-rndr_chart = { git = "https://github.com/EntasisLabs/rndr.git", rev = "86d10fd74f137c2daf0381601f3aa928c030932e" }
-rndr_graph = { git = "https://github.com/EntasisLabs/rndr.git", rev = "86d10fd74f137c2daf0381601f3aa928c030932e" }
-rndr_space = { git = "https://github.com/EntasisLabs/rndr.git", rev = "86d10fd74f137c2daf0381601f3aa928c030932e", default-features = false }
-rndr_canvas = { git = "https://github.com/EntasisLabs/rndr.git", rev = "86d10fd74f137c2daf0381601f3aa928c030932e" }
-rndr_liquid = { git = "https://github.com/EntasisLabs/rndr.git", rev = "86d10fd74f137c2daf0381601f3aa928c030932e" }
-rndr_motion = { git = "https://github.com/EntasisLabs/rndr.git", rev = "86d10fd74f137c2daf0381601f3aa928c030932e", default-features = false }
-rndr_animation = { git = "https://github.com/EntasisLabs/rndr.git", rev = "86d10fd74f137c2daf0381601f3aa928c030932e", default-features = false, features = ["scene3d"] }
-rndr_character = { git = "https://github.com/EntasisLabs/rndr.git", rev = "86d10fd74f137c2daf0381601f3aa928c030932e" }
-rndr_pipeline = { git = "https://github.com/EntasisLabs/rndr.git", rev = "86d10fd74f137c2daf0381601f3aa928c030932e" }
-rndr_render = { git = "https://github.com/EntasisLabs/rndr.git", rev = "86d10fd74f137c2daf0381601f3aa928c030932e", optional = true }
-rndr_game = { git = "https://github.com/EntasisLabs/rndr.git", rev = "86d10fd74f137c2daf0381601f3aa928c030932e", optional = true }
+rndr_core = { git = "https://github.com/EntasisLabs/rndr.git", rev = "fbd40966cc614cfb5e802febebdefc21d97a6ecd", default-features = false }
+rndr_paint = { git = "https://github.com/EntasisLabs/rndr.git", rev = "fbd40966cc614cfb5e802febebdefc21d97a6ecd" }
+rndr_ui = { git = "https://github.com/EntasisLabs/rndr.git", rev = "fbd40966cc614cfb5e802febebdefc21d97a6ecd" }
+rndr_view = { git = "https://github.com/EntasisLabs/rndr.git", rev = "fbd40966cc614cfb5e802febebdefc21d97a6ecd" }
+rndr_chart = { git = "https://github.com/EntasisLabs/rndr.git", rev = "fbd40966cc614cfb5e802febebdefc21d97a6ecd" }
+rndr_graph = { git = "https://github.com/EntasisLabs/rndr.git", rev = "fbd40966cc614cfb5e802febebdefc21d97a6ecd" }
+rndr_space = { git = "https://github.com/EntasisLabs/rndr.git", rev = "fbd40966cc614cfb5e802febebdefc21d97a6ecd", default-features = false }
+rndr_canvas = { git = "https://github.com/EntasisLabs/rndr.git", rev = "fbd40966cc614cfb5e802febebdefc21d97a6ecd" }
+rndr_liquid = { git = "https://github.com/EntasisLabs/rndr.git", rev = "fbd40966cc614cfb5e802febebdefc21d97a6ecd" }
+rndr_motion = { git = "https://github.com/EntasisLabs/rndr.git", rev = "fbd40966cc614cfb5e802febebdefc21d97a6ecd", default-features = false }
+rndr_animation = { git = "https://github.com/EntasisLabs/rndr.git", rev = "fbd40966cc614cfb5e802febebdefc21d97a6ecd", default-features = false, features = ["scene3d"] }
+rndr_character = { git = "https://github.com/EntasisLabs/rndr.git", rev = "fbd40966cc614cfb5e802febebdefc21d97a6ecd" }
+rndr_pipeline = { git = "https://github.com/EntasisLabs/rndr.git", rev = "fbd40966cc614cfb5e802febebdefc21d97a6ecd" }
+rndr_render = { git = "https://github.com/EntasisLabs/rndr.git", rev = "fbd40966cc614cfb5e802febebdefc21d97a6ecd", optional = true }
+rndr_game = { git = "https://github.com/EntasisLabs/rndr.git", rev = "fbd40966cc614cfb5e802febebdefc21d97a6ecd", optional = true }
 
 [features]
 default = []
