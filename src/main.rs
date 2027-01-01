@@ -202,7 +202,8 @@ fn build_artifacts(path: &Path, out_dir: &Path) -> Result<()> {
     let src =
         fs::read_to_string(path).with_context(|| format!("failed to read {}", path.display()))?;
     let ir = rndr_script::emit_ext_ir(&src)?;
-    let bundle = rndr_script::compile_source(&src)?;
+    let mut bundle = rndr_script::compile_source(&src)?;
+    bundle.resolve_paths(path);
 
     fs::create_dir_all(out_dir)?;
     fs::write(
@@ -318,7 +319,7 @@ fn build_artifacts(path: &Path, out_dir: &Path) -> Result<()> {
         if asset.export_maps
             && let Some(maps) = compiled.detail_maps.as_ref()
         {
-            write_bake_map_sidecars(out_dir, name, maps)?;
+            write_bake_map_sidecars(out_dir, name, maps, asset.recipe.bake.displacement_range)?;
         }
         if asset.streaming_bundle {
             let sbundle = compiled
@@ -815,6 +816,7 @@ fn write_bake_map_sidecars(
     out_dir: &Path,
     name: &str,
     maps: &rndr_pipeline::BakedMeshMaps,
+    displacement_range: f32,
 ) -> Result<()> {
     let write_png = |suffix: &str, rgba: &[u8]| -> Result<()> {
         let path = out_dir.join(format!("{name}_{suffix}.png"));
@@ -845,7 +847,10 @@ fn write_bake_map_sidecars(
     )?;
     write_png(
         "displacement",
-        &maps.displacement_rgba8(maps.max_abs_displacement()),
+        &maps.displacement_rgba8(rndr_script::displacement_encode_range(
+            displacement_range,
+            maps.max_abs_displacement(),
+        )),
     )?;
     write_png("sculpt_normal", &maps.tangent_normal_rgba8())?;
     let manifest = serde_json::json!({

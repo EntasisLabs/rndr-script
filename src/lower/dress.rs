@@ -244,7 +244,7 @@ impl Sight {
             near = near.min(off.length().max(0.2));
         }
         // A bit more than a texel for each pixel, as filtering softens.
-        near.is_finite().then(|| self.pixels / near * 1.4)
+        near.is_finite().then_some(self.pixels / near * 1.4)
     }
 }
 

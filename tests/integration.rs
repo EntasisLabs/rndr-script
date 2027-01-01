@@ -862,6 +862,7 @@ asset BruteBust {
     assert!(glb.starts_with(b"glTF"));
 }
 
+#[test]
 fn creature_curve_strokes_compile_and_legacy_stamps_still_work() {
     let src = r##"
         material BruteHide {
@@ -975,6 +976,7 @@ fn stroke_image_alpha_requires_path_and_legacy_unknown_stamp_still_fails() {
     assert!(rndr_script::compile_source(bad_stamp).is_err());
 }
 
+#[test]
 fn horned_brute_anatomy_sdf_compiles_and_exports_rigged_glb() {
     let src = r##"
         material BruteHide {
@@ -1101,6 +1103,7 @@ fn sdf_mirror_and_displace_syntax_lowers() {
     }
 }
 
+#[test]
 fn cinematic_quality_exports_named_detail_maps_with_tiny_overrides() {
     let src = r##"
         material Hide {
@@ -1168,4 +1171,228 @@ fn existing_quality_tiers_keep_their_bake_defaults() {
     assert_eq!(ultra.recipe.bake.texture_width, 1024);
     assert_eq!(ultra.recipe.retopo.target_triangles, 10000);
     assert!(!ultra.recipe.bake.export_detail_maps);
+}
+
+#[test]
+fn weathered_hammer_chain_wrap_and_torn_cloth_compile() {
+    let src = r##"
+        material HammerIron { preset: forged_steel primary_color: "#3a3d42" }
+        material ChainIron { preset: forged_steel primary_color: "#4a453c" }
+        material WrapCloth { preset: velvet_cloth primary_color: "#2a2420" }
+        asset SkullWarHammer {
+            quality: draft
+            material: "HammerIron"
+            retopo_triangles: 0
+            bake_size: 64
+            ao_samples: 4
+            part "Haft" cylinder { radius: 0.040 height: 0.98 segments: 16 y: 0.49 }
+            part "Head" box { parent: "Haft" y: 0.52 width: 0.40 height: 0.18 depth: 0.16 bevel: 0.024 subdivide: 2 }
+            modifier weather { chip: 0.34 dent: 0.20 rough: 0.0024 seed: 17 }
+            modifier carve { pattern: skull mode: emboss x: 0.0 y: 1.01 z: 0.08 extent: 0.13 strength: 0.028 }
+        }
+        asset ForearmChainWrap {
+            quality: draft
+            material: "ChainIron"
+            retopo_triangles: 0
+            bake_size: 64
+            ao_samples: 4
+            part "Forearm" cylinder { radius: 0.11 height: 0.62 segments: 20 y: 0.31 }
+            chain "Wrap" links { wrap: "Forearm" turns: 3.0 size: 0.078 thickness: 0.013 twist: 90 hang: 0.22 }
+        }
+        asset TornLoincloth {
+            quality: draft
+            material: "WrapCloth"
+            rig: biped
+            retopo_triangles: 0
+            bake_size: 32
+            ao_samples: 4
+            part "Belt" box { width: 0.40 height: 0.055 depth: 0.10 y: 0.02 }
+            cloth "Loincloth" on "Pelvis" { cols: 16 rows: 20 width: 0.38 height: 0.62 ragged: 0.82 holes: 0.24 seed: 9 }
+        }
+    "##;
+    let bundle = rndr_script::compile_source(src).expect("hard-surface DSL should compile");
+    let mut cache = PipelineCache::new();
+    for name in ["SkullWarHammer", "ForearmChainWrap", "TornLoincloth"] {
+        let asset = &bundle.assets[name];
+        let mat = asset
+            .material_ref
+            .as_deref()
+            .and_then(|m| bundle.materials.get(m));
+        let compiled = asset
+            .compile_with_pbr(
+                mat.map(|m| &m.stack),
+                mat.map(|m| m.pbr_hints).unwrap_or_default(),
+                &mut cache,
+            )
+            .unwrap_or_else(|e| panic!("asset '{name}' failed to compile: {e}"));
+        let glb = compiled
+            .glb_bytes
+            .as_ref()
+            .unwrap_or_else(|| panic!("asset '{name}' must emit GLB bytes"));
+        assert!(glb.starts_with(b"glTF"), "{name} GLB magic");
+        rndr_motion::Model::read(glb.clone())
+            .unwrap_or_else(|e| panic!("Model::read failed on '{name}.glb': {e}"));
+    }
+    assert!(bundle.assets["ForearmChainWrap"].cloths.is_empty());
+    assert_eq!(bundle.assets["TornLoincloth"].cloths[0].ragged, 0.82);
+}
+
+#[test]
+fn relative_stroke_alpha_resolves_for_glb_export() {
+    let dir = std::env::temp_dir().join(format!("rndr-script-alpha-{}", std::process::id()));
+    let _ = std::fs::create_dir_all(&dir);
+    let png = dir.join("mask.png");
+    // 1x1 grayscale PNG.
+    std::fs::write(
+        &png,
+        [
+            0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48,
+            0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x00, 0x00, 0x00,
+            0x00, 0x3A, 0x7E, 0x9B, 0x55, 0x00, 0x00, 0x00, 0x0A, 0x49, 0x44, 0x41, 0x54, 0x08,
+            0xD7, 0x63, 0x60, 0x00, 0x00, 0x00, 0x02, 0x00, 0x01, 0xE2, 0x21, 0xBC, 0x33, 0x00,
+            0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
+        ],
+    )
+    .expect("write alpha png");
+    let src = r#"
+        asset StrokeMask {
+            quality: draft
+            retopo_triangles: 0
+            bake_size: 32
+            poly cylinder { radius: 0.2 height: 0.4 }
+            stroke clay {
+                radius: 0.08 strength: 0.1 alpha: image alpha_path: "mask.png"
+                pt 0.0 0.1 0.2
+                pt 0.0 0.2 0.2
+            }
+        }
+    "#;
+    let mut unresolved = rndr_script::compile_source(src).expect("stroke asset compiles");
+    let mut cache = PipelineCache::new();
+    assert!(
+        unresolved.assets["StrokeMask"]
+            .compile(None, &mut cache)
+            .is_err(),
+        "relative alpha paths must fail until they are resolved beside the .gr file"
+    );
+    unresolved.resolve_paths(&dir.join("scene.gr"));
+    let mut cache = PipelineCache::new();
+    let compiled = unresolved.assets["StrokeMask"]
+        .compile(None, &mut cache)
+        .expect("resolved alpha path must export");
+    assert!(compiled.glb_bytes.expect("glb").starts_with(b"glTF"));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn custom_displacement_range_is_kept_on_the_recipe() {
+    let src = r#"
+        asset DispRange {
+            quality: draft
+            retopo_triangles: 40
+            bake_size: 32
+            export_maps: true
+            displacement_range: 0.25
+            sdf union sphere { radius: 0.3 }
+        }
+    "#;
+    let bundle = rndr_script::compile_source(src).expect("displacement asset compiles");
+    assert_eq!(
+        bundle.assets["DispRange"].recipe.bake.displacement_range,
+        0.25
+    );
+    let custom = bundle.assets["DispRange"].recipe.bake.displacement_range;
+    assert_eq!(
+        rndr_script::displacement_encode_range(custom, 0.01),
+        0.25,
+        "exported displacement sidecars must use the custom range"
+    );
+    assert_eq!(rndr_script::displacement_encode_range(0.0, 0.01), 0.01);
+}
+
+#[test]
+fn unknown_chain_wrap_is_an_error() {
+    let src = r#"
+        asset BadWrap {
+            quality: draft
+            retopo_triangles: 0
+            part "Forearm" cylinder { radius: 0.07 height: 0.42 }
+            chain "Wrap" links { wrap: "Forearmm" turns: 2.0 size: 0.03 thickness: 0.006 }
+        }
+    "#;
+    let bundle = rndr_script::compile_source(src);
+    let err = match bundle {
+        Ok(bundle) => {
+            let mut cache = PipelineCache::new();
+            bundle.assets["BadWrap"]
+                .compile(None, &mut cache)
+                .expect_err("misspelled wrap must fail")
+                .to_string()
+        }
+        Err(err) => err.to_string(),
+    };
+    assert!(
+        err.contains("Forearmm") || err.contains("wrap"),
+        "unknown wrap should name the missing target, got {err}"
+    );
+}
+
+#[test]
+fn torn_cloth_inherits_the_attached_bone_transform() {
+    let src = r#"
+        asset TornLoincloth {
+            quality: draft
+            rig: biped
+            retopo_triangles: 0
+            bake_size: 32
+            poly grid { cols: 6 rows: 6 sx: 0.3 sz: 0.4 }
+            cloth "Loincloth" on "Pelvis" { cols: 6 rows: 6 width: 0.3 height: 0.4 ragged: 0.7 holes: 0.1 seed: 3 }
+        }
+    "#;
+    let bundle = rndr_script::compile_source(src).expect("torn cloth compiles");
+    let mut cache = PipelineCache::new();
+    let compiled = bundle.assets["TornLoincloth"]
+        .compile(None, &mut cache)
+        .expect("torn cloth bakes");
+    let max_y = compiled
+        .high_poly
+        .positions
+        .iter()
+        .map(|p| p[1])
+        .fold(f32::NEG_INFINITY, f32::max);
+    assert!(
+        max_y > 0.7,
+        "torn cloth attached to Pelvis should sit near the pelvis, max_y={max_y}"
+    );
+}
+
+#[test]
+fn dress_multires_subdivision_respects_the_memory_guard() {
+    let src = r#"
+        asset Guarded {
+            quality: draft
+            retopo_triangles: 0
+            subdivision_levels: 8
+            poly box { width: 0.4 height: 0.4 depth: 0.4 }
+            stroke clay {
+                radius: 0.08 strength: 0.05
+                pt 0.0 0.1 0.2
+            }
+            modifier weather { chip: 0.1 dent: 0.05 rough: 0.001 seed: 1 }
+        }
+    "#;
+    let err = match rndr_script::compile_source(src) {
+        Ok(bundle) => {
+            let mut cache = PipelineCache::new();
+            bundle.assets["Guarded"]
+                .compile(None, &mut cache)
+                .expect_err("eight dress-path subdivision levels must hit the vertex budget")
+                .to_string()
+        }
+        Err(err) => err.to_string(),
+    };
+    assert!(
+        err.contains("vertex budget"),
+        "subdivision guard should surface, got {err}"
+    );
 }

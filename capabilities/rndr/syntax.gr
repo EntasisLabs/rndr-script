@@ -1155,12 +1155,13 @@ syntax asset {
     clause sdf <op: union | smooth_union | subtract | smooth_subtract | intersect | smooth_intersect> <shape: sphere | ellipsoid | capsule | rounded_box | tapered_limb | curved_horn | torus | spline_tube | muscle | long_bone | rib | skull | spiral_horn> block SdfShape
     clause displace <kind: fbm | ridged | voronoi> block SdfDisplace
     clause poly <shape: box | cylinder | grid | lathe | extrude> block PolyShape
-    clause modifier <kind: bevel | subdivide | mirror | solidify | linear_array | radial_array> block PolyModifier
+    clause modifier <kind: bevel | subdivide | mirror | solidify | linear_array | radial_array | weather | carve> block PolyModifier
     clause part <name: String> <shape: box | cylinder | grid | lathe | extrude> block KitbashPartSpec
     clause stamp <alpha: soft_dome | scales | rivet_ring | crease_line> at <x: Float> <y: Float> <z: Float> block MultiresStampBlock
     clause stroke <brush: clay | inflate | pinch | crease | smooth | flatten> block SculptStrokeBlock
     clause attach <name: String> <kind: curved_horn | fang_tooth | claw | tail_spike | armor_plate | wing_membrane> on <bone: String> block AttachSpec?
     clause cloth <name: String> on <bone: String> block ClothSpec?
+    clause chain <name: String> <kind: links | rope | strap | belt> block ChainSpec?
 }
 
 block SdfShape {
@@ -1247,6 +1248,21 @@ block PolyModifier {
     prop dx: Float?
     prop dy: Float?
     prop dz: Float?
+    prop chip: Float?
+    prop dent: Float?
+    prop rough: Float?
+    prop seed: Int(0..=9999999)?
+    prop pattern: skull | rivets | runes | noise | height?
+    prop mode: emboss | deboss?
+    prop extent: Float?
+    prop strength: Float?
+    prop x: Float?
+    prop y: Float?
+    prop z: Float?
+    prop nx: Float?
+    prop ny: Float?
+    prop nz: Float?
+    prop image: String?
 }
 
 block KitbashPartSpec {
@@ -1334,6 +1350,32 @@ block ClothSpec {
     prop width: Float?
     prop height: Float?
     prop steps: Int(1..=200)?
+    prop ragged: Float?
+    prop holes: Float?
+    prop seed: Int(0..=9999999)?
+}
+
+block ChainSpec {
+    prop wrap: String?
+    prop turns: Float?
+    prop radius: Float?
+    prop height: Float?
+    prop size: Float?
+    prop thickness: Float?
+    prop twist: Float?
+    prop sag: Float?
+    prop hang: Float?
+    prop x: Float?
+    prop y: Float?
+    prop z: Float?
+    prop ex: Float?
+    prop ey: Float?
+    prop ez: Float?
+    prop ax: Float?
+    prop ay: Float?
+    prop az: Float?
+
+    clause pt <x: Float> <y: Float> <z: Float>
 }
 
 // ── 14. FP/TP Presentation & Rebindable Input (`presentation` + `input_map`) ─

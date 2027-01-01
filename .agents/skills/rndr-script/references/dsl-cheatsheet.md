@@ -299,6 +299,42 @@ asset HornedBruteBlockout {
 }
 ```
 
+### Hard-surface lane (chains, weather, carve, torn cloth)
+
+```grapheme
+// Chains, weathered hard-surface, relief carving, and torn cloth hems
+material DamascusSteel { preset: forged_steel primary_color: "#3a3d42" }
+
+asset SkullWarHammer {
+    quality: hero
+    material: "DamascusSteel"
+
+    part "Haft" cylinder { radius: 0.040 height: 0.98 segments: 24 y: 0.49 }
+    part "Head" box { parent: "Haft" y: 0.52 width: 0.40 height: 0.18 depth: 0.16 bevel: 0.028 }
+    modifier weather { chip: 0.34 dent: 0.20 rough: 0.0024 seed: 17 }
+    modifier carve { pattern: skull mode: emboss x: 0.0 y: 1.01 z: 0.08 extent: 0.13 strength: 0.028 }
+}
+
+asset ForearmChainWrap {
+    quality: hero
+    material: "DamascusSteel"
+    part "Forearm" cylinder { radius: 0.07 height: 0.42 segments: 20 y: 0.21 }
+    chain "Wrap" links { wrap: "Forearm" turns: 3.2 size: 0.038 thickness: 0.007 twist: 90 hang: 0.22 }
+    // also: chain "Strap" rope|strap|belt { pt x y z ... sag hang }
+}
+
+asset TornLoincloth {
+    quality: standard
+    rig: biped
+    poly grid { cols: 8 rows: 10 sx: 0.42 sz: 0.55 }
+    cloth "Loincloth" on "Pelvis" { cols: 8 rows: 10 width: 0.42 height: 0.55 ragged: 0.78 holes: 0.22 seed: 9 }
+}
+```
+
+`modifier weather` chips sharp edges, dents the surface, and adds noise roughness.
+`modifier carve` accepts `pattern: skull | rivets | runes | noise | height`, `mode: emboss | deboss`, and optional `image: "relief.png"` for a grayscale height map.
+`chain` kinds: `links` (interlocking, alternating `twist`), `rope`, `strap`, `belt`. Wrap a named `part` with `wrap` + `turns`, or follow `pt` samples.
+
 ---
 
 ## 3. Photoreal `scene3d` Template (Exports Complete `<SceneName>.glb` + `env/<SceneName>/*.glb`)

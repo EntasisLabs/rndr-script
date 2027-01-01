@@ -16,6 +16,17 @@ use serde_json::Value;
 
 pub use lower::{Bundle, BundleSummary};
 
+/// Peak absolute meters used to encode a displacement sidecar or GLB map.
+///
+/// A positive `displacement_range` wins; otherwise the bake's own peak is used.
+pub fn displacement_encode_range(displacement_range: f32, bake_peak: f32) -> f32 {
+    if displacement_range.is_finite() && displacement_range > 0.0 {
+        displacement_range
+    } else {
+        bake_peak
+    }
+}
+
 /// Embedded `syntax.gr` grammar for all 11 `rndr` capabilities.
 pub const SYNTAX: &str = include_str!("../capabilities/rndr/syntax.gr");
 
