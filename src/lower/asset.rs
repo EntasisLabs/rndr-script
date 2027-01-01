@@ -4,15 +4,18 @@ use anyhow::{Result, bail, ensure};
 use grapheme_artifact::{MirExtension, MirExtensionItem as Item};
 use rndr_character::PbrExtensions;
 use rndr_core::Color;
-use rndr_motion::glam::{EulerRot, Quat, Vec3};
+use rndr_motion::glam::{EulerRot, Mat4, Quat, Vec3};
 use rndr_motion::{Corner as FormCorner, Form, Make as FormMake, Sketch};
 use rndr_pipeline::{
     AnatomyAttachment, AnatomyKind, AssemblyNode, AssetPipeline, AssetRecipe, BakeStageSpec,
-    BoneSpec, CompiledAsset, CreatureMaterialSpec, FullPipelineExecutor, GeometrySource,
+    BoneSpec, CarveMode, CarvePattern, CarveSpec, ChainKind, ChainSpec, ClothSimConfig,
+    ClothSimulator, CompiledAsset, CreatureMaterialSpec, FullPipelineExecutor, GeometrySource,
     HalfEdgeMesh, KitbashAssembly, KitbashPart, LodStageSpec, MaterialStack, MaterialStageSpec,
-    Modifier, ModifierStack, MultiresAlphaKind, MultiresStampSpec, PbrSurfaceHints, PipelineCache,
-    ProxyBuildConfig, RetopoStageSpec, RigStageSpec, SdfBoolOp, SdfField, SdfNode, SdfPrimitive,
-    SkeletonTemplate, StreamingAssetBundle, SymmetryAxis,
+    Modifier, ModifierStack, MultiresAlpha, MultiresAlphaKind, MultiresSculpt, MultiresStampSpec,
+    PbrSurfaceHints, PipelineCache, ProxyBuildConfig, RetopoStageSpec, RigStageSpec, SdfBoolOp,
+    SdfField, SdfMirror, SdfNode, SdfPrimitive, SdfTransform, SkeletonTemplate, SparseSdfGrid,
+    StreamingAssetBundle, SymmetryAxis, apply_carve, build_chain_mesh, decode_height_png,
+    extract_surface_mesh, hard_surface::mesh_bounds, tear_cloth_mesh, wrap_helix_path,
 };
 use serde::Serialize;
 
@@ -28,6 +31,25 @@ pub struct ClothAttachmentSpec {
     pub width: f32,
     pub height: f32,
     pub steps: u32,
+    /// Ragged-hem amount in `0.0..=1.0`. `0` leaves the existing unused cloth spec.
+    pub ragged: f32,
+    /// Interior hole amount in `0.0..=1.0`.
+    pub holes: f32,
+    /// Deterministic tear seed.
+    pub seed: u32,
+}
+
+/// Height-map carve whose PNG is resolved next to the `.gr` file.
+#[derive(Debug, Clone)]
+pub struct PendingCarveImage {
+    /// Index into the post-process carve list, or `None` when the carve already
+    /// lives on a poly [`ModifierStack`].
+    pub image: String,
+    pub origin: Vec3,
+    pub direction: Vec3,
+    pub extent: f32,
+    pub strength: f32,
+    pub mode: CarveMode,
 }
 
 /// A compiled 7-stage `rndr_pipeline::AssetRecipe` supporting all 4 modeling lanes
@@ -47,6 +69,9 @@ pub struct AssetBundle {
     pub collision_proxy: String,
     /// What an author should know about it. See [`crate::lint`].
     pub notes: Vec<String>,
+    /// Height-map carves waiting for [`Self::resolve_paths`].
+    pub pending_carves: Vec<PendingCarveImage>,
+    auto_smooth_deg: f32,
 }
 
 fn pbr_hints_to_extensions(h: PbrSurfaceHints) -> PbrExtensions {
@@ -99,7 +124,8 @@ impl AssetBundle {
         for att in &self.attachments {
             executor = executor.with_attachment(att.clone());
         }
-        let mut compiled = AssetPipeline::compile(&self.recipe, cache, &executor)
+        let recipe = self.recipe_with_resolved_carves()?;
+        let mut compiled = AssetPipeline::compile(&recipe, cache, &executor)
             .map_err(|e| anyhow::anyhow!("asset '{}' pipeline failed: {e}", self.name))?;
         if self.glow > 0.0
             && let Some(glb) = compiled.glb_bytes.as_mut()
@@ -120,6 +146,51 @@ impl AssetBundle {
     ) -> Result<StreamingAssetBundle> {
         let compiled = self.compile_with_pbr(material_override, pbr_hints, cache)?;
         Ok(compiled.to_streaming_bundle(&ProxyBuildConfig::default(), pbr_hints))
+    }
+
+    /// Load carve height maps from paths relative to the `.gr` folder.
+    pub fn resolve_paths(&mut self, base: &std::path::Path) {
+        for pending in &mut self.pending_carves {
+            let path = std::path::Path::new(&pending.image);
+            if path.is_relative() {
+                pending.image = base.join(path).to_string_lossy().into_owned();
+            }
+        }
+    }
+
+    fn recipe_with_resolved_carves(&self) -> Result<AssetRecipe> {
+        if self.pending_carves.is_empty() {
+            return Ok(self.recipe.clone());
+        }
+        let mut recipe = self.recipe.clone();
+        let mut mesh = geometry_to_mesh(&recipe.source)?;
+        for pending in &self.pending_carves {
+            let bytes = std::fs::read(&pending.image).map_err(|e| {
+                anyhow::anyhow!("asset '{}' carve image '{}': {e}", self.name, pending.image)
+            })?;
+            let (width, height, samples) = decode_height_png(&bytes)
+                .map_err(|e| anyhow::anyhow!("asset '{}' carve image: {e}", self.name))?;
+            mesh = apply_carve(
+                &mesh,
+                &CarveSpec {
+                    pattern: CarvePattern::HeightMap,
+                    mode: pending.mode,
+                    origin: pending.origin,
+                    direction: pending.direction,
+                    extent: pending.extent,
+                    strength: pending.strength,
+                    height_map: samples,
+                    height_width: width,
+                    height_height: height,
+                },
+            )
+            .map_err(|e| anyhow::anyhow!("asset '{}' height-map carve failed: {e}", self.name))?;
+        }
+        recipe.source = GeometrySource::PolyStack {
+            stack: ModifierStack::new(mesh),
+            auto_smooth_deg: self.auto_smooth_deg,
+        };
+        Ok(recipe)
     }
 }
 
@@ -341,6 +412,8 @@ pub fn lower_asset(ext: &MirExtension) -> Result<AssetBundle> {
     let mut kitbash_node_indices: HashMap<String, usize> = HashMap::new();
     let mut attachments = Vec::new();
     let mut cloths = Vec::new();
+    let mut chains: Vec<(String, ChainBuild)> = Vec::new();
+    let mut pending_carves: Vec<PendingCarveImage> = Vec::new();
 
     for item in &ext.items {
         let Item::Clause {
@@ -445,6 +518,8 @@ pub fn lower_asset(ext: &MirExtension) -> Result<AssetBundle> {
                     op,
                     primitive,
                     material_id: prop_u32(children, "material_slot").unwrap_or(0),
+                    transform: SdfTransform::default(),
+                    mirror: SdfMirror::None,
                 });
             }
             "poly" => {
@@ -490,6 +565,13 @@ pub fn lower_asset(ext: &MirExtension) -> Result<AssetBundle> {
                         count: prop_u32(children, "count").unwrap_or(6),
                         axis: parse_symmetry_axis(prop_str(children, "axis").or(Some("y")))?,
                     },
+                    "weather" => Modifier::Weather {
+                        chip: prop_f32(children, "chip").unwrap_or(0.35),
+                        dent: prop_f32(children, "dent").unwrap_or(0.2),
+                        rough: prop_f32(children, "rough").unwrap_or(0.003),
+                        seed: prop_u32(children, "seed").unwrap_or(1),
+                    },
+                    "carve" => parse_carve_modifier(children, &mut pending_carves)?,
                     other => bail!("unsupported poly modifier '{other}'"),
                 };
                 modifiers.push(m);
@@ -667,7 +749,16 @@ pub fn lower_asset(ext: &MirExtension) -> Result<AssetBundle> {
                     width: prop_f32(children, "width").unwrap_or(0.5),
                     height: prop_f32(children, "height").unwrap_or(0.7),
                     steps: prop_u32(children, "steps").unwrap_or(20),
+                    ragged: prop_f32(children, "ragged").unwrap_or(0.0).clamp(0.0, 1.0),
+                    holes: prop_f32(children, "holes").unwrap_or(0.0).clamp(0.0, 1.0),
+                    seed: prop_u32(children, "seed").unwrap_or(1),
                 });
+            }
+            "chain" => {
+                chains.push((
+                    slot_str(item, "name")?.to_string(),
+                    parse_chain(item, children)?,
+                ));
             }
             other => bail!("unexpected asset clause '{other}'"),
         }
@@ -678,6 +769,7 @@ pub fn lower_asset(ext: &MirExtension) -> Result<AssetBundle> {
     let has_kitbash = !kitbash.nodes.is_empty();
     let has_poly = poly_base.is_some();
     let has_stamps = !stamps.is_empty();
+    let kitbash_for_wrap = kitbash.clone();
 
     let source = if has_kitbash {
         ensure!(
@@ -700,10 +792,11 @@ pub fn lower_asset(ext: &MirExtension) -> Result<AssetBundle> {
                 base_mesh: base,
                 subdivision_levels,
                 stamps,
+                strokes: Vec::new(),
             }
         } else {
             let mut stack = ModifierStack::new(base);
-            for m in modifiers {
+            for m in modifiers.iter().cloned() {
                 stack.push(m);
             }
             GeometrySource::PolyStack {
@@ -725,6 +818,28 @@ pub fn lower_asset(ext: &MirExtension) -> Result<AssetBundle> {
         );
     };
 
+    let torn_cloth = cloths
+        .iter()
+        .any(|cloth| cloth.ragged > 0.0 || cloth.holes > 0.0);
+    let extra_modifiers = !matches!(source, GeometrySource::PolyStack { .. })
+        && modifiers
+            .iter()
+            .any(|m| matches!(m, Modifier::Weather { .. } | Modifier::Carve { .. }));
+    let source = if !chains.is_empty() || torn_cloth || extra_modifiers {
+        dress_source(DressSpec {
+            asset_name: &ext.name,
+            source,
+            modifiers: &modifiers,
+            extra_modifiers,
+            chains: &chains,
+            kitbash: &kitbash_for_wrap,
+            cloths: &cloths,
+            auto_smooth_deg,
+        })?
+    } else {
+        source
+    };
+
     let mut recipe = AssetRecipe::new(&ext.name, source);
     recipe.retopo = RetopoStageSpec {
         enabled: retopo_triangles > 0,
@@ -742,6 +857,7 @@ pub fn lower_asset(ext: &MirExtension) -> Result<AssetBundle> {
         thickness_samples: (ao_samples / 2).max(2),
         dilation_px,
         supersample,
+        ..BakeStageSpec::default()
     };
     recipe.material = MaterialStageSpec {
         preset_name: material_ref
@@ -781,5 +897,362 @@ pub fn lower_asset(ext: &MirExtension) -> Result<AssetBundle> {
         streaming_bundle,
         collision_proxy,
         notes: Vec::new(),
+        pending_carves,
+        auto_smooth_deg,
     })
+}
+
+struct ChainBuild {
+    spec: ChainSpec,
+    wrap: Option<String>,
+    origin: Vec3,
+    axis: Vec3,
+    radius: Option<f32>,
+    height: Option<f32>,
+    turns: f32,
+}
+
+fn parse_carve_modifier(
+    children: &[Item],
+    pending: &mut Vec<PendingCarveImage>,
+) -> Result<Modifier> {
+    let pattern = match prop_str(children, "pattern").unwrap_or("skull") {
+        "skull" => CarvePattern::Skull,
+        "rivets" => CarvePattern::Rivets,
+        "runes" => CarvePattern::Runes,
+        "noise" => CarvePattern::Noise,
+        "height" => CarvePattern::HeightMap,
+        other => bail!("unsupported carve pattern '{other}'"),
+    };
+    let mode = match prop_str(children, "mode").unwrap_or("deboss") {
+        "emboss" => CarveMode::Emboss,
+        "deboss" => CarveMode::Deboss,
+        other => bail!("unsupported carve mode '{other}'"),
+    };
+    let origin = Vec3::new(
+        prop_f32(children, "x").unwrap_or(0.0),
+        prop_f32(children, "y").unwrap_or(0.0),
+        prop_f32(children, "z").unwrap_or(0.0),
+    );
+    let direction = Vec3::new(
+        prop_f32(children, "nx").unwrap_or(0.0),
+        prop_f32(children, "ny").unwrap_or(0.0),
+        prop_f32(children, "nz").unwrap_or(1.0),
+    )
+    .normalize_or(Vec3::Z);
+    let extent = prop_f32(children, "extent").unwrap_or(0.12);
+    let strength = prop_f32(children, "strength").unwrap_or(0.02);
+    if let Some(image) = prop_str(children, "image") {
+        pending.push(PendingCarveImage {
+            image: image.to_string(),
+            origin,
+            direction,
+            extent,
+            strength,
+            mode,
+        });
+    }
+    Ok(Modifier::Carve {
+        pattern,
+        mode,
+        origin,
+        direction,
+        extent,
+        strength,
+        height_map: Vec::new(),
+        height_width: 0,
+        height_height: 0,
+    })
+}
+
+fn parse_chain(item: &Item, children: &[Item]) -> Result<ChainBuild> {
+    let kind = match slot_str(item, "kind")? {
+        "links" => ChainKind::Links,
+        "rope" => ChainKind::Rope,
+        "strap" => ChainKind::Strap,
+        "belt" => ChainKind::Belt,
+        other => bail!("unsupported chain kind '{other}'"),
+    };
+    let mut path = Vec::new();
+    for child in children {
+        if let Item::Clause { clause, .. } = child
+            && clause == "pt"
+        {
+            path.push(Vec3::new(
+                slot_f32(child, "x")?,
+                slot_f32(child, "y")?,
+                slot_f32(child, "z")?,
+            ));
+        }
+    }
+    if path.len() < 2 {
+        let start = Vec3::new(
+            prop_f32(children, "x").unwrap_or(0.0),
+            prop_f32(children, "y").unwrap_or(0.0),
+            prop_f32(children, "z").unwrap_or(0.0),
+        );
+        let end = Vec3::new(
+            prop_f32(children, "ex").unwrap_or(start.x),
+            prop_f32(children, "ey").unwrap_or(start.y + 0.4),
+            prop_f32(children, "ez").unwrap_or(start.z),
+        );
+        path = vec![start, end];
+    }
+    Ok(ChainBuild {
+        spec: ChainSpec {
+            kind,
+            path,
+            size: prop_f32(children, "size").unwrap_or(0.04),
+            thickness: prop_f32(children, "thickness").unwrap_or(0.008),
+            twist_deg: prop_f32(children, "twist").unwrap_or(90.0),
+            sag: prop_f32(children, "sag").unwrap_or(0.0),
+            hang: prop_f32(children, "hang").unwrap_or(0.0),
+        },
+        wrap: prop_str(children, "wrap").map(str::to_string),
+        origin: Vec3::new(
+            prop_f32(children, "x").unwrap_or(0.0),
+            prop_f32(children, "y").unwrap_or(0.0),
+            prop_f32(children, "z").unwrap_or(0.0),
+        ),
+        axis: Vec3::new(
+            prop_f32(children, "ax").unwrap_or(0.0),
+            prop_f32(children, "ay").unwrap_or(1.0),
+            prop_f32(children, "az").unwrap_or(0.0),
+        ),
+        radius: prop_f32(children, "radius"),
+        height: prop_f32(children, "height"),
+        turns: prop_f32(children, "turns").unwrap_or(2.5),
+    })
+}
+
+fn geometry_to_mesh(source: &GeometrySource) -> Result<HalfEdgeMesh> {
+    match source {
+        GeometrySource::PolyStack { stack, .. } => stack
+            .evaluate()
+            .map_err(|e| anyhow::anyhow!("poly stack evaluation failed: {e}")),
+        GeometrySource::Kitbash { assembly, .. } => assembly
+            .flatten_to_mesh()
+            .map_err(|e| anyhow::anyhow!("kitbash flatten failed: {e}")),
+        GeometrySource::Sdf {
+            field,
+            voxel_size,
+            narrow_band_voxels,
+            smooth_iterations,
+        } => {
+            let mut grid =
+                SparseSdfGrid::sample_from_field(field, *voxel_size, *narrow_band_voxels);
+            if *smooth_iterations > 0 {
+                grid.smooth_narrow_band(*smooth_iterations, 0.5);
+            }
+            let extracted = extract_surface_mesh(&grid, Some(field));
+            triangles_to_mesh(&extracted.positions, &extracted.indices)
+        }
+        GeometrySource::Multires {
+            base_mesh,
+            subdivision_levels,
+            stamps,
+            strokes: _,
+        } => {
+            let sculpt_mesh = base_mesh.to_sculpt_mesh();
+            let (raw_positions, _, _, raw_indices) = sculpt_mesh.to_triangles();
+            let base_positions: Vec<Vec3> =
+                raw_positions.into_iter().map(Vec3::from_array).collect();
+            let base_faces: Vec<[u32; 3]> = raw_indices.as_chunks::<3>().0.to_vec();
+            let mut sculpt = MultiresSculpt::from_triangles(base_positions, base_faces);
+            for _ in 0..*subdivision_levels {
+                sculpt.add_subdivision_level();
+            }
+            let max_level = sculpt.max_level();
+            for stamp in stamps {
+                let target_level = stamp.level.min(max_level);
+                match stamp.alpha {
+                    MultiresAlphaKind::SoftDome => sculpt.apply_alpha_stamp(
+                        target_level,
+                        stamp.center,
+                        stamp.extent,
+                        stamp.strength,
+                        &MultiresAlpha::SmoothDome,
+                    ),
+                    MultiresAlphaKind::Scales => sculpt.apply_alpha_stamp(
+                        target_level,
+                        stamp.center,
+                        stamp.extent,
+                        stamp.strength,
+                        &MultiresAlpha::Scales { frequency: 3.0 },
+                    ),
+                    MultiresAlphaKind::CreaseLine => sculpt.apply_alpha_stamp(
+                        target_level,
+                        stamp.center,
+                        stamp.extent,
+                        stamp.strength,
+                        &MultiresAlpha::SharpCrease,
+                    ),
+                    MultiresAlphaKind::RivetRing => sculpt.apply_detail_stamp(
+                        target_level,
+                        stamp.center,
+                        stamp.extent,
+                        stamp.strength,
+                        rivet_ring_alpha,
+                    ),
+                }
+            }
+            sculpt.reconstruct_fine();
+            let extracted = sculpt.active_mesh(max_level);
+            triangles_to_mesh(&extracted.positions, &extracted.indices)
+        }
+        GeometrySource::SculptSurface { .. } => {
+            bail!("sculpt-surface sources are evaluated by the asset pipeline")
+        }
+    }
+}
+
+fn rivet_ring_alpha(u: f32, v: f32) -> f32 {
+    let r = (u * u + v * v).sqrt();
+    let ring = (1.0 - ((r - 0.62).abs() / 0.18)).clamp(0.0, 1.0);
+    let ang = v.atan2(u);
+    let rivet = ((ang * 8.0).cos() * 0.5 + 0.5).powf(4.0);
+    ring * rivet
+}
+
+fn triangles_to_mesh(positions: &[Vec3], indices: &[u32]) -> Result<HalfEdgeMesh> {
+    let faces = indices
+        .as_chunks::<3>()
+        .0
+        .iter()
+        .map(|tri| vec![tri[0], tri[1], tri[2]])
+        .collect();
+    HalfEdgeMesh::from_polygons(positions.to_vec(), faces)
+        .map_err(|e| anyhow::anyhow!("triangle mesh conversion failed: {e}"))
+}
+
+struct DressSpec<'a> {
+    asset_name: &'a str,
+    source: GeometrySource,
+    modifiers: &'a [Modifier],
+    extra_modifiers: bool,
+    chains: &'a [(String, ChainBuild)],
+    kitbash: &'a KitbashAssembly,
+    cloths: &'a [ClothAttachmentSpec],
+    auto_smooth_deg: f32,
+}
+
+fn dress_source(dress: DressSpec<'_>) -> Result<GeometrySource> {
+    let asset_name = dress.asset_name;
+    let mut mesh = geometry_to_mesh(&dress.source)?;
+    if dress.extra_modifiers {
+        for modifier in dress.modifiers {
+            mesh = apply_one_modifier(&mesh, modifier)
+                .map_err(|e| anyhow::anyhow!("asset '{asset_name}' modifier failed: {e}"))?;
+        }
+    }
+    let mut parts = vec![(mesh.clone(), Mat4::IDENTITY)];
+    for (name, chain) in dress.chains {
+        let mut spec = chain.spec.clone();
+        spec.path = resolve_chain_path(chain, dress.kitbash, &mesh)
+            .map_err(|e| anyhow::anyhow!("asset '{asset_name}' chain '{name}': {e}"))?;
+        let chain_mesh = build_chain_mesh(&spec)
+            .map_err(|e| anyhow::anyhow!("asset '{asset_name}' chain '{name}': {e}"))?;
+        parts.push((chain_mesh, Mat4::IDENTITY));
+    }
+    for cloth in dress.cloths {
+        if cloth.ragged <= 0.0 && cloth.holes <= 0.0 {
+            continue;
+        }
+        let cloth_mesh = bake_torn_cloth(cloth)
+            .map_err(|e| anyhow::anyhow!("asset '{asset_name}' cloth '{}': {e}", cloth.name))?;
+        parts.push((cloth_mesh, Mat4::IDENTITY));
+    }
+    mesh = HalfEdgeMesh::merge_meshes(&parts)
+        .map_err(|e| anyhow::anyhow!("asset '{asset_name}' dress merge failed: {e}"))?;
+    Ok(GeometrySource::PolyStack {
+        stack: ModifierStack::new(mesh),
+        auto_smooth_deg: dress.auto_smooth_deg,
+    })
+}
+
+fn apply_one_modifier(mesh: &HalfEdgeMesh, modifier: &Modifier) -> Result<HalfEdgeMesh, String> {
+    let mut stack = ModifierStack::new(mesh.clone());
+    stack.push(modifier.clone());
+    stack.evaluate()
+}
+
+fn resolve_chain_path(
+    chain: &ChainBuild,
+    kitbash: &KitbashAssembly,
+    host: &HalfEdgeMesh,
+) -> Result<Vec<Vec3>, String> {
+    if let Some(wrap) = &chain.wrap {
+        let target = kitbash_part_mesh(kitbash, wrap).unwrap_or_else(|_| host.clone());
+        let bounds = mesh_bounds(&target);
+        let axis = chain.axis.normalize_or(Vec3::Y);
+        let center = bounds.center();
+        let size = bounds.size();
+        let radius = chain.radius.unwrap_or_else(|| {
+            size.x.max(size.z) * 0.5 + chain.spec.size * 0.32 + chain.spec.thickness
+        });
+        let height = chain.height.unwrap_or(size.y * 0.85);
+        let origin = center - axis * (height * 0.5);
+        return Ok(wrap_helix_path(
+            origin,
+            axis,
+            radius,
+            height,
+            chain.turns,
+            16,
+        ));
+    }
+    if let Some(radius) = chain.radius
+        && chain.turns > 0.0
+    {
+        let height = chain.height.unwrap_or(0.4);
+        return Ok(wrap_helix_path(
+            chain.origin,
+            chain.axis,
+            radius,
+            height,
+            chain.turns,
+            16,
+        ));
+    }
+    Ok(chain.spec.path.clone())
+}
+
+fn kitbash_part_mesh(assembly: &KitbashAssembly, name: &str) -> Result<HalfEdgeMesh, String> {
+    let (idx, node) = assembly
+        .nodes
+        .iter()
+        .enumerate()
+        .find(|(_, node)| node.name == name || node.part_name == name)
+        .ok_or_else(|| format!("unknown wrap target '{name}'"))?;
+    let part = assembly
+        .parts
+        .get(&node.part_name)
+        .ok_or_else(|| format!("wrap target '{name}' is missing its part mesh"))?;
+    let world = assembly.world_transform(idx)?;
+    let pivot = world * Mat4::from_translation(-part.pivot);
+    HalfEdgeMesh::merge_meshes(&[(part.mesh.clone(), pivot)])
+}
+
+fn bake_torn_cloth(cloth: &ClothAttachmentSpec) -> Result<HalfEdgeMesh, String> {
+    let mut sim = ClothSimulator::grid(
+        cloth.cols,
+        cloth.rows,
+        [cloth.width, cloth.height],
+        Vec3::new(-cloth.width * 0.5, 0.0, 0.0),
+        true,
+    );
+    let cfg = ClothSimConfig::default();
+    let dt = 1.0 / 60.0;
+    for _ in 0..cloth.steps.max(1) {
+        sim.step(dt, &cfg, &[]);
+    }
+    tear_cloth_mesh(
+        sim.positions(),
+        sim.indices(),
+        cloth.cols,
+        cloth.rows,
+        cloth.ragged,
+        cloth.holes,
+        cloth.seed,
+    )
 }

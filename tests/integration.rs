@@ -775,3 +775,66 @@ fn asset_supports_all_four_modeling_lanes_quality_presets_and_pbr_extensions() {
     let _model =
         rndr_motion::Model::read(glb).expect("rndr_motion::Model::read must load biped GLB");
 }
+
+#[test]
+fn weathered_hammer_chain_wrap_and_torn_cloth_compile() {
+    let src = r##"
+        material HammerIron { preset: forged_steel primary_color: "#3a3d42" }
+        material ChainIron { preset: forged_steel primary_color: "#4a453c" }
+        material WrapCloth { preset: velvet_cloth primary_color: "#2a2420" }
+        asset SkullWarHammer {
+            quality: draft
+            material: "HammerIron"
+            retopo_triangles: 0
+            bake_size: 64
+            ao_samples: 4
+            part "Haft" cylinder { radius: 0.040 height: 0.98 segments: 16 y: 0.49 }
+            part "Head" box { parent: "Haft" y: 0.52 width: 0.40 height: 0.18 depth: 0.16 bevel: 0.024 subdivide: 2 }
+            modifier weather { chip: 0.34 dent: 0.20 rough: 0.0024 seed: 17 }
+            modifier carve { pattern: skull mode: emboss x: 0.0 y: 1.01 z: 0.08 extent: 0.13 strength: 0.028 }
+        }
+        asset ForearmChainWrap {
+            quality: draft
+            material: "ChainIron"
+            retopo_triangles: 0
+            bake_size: 64
+            ao_samples: 4
+            part "Forearm" cylinder { radius: 0.11 height: 0.62 segments: 20 y: 0.31 }
+            chain "Wrap" links { wrap: "Forearm" turns: 3.0 size: 0.078 thickness: 0.013 twist: 90 hang: 0.22 }
+        }
+        asset TornLoincloth {
+            quality: draft
+            material: "WrapCloth"
+            retopo_triangles: 0
+            bake_size: 32
+            ao_samples: 4
+            part "Belt" box { width: 0.40 height: 0.055 depth: 0.10 y: 0.02 }
+            cloth "Loincloth" on "Pelvis" { cols: 16 rows: 20 width: 0.38 height: 0.62 ragged: 0.82 holes: 0.24 seed: 9 }
+        }
+    "##;
+    let bundle = rndr_script::compile_source(src).expect("hard-surface DSL should compile");
+    let mut cache = PipelineCache::new();
+    for name in ["SkullWarHammer", "ForearmChainWrap", "TornLoincloth"] {
+        let asset = &bundle.assets[name];
+        let mat = asset
+            .material_ref
+            .as_deref()
+            .and_then(|m| bundle.materials.get(m));
+        let compiled = asset
+            .compile_with_pbr(
+                mat.map(|m| &m.stack),
+                mat.map(|m| m.pbr_hints).unwrap_or_default(),
+                &mut cache,
+            )
+            .unwrap_or_else(|e| panic!("asset '{name}' failed to compile: {e}"));
+        let glb = compiled
+            .glb_bytes
+            .as_ref()
+            .unwrap_or_else(|| panic!("asset '{name}' must emit GLB bytes"));
+        assert!(glb.starts_with(b"glTF"), "{name} GLB magic");
+        rndr_motion::Model::read(glb.clone())
+            .unwrap_or_else(|e| panic!("Model::read failed on '{name}.glb': {e}"));
+    }
+    assert!(bundle.assets["ForearmChainWrap"].cloths.is_empty());
+    assert_eq!(bundle.assets["TornLoincloth"].cloths[0].ragged, 0.82);
+}
