@@ -8,7 +8,7 @@ Run `rndr-script catalog` for the full grammar JSON, and `rndr-script sliders` f
 | Keyword | Purpose | Primary `build` Output |
 | --- | --- | --- |
 | `scene3d <Name>` | Full 3D world (terrain, water, foliage, env_kit, clutter, heroes, GI, TAA) | **`<Name>.glb`** (complete unified scene), `<Name>.scene.json`, `env/<Name>/*.glb` + `manifest.json` |
-| `asset <Name>` | Multi-lane 3D model (`sdf`, `poly` + `lathe`/`extrude` + `modifier`, `part` kitbash, `multires` `stamp`) | `<Name>.glb` (with PBR extensions), `<Name>.bundle.json` |
+| `asset <Name>` | Multi-lane 3D model (`sdf`, `poly` + `lathe`/`extrude` + `modifier`, `part` kitbash, `multires` `stamp` / `stroke`) | `<Name>.glb` (with PBR extensions), `<Name>.bundle.json` |
 | `character <Name>` | Hyper-realistic rigged humanoid (`Style::Real` 1024px skin/pores/strand-hair/cloth-weave) | `<Name>.glb` |
 | `canvas3d <Name>` | 2D artwork (signs, windows, shelves, posters) baked onto the faces of a `scene3d` `object` | Baked into the scene and its `.glb` |
 | `material <Name>` | Layered geometry-aware PBR smart-material stack + clearcoat/sheen/anisotropy/subsurface | `<Name>.material.json` |
@@ -168,6 +168,43 @@ asset DragonBuckler {
     stamp rivet_ring at 0.0 0.04 0.0 { extent: 0.36 strength: 0.018 level: 2 }
     stamp scales at 0.0 0.04 0.0 { extent: 0.22 strength: 0.022 level: 2 }
     stamp soft_dome at 0.0 0.04 0.0 { extent: 0.12 strength: 0.065 level: 1 }
+}
+
+// Lane 4b: Curve sculpt strokes on the same multires stack (`stroke` + `pt`)
+// `strength` is the stroke total; denser `spacing` does not stack extra displacement.
+asset BruteTorso {
+    quality: hero
+    material: "AncientBrass"
+    subdivision_levels: 4
+
+    poly lathe {
+        pt 0.03 0.00
+        pt 0.30 0.22 { round: 0.45 }
+        pt 0.34 0.70 { round: 0.30 }
+        pt 0.10 1.12 { round: 0.35 }
+        pt 0.03 1.16
+    }
+    stroke clay {
+        radius: 0.11 strength: 0.28 spacing: 0.22 level: 4 mirror: x curve: spline
+        pt 0.11 0.20 0.30 { radius: 0.12 pressure: 1.0 }
+        pt 0.13 0.10 0.32 { radius: 0.11 pressure: 0.95 }
+        pt 0.10 0.00 0.30 { radius: 0.09 pressure: 0.8 }
+    }
+    stroke crease {
+        radius: 0.018 strength: 0.22 spacing: 0.14 level: 4 mirror: none
+        pt 0.00 0.28 0.33
+        pt 0.00 0.08 0.34
+        pt 0.00 -0.12 0.32
+    }
+    stroke crease {
+        radius: 0.010 strength: 0.12 level: 4 mirror: none alpha: scar
+        pt 0.18 0.16 0.26
+        pt 0.20 0.04 0.25
+    }
+    // Also: inflate | pinch | smooth | flatten
+    // alpha: soft_dome | wrinkle | crack | pore | scar | image
+    // image needs alpha_path: "mask.png" (resolved next to the .gr file)
+    // mirror: none | x | y | z     curve: polyline | spline
 }
 ```
 

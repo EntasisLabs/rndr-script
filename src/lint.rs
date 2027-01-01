@@ -17,6 +17,14 @@ pub fn warnings(bundle: &Bundle) -> Vec<String> {
                 .iter()
                 .map(|note| format!("asset '{}': {note}", asset.name)),
         );
+        for path in asset.stroke_alpha_paths() {
+            if !std::path::Path::new(path).is_file() {
+                out.push(format!(
+                    "asset '{}': stroke alpha image {path} doesn't exist",
+                    asset.name
+                ));
+            }
+        }
     }
     for canvas in bundle.canvases3d.values() {
         let missing = canvas.missing_letters();
