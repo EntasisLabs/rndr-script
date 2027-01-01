@@ -1148,7 +1148,8 @@ syntax asset {
     prop streaming_bundle: Bool?
     prop collision_proxy: none | convex_hull | compound_box?
 
-    clause sdf <op: union | smooth_union | subtract | smooth_subtract | intersect | smooth_intersect> <shape: sphere | ellipsoid | capsule | rounded_box | tapered_limb | curved_horn | torus> block SdfShape
+    clause sdf <op: union | smooth_union | subtract | smooth_subtract | intersect | smooth_intersect> <shape: sphere | ellipsoid | capsule | rounded_box | tapered_limb | curved_horn | torus | spline_tube | muscle | long_bone | rib | skull | spiral_horn> block SdfShape
+    clause displace <kind: fbm | ridged | voronoi> block SdfDisplace
     clause poly <shape: box | cylinder | grid | lathe | extrude> block PolyShape
     clause modifier <kind: bevel | subdivide | mirror | solidify | linear_array | radial_array> block PolyModifier
     clause part <name: String> <shape: box | cylinder | grid | lathe | extrude> block KitbashPartSpec
@@ -1180,6 +1181,32 @@ block SdfShape {
     prop thickness: Float?
     prop tip_thickness: Float?
     prop material_slot: Int(0..=15)?
+    prop rx: Float?
+    prop ry: Float?
+    prop rz: Float?
+    prop scale: Float?
+    prop mirror: none | x | y | z?
+    prop turns: Float?
+    prop arc: Float?
+    prop belly: Float?
+
+    clause pt <x: Float> <y: Float> <z: Float> block SdfPt?
+}
+
+block SdfPt {
+    prop radius: Float?
+}
+
+block SdfDisplace {
+    prop amplitude: Float?
+    prop frequency: Float?
+    prop octaves: Int(1..=8)?
+    prop seed: Int(0..=9999999)?
+    prop x: Float?
+    prop y: Float?
+    prop z: Float?
+    prop radius: Float?
+    prop falloff: Float?
 }
 
 block ProfilePt {

@@ -252,6 +252,38 @@ asset BruteTorso {
 }
 ```
 
+### SDF anatomy lane (creatures)
+
+Existing shapes stay valid: `sphere`, `ellipsoid`, `capsule`, `rounded_box`, `tapered_limb` (round cone), `curved_horn`, `torus`. Smooth `subtract` / `intersect` were already present.
+
+New shapes:
+- `spline_tube` — `pt x y z { radius }` with optional default `thickness`
+- `muscle` — origin `x y z`, insertion `ex ey ez`, `thickness` / `tip_thickness` / `belly`
+- `long_bone` — `x y z` to `ex ey ez`, shaft `thickness`, condyle `radius`
+- `rib` — `radius`, `thickness`, `arc` (degrees), plane `ax ay az`; `ry` is the arc start angle
+- `skull` — cranial `sx sy sz`, with brow, jaw, cheekbones, and carved eye sockets
+- `spiral_horn` — base `x y z`, tip `ex ey ez`, helix `radius`, `turns`, `thickness` / `tip_thickness`
+
+Per-node pose (identity by default, so existing assets stay unchanged): `rx` `ry` `rz` (degrees), `scale`, `mirror: none|x|y|z`. Mirroring is opt-in.
+
+Surface breakup: `displace fbm|ridged|voronoi { amplitude frequency octaves seed x y z radius falloff }`. Omit `x y z` to apply the noise everywhere.
+
+`rig: biped` still auto-skins by nearest bone segment. Match the template joints (pelvis ~0.94, chest ~1.40, head ~1.64, hands ~±0.68) or a posed preview can tear. Horns near the skull bind to `Head`. Thin bones and ribs need `voxel_size` smaller than their radius; default retopo can drop those extremities, so a blockout can set `retopo_triangles: 0` to keep the extracted mesh. UV unwrap still runs, so the bake does not fall back to spherical UVs.
+
+```grapheme
+asset HornedBruteBlockout {
+    quality: draft
+    rig: biped
+    sdf union ellipsoid { x: 0.0 y: 1.15 z: 0.0 sx: 0.28 sy: 0.32 sz: 0.20 }
+    sdf smooth_union skull { x: 0.0 y: 1.62 z: 0.02 sx: 0.13 sy: 0.15 sz: 0.14 blend: 0.06 }
+    sdf smooth_union spiral_horn { x: 0.10 y: 1.72 z: 0.02 ex: 0.26 ey: 2.05 ez: -0.10 thickness: 0.05 tip_thickness: 0.012 radius: 0.04 turns: 1.25 blend: 0.04 }
+    sdf smooth_union muscle { x: 0.28 y: 1.40 z: 0.02 ex: 0.50 ey: 1.10 ez: 0.04 thickness: 0.08 tip_thickness: 0.06 belly: 0.13 blend: 0.05 }
+    sdf smooth_union long_bone { x: -0.28 y: 1.40 z: 0.00 ex: -0.50 ey: 1.10 ez: 0.02 thickness: 0.028 radius: 0.048 blend: 0.03 }
+    sdf smooth_union rib { x: -0.02 y: 1.28 z: 0.04 radius: 0.18 thickness: 0.020 arc: 150 ry: 200 ax: 0.1 ay: 0.1 az: 1.0 blend: 0.03 }
+    displace fbm { amplitude: 0.01 frequency: 5.0 octaves: 3 seed: 7 x: 0.16 y: 1.30 z: 0.06 radius: 0.30 falloff: 0.10 }
+}
+```
+
 ---
 
 ## 3. Photoreal `scene3d` Template (Exports Complete `<SceneName>.glb` + `env/<SceneName>/*.glb`)
