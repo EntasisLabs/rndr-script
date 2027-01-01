@@ -758,6 +758,7 @@ pub fn lower_asset(ext: &MirExtension) -> Result<AssetBundle> {
         thickness_samples: (ao_samples / 2).max(2),
         dilation_px,
         supersample,
+        ..BakeStageSpec::default()
     };
     recipe.material = MaterialStageSpec {
         preset_name: material_ref
