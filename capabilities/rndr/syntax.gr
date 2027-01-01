@@ -1127,20 +1127,24 @@ block CanvasGrime {
 // ── 13. 7-Stage 3D Asset Production Pipeline (`rndr_pipeline::recipe`) ───────
 
 syntax asset {
-    prop quality: draft | standard | hero | ultra?
+    prop quality: draft | standard | hero | ultra | cinematic?
     prop voxel_size: Float?
     prop narrow_band: Float?
     prop smooth_iterations: Int(0..=32)?
     prop auto_smooth: Float?
-    prop subdivision_levels: Int(1..=5)?
+    prop subdivision_levels: Int(1..=8)?
     prop retopo_triangles: Int(0..=100000)?
     prop uv_atlas: Int(64..=4096)?
-    prop bake_size: Int(32..=2048)?
+    prop bake_size: Int(32..=4096)?
     prop ao_samples: Int(1..=128)?
     prop supersample: Int(1..=2)?
     prop cage_offset: Float?
     prop max_ray_distance: Float?
     prop dilation_px: Int(0..=32)?
+    prop export_maps: Bool?
+    prop tile_size: Int(0..=4096)?
+    prop displacement_range: Float?
+    prop parallax_scale: Float?
     prop material: String?
     prop glow: Float?
     prop rig: none | biped | quadruped | winged_dragon | serpentine | asymmetric_mech?

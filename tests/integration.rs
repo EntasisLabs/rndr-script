@@ -1100,3 +1100,72 @@ fn sdf_mirror_and_displace_syntax_lowers() {
         other => panic!("expected SDF source, got {other:?}"),
     }
 }
+
+fn cinematic_quality_exports_named_detail_maps_with_tiny_overrides() {
+    let src = r##"
+        material Hide {
+            preset: organic_creature_hide
+            primary_color: "#8a8174"
+        }
+        asset TinyCinematic {
+            quality: cinematic
+            material: "Hide"
+            voxel_size: 0.12
+            retopo_triangles: 80
+            uv_atlas: 64
+            bake_size: 32
+            ao_samples: 4
+            supersample: 1
+            tile_size: 8
+            export_maps: true
+            sdf union sphere { x: 0.0 y: 0.5 z: 0.0 radius: 0.4 }
+        }
+    "##;
+    let bundle = rndr_script::compile_source(src).expect("cinematic asset must compile");
+    let asset = &bundle.assets["TinyCinematic"];
+    assert!(asset.export_maps);
+    assert_eq!(asset.recipe.bake.texture_width, 32);
+    assert_eq!(asset.recipe.retopo.target_triangles, 80);
+    assert!(asset.recipe.bake.export_detail_maps);
+    let mut cache = PipelineCache::new();
+    let compiled = asset
+        .compile(None, &mut cache)
+        .expect("tiny cinematic pipeline must succeed");
+    let maps = compiled
+        .detail_maps
+        .as_ref()
+        .expect("cinematic compile must retain detail maps");
+    assert_eq!(maps.width, 32);
+    assert_eq!(maps.cavity_channel().len(), 32 * 32);
+    let glb = compiled.glb_bytes.expect("cinematic asset must emit GLB");
+    let json_len = u32::from_le_bytes(glb[12..16].try_into().unwrap()) as usize;
+    let json = std::str::from_utf8(&glb[20..20 + json_len]).unwrap();
+    assert!(json.contains("rndr_bake_maps"));
+    assert!(json.contains("rndr_cavity"));
+    assert!(json.contains("rndr_curvature"));
+    assert!(json.contains("rndr_displacement"));
+    let _model = rndr_motion::Model::read(glb).expect("Model::read must load cinematic GLB");
+}
+
+#[test]
+fn existing_quality_tiers_keep_their_bake_defaults() {
+    let src = r##"
+        asset DraftProp {
+            quality: draft
+            sdf union sphere { radius: 0.3 }
+        }
+        asset UltraProp {
+            quality: ultra
+            sdf union sphere { radius: 0.3 }
+        }
+    "##;
+    let bundle = rndr_script::compile_source(src).expect("legacy tiers must compile");
+    let draft = &bundle.assets["DraftProp"];
+    assert_eq!(draft.recipe.bake.texture_width, 64);
+    assert_eq!(draft.recipe.retopo.target_triangles, 600);
+    assert!(!draft.recipe.bake.export_detail_maps);
+    let ultra = &bundle.assets["UltraProp"];
+    assert_eq!(ultra.recipe.bake.texture_width, 1024);
+    assert_eq!(ultra.recipe.retopo.target_triangles, 10000);
+    assert!(!ultra.recipe.bake.export_detail_maps);
+}
