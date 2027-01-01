@@ -775,3 +775,89 @@ fn asset_supports_all_four_modeling_lanes_quality_presets_and_pbr_extensions() {
     let _model =
         rndr_motion::Model::read(glb).expect("rndr_motion::Model::read must load biped GLB");
 }
+
+#[test]
+fn creature_geometry_masks_combine_cavity_height_and_streaks() {
+    let src = r##"
+material BruteFlesh {
+    preset: creature_flesh
+    primary_color: "#8a8478"
+    secondary_color: "#cfc6b4"
+    accent_color: "#3a1210"
+    layer "DriedBlood" {
+        finish: dried_blood
+        mask: cavity
+        with: height
+        also: noise
+        combine: multiply
+        contrast: 1.5
+        from_y: 1.2
+        to_y: 0.1
+        scale: 9.0
+        breakup: 0.42
+    }
+    layer "EdgeWornBone" {
+        finish: bone
+        mask: convex
+        threshold: 0.58
+        breakup: 0.30
+    }
+}
+material RustyChain {
+    preset: rusty_chain_metal
+    primary_color: "#2c2d30"
+    secondary_color: "#8b8e93"
+    accent_color: "#6b3819"
+    layer "DripRust" {
+        finish: rust
+        mask: cavity
+        with: streaks
+        combine: add
+        stretch: 6.5
+    }
+}
+asset BruteBust {
+    quality: draft
+    material: "BruteFlesh"
+    sdf union sphere { x: 0.0 y: 0.55 z: 0.0 radius: 0.42 }
+    sdf smooth_union sphere { x: 0.0 y: 1.05 z: 0.0 radius: 0.28 blend: 0.10 }
+    sdf subtract sphere { x: 0.10 y: 1.10 z: 0.20 radius: 0.07 }
+    sdf subtract sphere { x: -0.10 y: 1.10 z: 0.20 radius: 0.07 }
+}
+"##;
+    let bundle = rndr_script::compile_source(src).expect("creature mask source must compile");
+    let flesh = &bundle.materials["BruteFlesh"];
+    assert!(flesh.stack.layers.len() >= 6);
+    assert!(
+        flesh
+            .stack
+            .layers
+            .iter()
+            .any(|layer| layer.name == "DriedBlood")
+    );
+    assert!(
+        flesh
+            .stack
+            .layers
+            .iter()
+            .any(|layer| layer.mask.needs_geometry())
+    );
+
+    let chain = &bundle.materials["RustyChain"];
+    assert!(
+        chain
+            .stack
+            .layers
+            .iter()
+            .any(|layer| layer.name == "DripRust")
+    );
+
+    let mut cache = PipelineCache::new();
+    let compiled = bundle.assets["BruteBust"]
+        .compile_with_pbr(Some(&flesh.stack), flesh.pbr_hints, &mut cache)
+        .expect("creature flesh asset must bake");
+    let glb = compiled
+        .glb_bytes
+        .expect("creature flesh asset must emit GLB");
+    assert!(glb.starts_with(b"glTF"));
+}

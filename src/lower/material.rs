@@ -468,6 +468,16 @@ pub fn lower_material(ext: &MirExtension) -> Result<MaterialBundle> {
                     },
                 ))
         }
+        "creature_flesh" => {
+            pbr_hints.subsurface_strength = 0.38;
+            pbr_hints.subsurface_color = [0.56, 0.16, 0.12];
+            pbr_hints.subsurface_extent = 0.024;
+            MaterialStack::creature_flesh(primary, accent, accent, secondary)
+        }
+        "rusty_chain_metal" => {
+            pbr_hints.anisotropy_strength = 0.28;
+            MaterialStack::rusty_chain_metal(primary, accent, secondary)
+        }
         "custom" => MaterialStack::new(&ext.name),
         other => bail!("unsupported material preset '{other}'"),
     };
@@ -491,12 +501,14 @@ pub fn lower_material(ext: &MirExtension) -> Result<MaterialBundle> {
             bail!("unexpected material clause '{clause}'");
         }
         let layer_name = slot_str(item, "name")?;
+        let finish = prop_str(children, "finish");
+        let (finish_color, finish_rough, finish_metal) = finish_defaults(finish, primary)?;
         let color = match prop_str(children, "color") {
             Some(hex) => hex_to_linear_rgb(hex)?,
-            None => primary,
+            None => finish_color,
         };
-        let roughness = prop_f32(children, "roughness").unwrap_or(0.5);
-        let metallic = prop_f32(children, "metallic").unwrap_or(0.0);
+        let roughness = prop_f32(children, "roughness").unwrap_or(finish_rough);
+        let metallic = prop_f32(children, "metallic").unwrap_or(finish_metal);
         let mut surface = LayerSurface::solid(color, roughness, metallic);
         if let Some(h) = prop_f32(children, "height") {
             surface = surface.with_height(h);
@@ -507,70 +519,7 @@ pub fn lower_material(ext: &MirExtension) -> Result<MaterialBundle> {
             surface = surface.with_variation(amp, vscale, vseed);
         }
 
-        let threshold = prop_f32(children, "threshold").unwrap_or(0.58);
-        let sharpness = prop_f32(children, "sharpness").unwrap_or(8.0);
-        let scale = prop_f32(children, "scale").unwrap_or(6.0);
-        let contrast = prop_f32(children, "contrast").unwrap_or(0.5);
-        let seed = prop_u32(children, "seed").unwrap_or(42);
-
-        let mask = match prop_str(children, "mask").unwrap_or("full") {
-            "full" => SmartMask::Full,
-            "chamfer_wear" => SmartMask::ChamferWear {
-                curvature_threshold: threshold,
-                sharpness,
-                scratch_scale: scale,
-                scratch_contrast: contrast,
-                seed,
-            },
-            "chipped_paint" => SmartMask::ChippedPaint {
-                curvature_threshold: threshold,
-                sharpness,
-                chip_scale: scale,
-                chip_threshold: contrast,
-                seed,
-            },
-            "recess_grime" => SmartMask::RecessGrime {
-                ao_weight: 0.7,
-                curvature_weight: 0.5,
-                contrast: contrast.max(0.1),
-                breakup_scale: scale,
-                seed,
-            },
-            "top_dust" => SmartMask::TopDust {
-                normal_threshold: threshold,
-                sharpness,
-                breakup_scale: scale,
-                seed,
-            },
-            "subsurface_thin" => SmartMask::SubsurfaceThin {
-                max_thickness: threshold,
-                softness: contrast,
-            },
-            "triplanar_noise" => SmartMask::TriplanarNoise {
-                scale,
-                blend_sharpness: sharpness,
-                octaves: 4,
-                seed,
-            },
-            "fabric_weave" => SmartMask::FabricWeave {
-                warp_scale: scale,
-                weft_scale: scale,
-                thread_contrast: contrast,
-            },
-            "height_band" => SmartMask::HeightBand {
-                min_y: -0.5,
-                max_y: threshold,
-                softness: contrast,
-            },
-            "decal" => SmartMask::Decal {
-                center: [0.5, 0.5],
-                size: [0.35, 0.35],
-                rotation_rad: 0.0,
-                edge_hardness: contrast,
-            },
-            other => bail!("unsupported smart mask '{other}'"),
-        };
-
+        let mask = lower_layer_mask(children)?;
         let mut layer = MaterialLayer::new(layer_name, surface, mask);
         if let Some(enabled) = prop_bool(children, "enabled") {
             layer.enabled = enabled;
@@ -632,5 +581,166 @@ pub fn lower_material(ext: &MirExtension) -> Result<MaterialBundle> {
         stack,
         graph,
         pbr_hints,
+    })
+}
+
+fn finish_defaults(finish: Option<&str>, primary: LinearRgb) -> Result<(LinearRgb, f32, f32)> {
+    Ok(match finish {
+        None => (primary, 0.5, 0.0),
+        Some("dried_blood") => (hex_to_linear_rgb("#4a1410")?, 0.42, 0.0),
+        Some("dirt") => (hex_to_linear_rgb("#2a221c")?, 0.88, 0.0),
+        Some("bone") => (hex_to_linear_rgb("#cfc6b4")?, 0.42, 0.02),
+        Some("flesh") => (primary, 0.58, 0.0),
+        Some("wet") => (primary, 0.22, 0.0),
+        Some("rust") => (hex_to_linear_rgb("#6b3819")?, 0.78, 0.18),
+        Some(other) => bail!("unsupported material finish '{other}'"),
+    })
+}
+
+fn lower_layer_mask(children: &[Item]) -> Result<SmartMask> {
+    for child in children {
+        if let Item::Clause { clause, .. } = child {
+            bail!("unexpected material layer clause '{clause}'");
+        }
+    }
+
+    let kind = prop_str(children, "mask").unwrap_or("full");
+    let mut mask = lower_mask_kind(kind, children)?;
+    let combine = prop_str(children, "combine").unwrap_or("multiply");
+    if let Some(with) = prop_str(children, "with") {
+        let other = lower_mask_kind(with, children)?;
+        mask = combine_masks(mask, other, combine)?;
+    }
+    if let Some(also) = prop_str(children, "also") {
+        let other = lower_mask_kind(also, children)?;
+        mask = combine_masks(mask, other, combine)?;
+    }
+    Ok(apply_mask_adjustments(mask, children))
+}
+
+fn apply_mask_adjustments(mut mask: SmartMask, items: &[Item]) -> SmartMask {
+    if let (Some(low), Some(high)) = (
+        prop_f32(items, "levels_low"),
+        prop_f32(items, "levels_high"),
+    ) {
+        mask = mask.levels(low, high, prop_f32(items, "gamma").unwrap_or(1.0));
+    } else if let Some(gamma) = prop_f32(items, "gamma") {
+        mask = mask.levels(0.0, 1.0, gamma);
+    }
+    if let Some(amount) = prop_f32(items, "breakup") {
+        let scale = prop_f32(items, "scale").unwrap_or(8.0);
+        let seed = prop_u32(items, "seed").unwrap_or(42);
+        mask = mask.breakup(scale, amount, seed);
+    }
+    if prop_bool(items, "invert").unwrap_or(false) {
+        mask = mask.inverted();
+    }
+    mask
+}
+
+fn combine_masks(a: SmartMask, b: SmartMask, combine: &str) -> Result<SmartMask> {
+    Ok(match combine {
+        "multiply" => a.multiply(b),
+        "add" => a.plus(b),
+        "subtract" => a.subtract(b),
+        "min" => a.min(b),
+        "max" => a.max(b),
+        other => bail!("unsupported mask combine '{other}'"),
+    })
+}
+
+fn lower_mask_kind(kind: &str, items: &[Item]) -> Result<SmartMask> {
+    let threshold = prop_f32(items, "threshold").unwrap_or(0.58);
+    let sharpness = prop_f32(items, "sharpness").unwrap_or(8.0);
+    let scale = prop_f32(items, "scale").unwrap_or(6.0);
+    let contrast = prop_f32(items, "contrast").unwrap_or(0.5);
+    let seed = prop_u32(items, "seed").unwrap_or(42);
+    Ok(match kind {
+        "full" => SmartMask::Full,
+        "chamfer_wear" => SmartMask::ChamferWear {
+            curvature_threshold: threshold,
+            sharpness,
+            scratch_scale: scale,
+            scratch_contrast: contrast,
+            seed,
+        },
+        "chipped_paint" => SmartMask::ChippedPaint {
+            curvature_threshold: threshold,
+            sharpness,
+            chip_scale: scale,
+            chip_threshold: contrast,
+            seed,
+        },
+        "recess_grime" => SmartMask::RecessGrime {
+            ao_weight: 0.7,
+            curvature_weight: 0.5,
+            contrast: contrast.max(0.1),
+            breakup_scale: scale,
+            seed,
+        },
+        "top_dust" => SmartMask::TopDust {
+            normal_threshold: threshold,
+            sharpness,
+            breakup_scale: scale,
+            seed,
+        },
+        "subsurface_thin" => SmartMask::SubsurfaceThin {
+            max_thickness: threshold,
+            softness: contrast,
+        },
+        "triplanar_noise" | "noise" => SmartMask::TriplanarNoise {
+            scale,
+            blend_sharpness: sharpness,
+            octaves: 4,
+            seed,
+        },
+        "fabric_weave" => SmartMask::FabricWeave {
+            warp_scale: scale,
+            weft_scale: scale,
+            thread_contrast: contrast,
+        },
+        "height_band" => SmartMask::HeightBand {
+            min_y: prop_f32(items, "min_y").unwrap_or(-0.5),
+            max_y: prop_f32(items, "max_y").unwrap_or(threshold),
+            softness: contrast,
+        },
+        "decal" => SmartMask::Decal {
+            center: [0.5, 0.5],
+            size: [0.35, 0.35],
+            rotation_rad: 0.0,
+            edge_hardness: contrast,
+        },
+        "cavity" => SmartMask::Cavity {
+            ao_weight: 0.7,
+            curvature_weight: 0.6,
+            contrast: contrast.max(0.1),
+        },
+        "convex" => SmartMask::Convexity {
+            threshold,
+            sharpness,
+        },
+        "concave" => SmartMask::Concavity {
+            threshold: prop_f32(items, "threshold").unwrap_or(0.45),
+            sharpness,
+        },
+        "occlusion" => SmartMask::Occlusion {
+            contrast: contrast.max(0.1),
+        },
+        "height" => SmartMask::HeightGradient {
+            from_y: prop_f32(items, "from_y").unwrap_or(1.0),
+            to_y: prop_f32(items, "to_y").unwrap_or(0.0),
+        },
+        "voronoi" => SmartMask::Voronoi {
+            scale,
+            jitter: contrast.clamp(0.0, 1.0),
+            edges: false,
+            seed,
+        },
+        "streaks" => SmartMask::Streaks {
+            scale,
+            stretch: prop_f32(items, "stretch").unwrap_or(4.0),
+            seed,
+        },
+        other => bail!("unsupported smart mask '{other}'"),
     })
 }
