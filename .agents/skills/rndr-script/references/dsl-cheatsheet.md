@@ -8,7 +8,7 @@ Run `rndr-script catalog` for the full grammar JSON, and `rndr-script sliders` f
 | Keyword | Purpose | Primary `build` Output |
 | --- | --- | --- |
 | `scene3d <Name>` | Full 3D world (terrain, water, foliage, env_kit, clutter, heroes, GI, TAA) | **`<Name>.glb`** (complete unified scene), `<Name>.scene.json`, `env/<Name>/*.glb` + `manifest.json` |
-| `asset <Name>` | Multi-lane 3D model (`sdf`, `poly` + `lathe`/`extrude` + `modifier`, `part` kitbash, `multires` `stamp`) | `<Name>.glb` (with PBR extensions), `<Name>.bundle.json` |
+| `asset <Name>` | Multi-lane 3D model (`sdf`, `poly` + `lathe`/`extrude` + `modifier`, `part` kitbash, `multires` `stamp` / `stroke`) | `<Name>.glb` (with PBR extensions), `<Name>.bundle.json` |
 | `character <Name>` | Hyper-realistic rigged humanoid (`Style::Real` 1024px skin/pores/strand-hair/cloth-weave) | `<Name>.glb` |
 | `canvas3d <Name>` | 2D artwork (signs, windows, shelves, posters) baked onto the faces of a `scene3d` `object` | Baked into the scene and its `.glb` |
 | `material <Name>` | Layered geometry-aware PBR smart-material stack + clearcoat/sheen/anisotropy/subsurface | `<Name>.material.json` |
@@ -72,10 +72,20 @@ character ElenaVance {
 ## 2. Hyper-Realistic `asset` (All 4 Modeling Lanes) + Photoreal `material` Presets
 
 Material presets:
-`forged_steel`, `brushed_brass`, `aged_wood`, `carved_marble`, `oiled_leather`, `glazed_ceramic`, `velvet_cloth`, `human_skin`, `obsidian_glass`, `worn_robot_armor`, `cobalt_axle_mech`, `organic_creature_hide`, `ossified_brute_flesh`, `tactical_woven_cloth`, `custom`.
+`forged_steel`, `brushed_brass`, `aged_wood`, `carved_marble`, `oiled_leather`, `glazed_ceramic`, `velvet_cloth`, `human_skin`, `obsidian_glass`, `worn_robot_armor`, `cobalt_axle_mech`, `organic_creature_hide`, `ossified_brute_flesh`, `creature_flesh`, `rusty_chain_metal`, `tactical_woven_cloth`, `custom`.
+
+Geometry masks on `layer`: `full`, `chamfer_wear`, `chipped_paint`, `recess_grime`, `top_dust`, `subsurface_thin`, `triplanar_noise`, `fabric_weave`, `height_band`, `decal`, `cavity`, `convex`, `concave`, `occlusion`, `height`, `voronoi`, `streaks`, `noise`.
+Combine extra masks with `with:` / `also:` and `combine: multiply | add | subtract | min | max`. Adjust with `invert`, `breakup`, `levels_low`, `levels_high`, `gamma`.
+Layer `finish:` presets: `dried_blood`, `dirt`, `bone`, `flesh`, `wet`, `rust`.
 
 Quality tiers on `asset`:
-`quality: draft | standard | hero | ultra` (sets crisp `voxel_size`, `retopo_triangles`, `uv_atlas`, `bake_size`, `ao_samples`, and `supersample: 2`).
+`quality: draft | standard | hero | ultra | cinematic`.
+Existing tiers keep their previous defaults. `cinematic` sculpts at `voxel_size: 0.008`, retopos to `60000` triangles, and bakes `4096` maps with named detail outputs. The bake is tiled and multithreaded so the 4K path stays usable; `supersample: 2` remains available as an override. Override any of those (`bake_size: 4096`, `retopo_triangles: 60000`, `voxel_size`, `export_maps`, `tile_size`).
+
+When `export_maps: true` (default for `cinematic`), `build` writes the maps into the GLB at `materials[0].extras.rndr_bake_maps` and as sidecars `<Name>_ao.png`, `<Name>_cavity.png`, `<Name>_curvature.png`, `<Name>_height.png`, `<Name>_displacement.png`, `<Name>_sculpt_normal.png`, plus `<Name>.maps.json`.
+- `cavity`: 0 open, 1 deep cavity — `(0.5 - curvature) * 2`. Material masks for grime/blood should sample this.
+- `curvature`: 0.5 flat, >0.5 convex, <0.5 concave.
+- `height` / `displacement`: high-to-low sculpt offset; the viewport uses `height` for parallax.
 
 ```grapheme
 material CobaltCeramic {
@@ -105,6 +115,46 @@ material AncientBrass {
     primary_color: "#b9863a"
     secondary_color: "#e6c36c"
     accent_color: "#2b3827"
+}
+
+material BruteFlesh {
+    preset: creature_flesh
+    primary_color: "#8a8478"
+    secondary_color: "#cfc6b4"
+    accent_color: "#3a1210"
+    layer "DriedBlood" {
+        finish: dried_blood
+        mask: cavity
+        with: height
+        also: noise
+        combine: multiply
+        contrast: 1.5
+        from_y: 1.2
+        to_y: 0.1
+        scale: 9.0
+        breakup: 0.42
+    }
+    layer "EdgeWornBone" {
+        finish: bone
+        mask: convex
+        threshold: 0.58
+        breakup: 0.30
+    }
+}
+
+material RustyChain {
+    preset: rusty_chain_metal
+    primary_color: "#2c2d30"
+    secondary_color: "#8b8e93"
+    accent_color: "#6b3819"
+    layer "DripRust" {
+        finish: rust
+        mask: cavity
+        with: streaks
+        combine: add
+        stretch: 6.5
+        breakup: 0.40
+    }
 }
 
 // Lane 1: Organic SDF Sculpting + Rigging (`biped | quadruped | winged_dragon | serpentine | asymmetric_mech`)
@@ -158,6 +208,15 @@ asset TemplarSword {
     }
 }
 
+// Cinematic high-to-low bake: fine sculpt source, game retopo, named 4K maps.
+asset OssifiedBrute {
+    quality: cinematic          // voxel 0.008, 60k retopo, 4096 bakes, export_maps
+    bake_size: 4096
+    retopo_triangles: 60000
+    export_maps: true
+    sdf union ellipsoid { x: 0.0 y: 1.15 z: 0.0 sx: 0.42 sy: 0.55 sz: 0.28 }
+}
+
 // Lane 4: Multiresolution Loop-Subdivision Sculpt with Displacement Stamps (`MultiresSculpt`)
 asset DragonBuckler {
     quality: standard
@@ -169,7 +228,112 @@ asset DragonBuckler {
     stamp scales at 0.0 0.04 0.0 { extent: 0.22 strength: 0.022 level: 2 }
     stamp soft_dome at 0.0 0.04 0.0 { extent: 0.12 strength: 0.065 level: 1 }
 }
+
+// Lane 4b: Curve sculpt strokes on the same multires stack (`stroke` + `pt`)
+// `strength` is the stroke total; denser `spacing` does not stack extra displacement.
+asset BruteTorso {
+    quality: hero
+    material: "AncientBrass"
+    subdivision_levels: 4
+
+    poly lathe {
+        pt 0.03 0.00
+        pt 0.30 0.22 { round: 0.45 }
+        pt 0.34 0.70 { round: 0.30 }
+        pt 0.10 1.12 { round: 0.35 }
+        pt 0.03 1.16
+    }
+    stroke clay {
+        radius: 0.11 strength: 0.28 spacing: 0.22 level: 4 mirror: x curve: spline
+        pt 0.11 0.20 0.30 { radius: 0.12 pressure: 1.0 }
+        pt 0.13 0.10 0.32 { radius: 0.11 pressure: 0.95 }
+        pt 0.10 0.00 0.30 { radius: 0.09 pressure: 0.8 }
+    }
+    stroke crease {
+        radius: 0.018 strength: 0.22 spacing: 0.14 level: 4 mirror: none
+        pt 0.00 0.28 0.33
+        pt 0.00 0.08 0.34
+        pt 0.00 -0.12 0.32
+    }
+    stroke crease {
+        radius: 0.010 strength: 0.12 level: 4 mirror: none alpha: scar
+        pt 0.18 0.16 0.26
+        pt 0.20 0.04 0.25
+    }
+    // Also: inflate | pinch | smooth | flatten
+    // alpha: soft_dome | wrinkle | crack | pore | scar | image
+    // image needs alpha_path: "mask.png" (resolved next to the .gr file)
+    // mirror: none | x | y | z     curve: polyline | spline
+}
 ```
+
+### SDF anatomy lane (creatures)
+
+Existing shapes stay valid: `sphere`, `ellipsoid`, `capsule`, `rounded_box`, `tapered_limb` (round cone), `curved_horn`, `torus`. Smooth `subtract` / `intersect` were already present.
+
+New shapes:
+- `spline_tube` — `pt x y z { radius }` with optional default `thickness`
+- `muscle` — origin `x y z`, insertion `ex ey ez`, `thickness` / `tip_thickness` / `belly`
+- `long_bone` — `x y z` to `ex ey ez`, shaft `thickness`, condyle `radius`
+- `rib` — `radius`, `thickness`, `arc` (degrees), plane `ax ay az`; `ry` is the arc start angle
+- `skull` — cranial `sx sy sz`, with brow, jaw, cheekbones, and carved eye sockets
+- `spiral_horn` — base `x y z`, tip `ex ey ez`, helix `radius`, `turns`, `thickness` / `tip_thickness`
+
+Per-node pose (identity by default, so existing assets stay unchanged): `rx` `ry` `rz` (degrees), `scale`, `mirror: none|x|y|z`. Mirroring is opt-in.
+
+Surface breakup: `displace fbm|ridged|voronoi { amplitude frequency octaves seed x y z radius falloff }`. Omit `x y z` to apply the noise everywhere.
+
+`rig: biped` still auto-skins by nearest bone segment. Match the template joints (pelvis ~0.94, chest ~1.40, head ~1.64, hands ~±0.68) or a posed preview can tear. Horns near the skull bind to `Head`. Thin bones and ribs need `voxel_size` smaller than their radius; default retopo can drop those extremities, so a blockout can set `retopo_triangles: 0` to keep the extracted mesh. UV unwrap still runs, so the bake does not fall back to spherical UVs.
+
+```grapheme
+asset HornedBruteBlockout {
+    quality: draft
+    rig: biped
+    sdf union ellipsoid { x: 0.0 y: 1.15 z: 0.0 sx: 0.28 sy: 0.32 sz: 0.20 }
+    sdf smooth_union skull { x: 0.0 y: 1.62 z: 0.02 sx: 0.13 sy: 0.15 sz: 0.14 blend: 0.06 }
+    sdf smooth_union spiral_horn { x: 0.10 y: 1.72 z: 0.02 ex: 0.26 ey: 2.05 ez: -0.10 thickness: 0.05 tip_thickness: 0.012 radius: 0.04 turns: 1.25 blend: 0.04 }
+    sdf smooth_union muscle { x: 0.28 y: 1.40 z: 0.02 ex: 0.50 ey: 1.10 ez: 0.04 thickness: 0.08 tip_thickness: 0.06 belly: 0.13 blend: 0.05 }
+    sdf smooth_union long_bone { x: -0.28 y: 1.40 z: 0.00 ex: -0.50 ey: 1.10 ez: 0.02 thickness: 0.028 radius: 0.048 blend: 0.03 }
+    sdf smooth_union rib { x: -0.02 y: 1.28 z: 0.04 radius: 0.18 thickness: 0.020 arc: 150 ry: 200 ax: 0.1 ay: 0.1 az: 1.0 blend: 0.03 }
+    displace fbm { amplitude: 0.01 frequency: 5.0 octaves: 3 seed: 7 x: 0.16 y: 1.30 z: 0.06 radius: 0.30 falloff: 0.10 }
+}
+```
+
+### Hard-surface lane (chains, weather, carve, torn cloth)
+
+```grapheme
+// Chains, weathered hard-surface, relief carving, and torn cloth hems
+material DamascusSteel { preset: forged_steel primary_color: "#3a3d42" }
+
+asset SkullWarHammer {
+    quality: hero
+    material: "DamascusSteel"
+
+    part "Haft" cylinder { radius: 0.040 height: 0.98 segments: 24 y: 0.49 }
+    part "Head" box { parent: "Haft" y: 0.52 width: 0.40 height: 0.18 depth: 0.16 bevel: 0.028 }
+    modifier weather { chip: 0.34 dent: 0.20 rough: 0.0024 seed: 17 }
+    modifier carve { pattern: skull mode: emboss x: 0.0 y: 1.01 z: 0.08 extent: 0.13 strength: 0.028 }
+}
+
+asset ForearmChainWrap {
+    quality: hero
+    material: "DamascusSteel"
+    part "Forearm" cylinder { radius: 0.07 height: 0.42 segments: 20 y: 0.21 }
+    chain "Wrap" links { wrap: "Forearm" turns: 3.2 size: 0.038 thickness: 0.007 twist: 90 hang: 0.22 }
+    // also: chain "Strap" rope|strap|belt { pt x y z ... sag hang }
+}
+
+asset TornLoincloth {
+    quality: standard
+    rig: biped
+    poly grid { cols: 8 rows: 10 sx: 0.42 sz: 0.55 }
+    cloth "Loincloth" on "Pelvis" { cols: 8 rows: 10 width: 0.42 height: 0.55 ragged: 0.78 holes: 0.22 seed: 9 }
+}
+```
+
+`modifier weather` chips sharp edges, dents the surface, and adds noise roughness.
+`modifier carve` accepts `pattern: skull | rivets | runes | noise | height`, `mode: emboss | deboss`, and optional `image: "relief.png"` for a grayscale height map.
+`chain` kinds: `links` (interlocking, alternating `twist`), `rope`, `strap`, `belt`. Wrap a named `part` with `wrap` + `turns`, or follow `pt` samples.
 
 ---
 

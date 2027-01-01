@@ -775,3 +775,624 @@ fn asset_supports_all_four_modeling_lanes_quality_presets_and_pbr_extensions() {
     let _model =
         rndr_motion::Model::read(glb).expect("rndr_motion::Model::read must load biped GLB");
 }
+
+#[test]
+fn creature_geometry_masks_combine_cavity_height_and_streaks() {
+    let src = r##"
+material BruteFlesh {
+    preset: creature_flesh
+    primary_color: "#8a8478"
+    secondary_color: "#cfc6b4"
+    accent_color: "#3a1210"
+    layer "DriedBlood" {
+        finish: dried_blood
+        mask: cavity
+        with: height
+        also: noise
+        combine: multiply
+        contrast: 1.5
+        from_y: 1.2
+        to_y: 0.1
+        scale: 9.0
+        breakup: 0.42
+    }
+    layer "EdgeWornBone" {
+        finish: bone
+        mask: convex
+        threshold: 0.58
+        breakup: 0.30
+    }
+}
+material RustyChain {
+    preset: rusty_chain_metal
+    primary_color: "#2c2d30"
+    secondary_color: "#8b8e93"
+    accent_color: "#6b3819"
+    layer "DripRust" {
+        finish: rust
+        mask: cavity
+        with: streaks
+        combine: add
+        stretch: 6.5
+    }
+}
+asset BruteBust {
+    quality: draft
+    material: "BruteFlesh"
+    sdf union sphere { x: 0.0 y: 0.55 z: 0.0 radius: 0.42 }
+    sdf smooth_union sphere { x: 0.0 y: 1.05 z: 0.0 radius: 0.28 blend: 0.10 }
+    sdf subtract sphere { x: 0.10 y: 1.10 z: 0.20 radius: 0.07 }
+    sdf subtract sphere { x: -0.10 y: 1.10 z: 0.20 radius: 0.07 }
+}
+"##;
+    let bundle = rndr_script::compile_source(src).expect("creature mask source must compile");
+    let flesh = &bundle.materials["BruteFlesh"];
+    assert!(flesh.stack.layers.len() >= 6);
+    assert!(
+        flesh
+            .stack
+            .layers
+            .iter()
+            .any(|layer| layer.name == "DriedBlood")
+    );
+    assert!(
+        flesh
+            .stack
+            .layers
+            .iter()
+            .any(|layer| layer.mask.needs_geometry())
+    );
+
+    let chain = &bundle.materials["RustyChain"];
+    assert!(
+        chain
+            .stack
+            .layers
+            .iter()
+            .any(|layer| layer.name == "DripRust")
+    );
+
+    let mut cache = PipelineCache::new();
+    let compiled = bundle.assets["BruteBust"]
+        .compile_with_pbr(Some(&flesh.stack), flesh.pbr_hints, &mut cache)
+        .expect("creature flesh asset must bake");
+    let glb = compiled
+        .glb_bytes
+        .expect("creature flesh asset must emit GLB");
+    assert!(glb.starts_with(b"glTF"));
+}
+
+#[test]
+fn creature_curve_strokes_compile_and_legacy_stamps_still_work() {
+    let src = r##"
+        material BruteHide {
+            preset: ossified_brute_flesh
+            primary_color: "#8a7a68"
+        }
+        asset BruteTorsoArm {
+            quality: standard
+            material: "BruteHide"
+            subdivision_levels: 2
+            poly cylinder { radius: 0.28 height: 0.92 segments: 20 rings: 4 }
+            stroke clay {
+                radius: 0.11 strength: 0.18 spacing: 0.28 level: 2 mirror: x curve: spline
+                pt 0.10 0.22 0.24 { radius: 0.12 pressure: 1.0 }
+                pt 0.12 0.08 0.26 { radius: 0.11 pressure: 0.9 }
+                pt 0.09 -0.06 0.25 { radius: 0.09 pressure: 0.75 }
+            }
+            stroke inflate {
+                radius: 0.09 strength: 0.16 spacing: 0.30 level: 2 mirror: none
+                pt 0.26 0.28 0.04
+                pt 0.34 0.10 0.02
+                pt 0.36 -0.10 0.00
+            }
+            stroke crease {
+                radius: 0.035 strength: 0.14 spacing: 0.22 level: 2 mirror: x
+                pt 0.04 0.30 0.27
+                pt 0.03 0.05 0.28
+                pt 0.02 -0.22 0.26
+            }
+            stroke pinch {
+                radius: 0.024 strength: 0.40 spacing: 0.16 level: 2 mirror: none
+                pt 0.00 0.20 0.28
+                pt 0.00 -0.16 0.27
+            }
+            stroke flatten {
+                radius: 0.08 strength: 0.55 spacing: 0.32 level: 2 mirror: x
+                pt -0.08 -0.18 0.26
+                pt 0.00 -0.20 0.27
+                pt 0.08 -0.18 0.26
+            }
+            stroke crease {
+                radius: 0.028 strength: 0.12 spacing: 0.24 level: 2 mirror: none alpha: scar
+                pt 0.33 0.16 0.08
+                pt 0.35 0.02 0.07
+                pt 0.34 -0.12 0.05
+            }
+            stamp soft_dome at 0.0 0.46 0.0 { extent: 0.16 strength: 0.02 level: 1 }
+        }
+    "##;
+    let bundle = rndr_script::compile_source(src).expect("curve stroke asset should compile");
+    let asset = &bundle.assets["BruteTorsoArm"];
+    match &asset.recipe.source {
+        rndr_pipeline::GeometrySource::Multires {
+            stamps, strokes, ..
+        } => {
+            assert_eq!(stamps.len(), 1, "legacy soft_dome stamp must still lower");
+            assert!(
+                strokes.len() >= 6,
+                "expected curve strokes on the creature torso/arm, got {}",
+                strokes.len()
+            );
+            assert!(strokes.iter().any(|s| s.mirror.is_some()));
+            assert!(strokes.iter().any(|s| s.mirror.is_none()));
+        }
+        other => panic!("expected Multires source, got {other:?}"),
+    }
+
+    let mut cache = PipelineCache::new();
+    let compiled = asset
+        .compile(None, &mut cache)
+        .expect("creature stroke asset must compile through the pipeline");
+    assert!(compiled.high_poly.triangle_count() > 0);
+
+    let buckler_src = include_str!("../examples/photoreal_assets.gr");
+    let buckler_bundle =
+        rndr_script::compile_source(buckler_src).expect("photoreal_assets.gr should compile");
+    match &buckler_bundle.assets["DragonBuckler"].recipe.source {
+        rndr_pipeline::GeometrySource::Multires {
+            stamps, strokes, ..
+        } => {
+            assert_eq!(stamps.len(), 3);
+            assert!(strokes.is_empty());
+        }
+        other => panic!("DragonBuckler should stay a stamp-only Multires asset, got {other:?}"),
+    }
+}
+
+#[test]
+fn stroke_image_alpha_requires_path_and_legacy_unknown_stamp_still_fails() {
+    let missing_path = r#"
+        asset BadStroke {
+            poly cylinder { radius: 0.2 height: 0.4 }
+            stroke clay {
+                alpha: image
+                pt 0.0 0.0 0.2
+            }
+        }
+    "#;
+    let err = rndr_script::compile_source(missing_path).unwrap_err();
+    assert!(
+        err.to_string().contains("alpha_path"),
+        "expected alpha_path error, got: {err}"
+    );
+
+    let bad_stamp = r#"
+        asset BadStamp {
+            poly cylinder { radius: 0.2 height: 0.4 }
+            stamp wrinkle at 0.0 0.0 0.2 { extent: 0.1 strength: 0.02 }
+        }
+    "#;
+    assert!(rndr_script::compile_source(bad_stamp).is_err());
+}
+
+#[test]
+fn horned_brute_anatomy_sdf_compiles_and_exports_rigged_glb() {
+    let src = r##"
+        material BruteHide {
+            preset: organic_creature_hide
+            primary_color: "#8d847a"
+            secondary_color: "#d2c8ba"
+        }
+        asset HornedBrute {
+            quality: draft
+            material: "BruteHide"
+            rig: biped
+            retopo_triangles: 0
+            sdf union ellipsoid { x: 0.0 y: 0.94 z: 0.0 sx: 0.22 sy: 0.14 sz: 0.16 }
+            sdf smooth_union ellipsoid { x: 0.03 y: 1.40 z: 0.02 sx: 0.34 sy: 0.20 sz: 0.17 blend: 0.10 }
+            sdf smooth_union skull { x: 0.0 y: 1.74 z: 0.05 sx: 0.16 sy: 0.17 sz: 0.16 blend: 0.05 }
+            sdf smooth_union spiral_horn { x: 0.12 y: 1.84 z: 0.02 ex: 0.32 ey: 2.16 ez: -0.16 thickness: 0.070 tip_thickness: 0.016 radius: 0.055 turns: 1.45 blend: 0.04 }
+            sdf smooth_union spiral_horn { x: -0.12 y: 1.84 z: 0.02 ex: -0.26 ey: 2.08 ez: -0.20 thickness: 0.064 tip_thickness: 0.016 radius: 0.048 turns: 1.20 blend: 0.04 }
+            sdf smooth_union rib { x: -0.06 y: 1.40 z: 0.15 radius: 0.19 thickness: 0.032 arc: 155 ry: 202 ax: 0.05 ay: 0.06 az: 1.0 blend: 0.028 }
+            sdf smooth_union muscle { x: 0.30 y: 1.46 z: 0.02 ex: 0.50 ey: 1.22 ez: 0.04 thickness: 0.095 tip_thickness: 0.078 belly: 0.155 blend: 0.06 }
+            sdf smooth_union muscle { x: 0.50 y: 1.22 z: 0.04 ex: 0.68 ey: 1.02 ez: 0.08 thickness: 0.088 tip_thickness: 0.070 belly: 0.135 blend: 0.05 }
+            sdf smooth_union long_bone { x: -0.28 y: 1.46 z: 0.00 ex: -0.48 ey: 1.22 ez: 0.02 thickness: 0.058 radius: 0.082 blend: 0.035 }
+            sdf smooth_union long_bone { x: -0.48 y: 1.22 z: 0.04 ex: -0.66 ey: 1.02 ez: 0.06 thickness: 0.040 radius: 0.058 blend: 0.028 }
+            sdf smooth_union muscle { x: 0.15 y: 0.92 z: 0.00 ex: 0.14 ey: 0.50 ez: 0.03 thickness: 0.130 tip_thickness: 0.100 belly: 0.195 blend: 0.06 }
+            sdf smooth_union muscle { x: -0.15 y: 0.92 z: 0.00 ex: -0.14 ey: 0.50 ez: 0.03 thickness: 0.130 tip_thickness: 0.100 belly: 0.195 blend: 0.06 }
+            sdf smooth_union muscle { x: 0.14 y: 0.50 z: 0.03 ex: 0.13 ey: 0.12 ez: 0.04 thickness: 0.108 tip_thickness: 0.082 belly: 0.140 blend: 0.045 }
+            sdf smooth_union muscle { x: -0.14 y: 0.50 z: 0.03 ex: -0.13 ey: 0.12 ez: 0.04 thickness: 0.108 tip_thickness: 0.082 belly: 0.140 blend: 0.045 }
+            sdf smooth_union rounded_box { x: 0.13 y: 0.06 z: 0.11 sx: 0.10 sy: 0.05 sz: 0.16 rounding: 0.024 blend: 0.03 }
+            sdf smooth_union rounded_box { x: -0.13 y: 0.06 z: 0.11 sx: 0.10 sy: 0.05 sz: 0.16 rounding: 0.024 blend: 0.03 }
+            displace fbm { amplitude: 0.007 frequency: 5.5 octaves: 3 seed: 11 x: 0.20 y: 1.42 z: 0.08 radius: 0.36 falloff: 0.12 }
+        }
+    "##;
+    let bundle = rndr_script::compile_source(src).expect("horned brute anatomy must compile");
+    let asset = &bundle.assets["HornedBrute"];
+    assert_eq!(asset.rig_kind, "biped");
+    assert!(
+        asset.recipe.retopo.enabled,
+        "retopo_triangles 0 must still unwrap UVs"
+    );
+    assert_eq!(asset.recipe.retopo.target_triangles, 0);
+    match &asset.recipe.source {
+        rndr_pipeline::GeometrySource::Sdf { field, .. } => {
+            assert!(
+                field.nodes.len() >= 16,
+                "brute blockout should contain anatomical sdf nodes"
+            );
+            assert!(
+                field.nodes.iter().any(|node| matches!(
+                    node.primitive,
+                    rndr_pipeline::SdfPrimitive::Skull { .. }
+                )),
+                "brute needs a skull form"
+            );
+            assert!(
+                field.nodes.iter().any(|node| matches!(
+                    node.primitive,
+                    rndr_pipeline::SdfPrimitive::LongBone { .. }
+                )),
+                "brute needs a skeletal arm of long bones"
+            );
+            assert!(
+                field.nodes.iter().any(|node| matches!(
+                    node.primitive,
+                    rndr_pipeline::SdfPrimitive::Muscle { .. }
+                )),
+                "brute needs muscle bellies"
+            );
+            assert!(
+                field
+                    .nodes
+                    .iter()
+                    .any(|node| matches!(node.primitive, rndr_pipeline::SdfPrimitive::Rib { .. })),
+                "brute needs rib arcs"
+            );
+            assert!(
+                field.nodes.iter().any(|node| matches!(
+                    node.primitive,
+                    rndr_pipeline::SdfPrimitive::SpiralHorn { .. }
+                )),
+                "brute needs spiral horns"
+            );
+            assert!(
+                !field.displacements.is_empty(),
+                "brute should carry sdf displacement"
+            );
+            assert!(
+                field
+                    .nodes
+                    .iter()
+                    .all(|node| node.mirror == rndr_pipeline::SdfMirror::None),
+                "asymmetry is the default; this brute does not mirror"
+            );
+        }
+        other => panic!("expected SDF source, got {other:?}"),
+    }
+
+    let mat = &bundle.materials["BruteHide"];
+    let mut cache = PipelineCache::new();
+    let compiled = bundle.assets["HornedBrute"]
+        .compile_with_pbr(Some(&mat.stack), mat.pbr_hints, &mut cache)
+        .expect("horned brute pipeline must succeed");
+    let glb = compiled.glb_bytes.expect("rigged brute must emit a GLB");
+    assert!(glb.starts_with(b"glTF"));
+    let _model = rndr_motion::Model::read(glb).expect("brute GLB must load");
+}
+
+#[test]
+fn sdf_mirror_and_displace_syntax_lowers() {
+    let src = r#"
+        asset MirrorNoise {
+            quality: draft
+            sdf union sphere { x: 0.35 y: 0.0 z: 0.0 radius: 0.18 mirror: x }
+            sdf smooth_union capsule { x: 0.0 y: -0.2 z: 0.0 ex: 0.0 ey: 0.4 ez: 0.0 thickness: 0.08 rx: 12 blend: 0.04 }
+            displace fbm { amplitude: 0.01 frequency: 4.0 octaves: 2 seed: 2 }
+        }
+    "#;
+    let bundle = rndr_script::compile_source(src).expect("mirror/displace asset must compile");
+    match &bundle.assets["MirrorNoise"].recipe.source {
+        rndr_pipeline::GeometrySource::Sdf { field, .. } => {
+            assert_eq!(field.nodes[0].mirror, rndr_pipeline::SdfMirror::X);
+            assert_eq!(field.displacements.len(), 1);
+            assert!(field.evaluate(rndr_motion::glam::Vec3::new(-0.35, 0.0, 0.0)) < 0.0);
+        }
+        other => panic!("expected SDF source, got {other:?}"),
+    }
+}
+
+#[test]
+fn cinematic_quality_exports_named_detail_maps_with_tiny_overrides() {
+    let src = r##"
+        material Hide {
+            preset: organic_creature_hide
+            primary_color: "#8a8174"
+        }
+        asset TinyCinematic {
+            quality: cinematic
+            material: "Hide"
+            voxel_size: 0.12
+            retopo_triangles: 80
+            uv_atlas: 64
+            bake_size: 32
+            ao_samples: 4
+            supersample: 1
+            tile_size: 8
+            export_maps: true
+            sdf union sphere { x: 0.0 y: 0.5 z: 0.0 radius: 0.4 }
+        }
+    "##;
+    let bundle = rndr_script::compile_source(src).expect("cinematic asset must compile");
+    let asset = &bundle.assets["TinyCinematic"];
+    assert!(asset.export_maps);
+    assert_eq!(asset.recipe.bake.texture_width, 32);
+    assert_eq!(asset.recipe.retopo.target_triangles, 80);
+    assert!(asset.recipe.bake.export_detail_maps);
+    let mut cache = PipelineCache::new();
+    let compiled = asset
+        .compile(None, &mut cache)
+        .expect("tiny cinematic pipeline must succeed");
+    let maps = compiled
+        .detail_maps
+        .as_ref()
+        .expect("cinematic compile must retain detail maps");
+    assert_eq!(maps.width, 32);
+    assert_eq!(maps.cavity_channel().len(), 32 * 32);
+    let glb = compiled.glb_bytes.expect("cinematic asset must emit GLB");
+    let json_len = u32::from_le_bytes(glb[12..16].try_into().unwrap()) as usize;
+    let json = std::str::from_utf8(&glb[20..20 + json_len]).unwrap();
+    assert!(json.contains("rndr_bake_maps"));
+    assert!(json.contains("rndr_cavity"));
+    assert!(json.contains("rndr_curvature"));
+    assert!(json.contains("rndr_displacement"));
+    let _model = rndr_motion::Model::read(glb).expect("Model::read must load cinematic GLB");
+}
+
+#[test]
+fn existing_quality_tiers_keep_their_bake_defaults() {
+    let src = r##"
+        asset DraftProp {
+            quality: draft
+            sdf union sphere { radius: 0.3 }
+        }
+        asset UltraProp {
+            quality: ultra
+            sdf union sphere { radius: 0.3 }
+        }
+    "##;
+    let bundle = rndr_script::compile_source(src).expect("legacy tiers must compile");
+    let draft = &bundle.assets["DraftProp"];
+    assert_eq!(draft.recipe.bake.texture_width, 64);
+    assert_eq!(draft.recipe.retopo.target_triangles, 600);
+    assert!(!draft.recipe.bake.export_detail_maps);
+    let ultra = &bundle.assets["UltraProp"];
+    assert_eq!(ultra.recipe.bake.texture_width, 1024);
+    assert_eq!(ultra.recipe.retopo.target_triangles, 10000);
+    assert!(!ultra.recipe.bake.export_detail_maps);
+}
+
+#[test]
+fn weathered_hammer_chain_wrap_and_torn_cloth_compile() {
+    let src = r##"
+        material HammerIron { preset: forged_steel primary_color: "#3a3d42" }
+        material ChainIron { preset: forged_steel primary_color: "#4a453c" }
+        material WrapCloth { preset: velvet_cloth primary_color: "#2a2420" }
+        asset SkullWarHammer {
+            quality: draft
+            material: "HammerIron"
+            retopo_triangles: 0
+            bake_size: 64
+            ao_samples: 4
+            part "Haft" cylinder { radius: 0.040 height: 0.98 segments: 16 y: 0.49 }
+            part "Head" box { parent: "Haft" y: 0.52 width: 0.40 height: 0.18 depth: 0.16 bevel: 0.024 subdivide: 2 }
+            modifier weather { chip: 0.34 dent: 0.20 rough: 0.0024 seed: 17 }
+            modifier carve { pattern: skull mode: emboss x: 0.0 y: 1.01 z: 0.08 extent: 0.13 strength: 0.028 }
+        }
+        asset ForearmChainWrap {
+            quality: draft
+            material: "ChainIron"
+            retopo_triangles: 0
+            bake_size: 64
+            ao_samples: 4
+            part "Forearm" cylinder { radius: 0.11 height: 0.62 segments: 20 y: 0.31 }
+            chain "Wrap" links { wrap: "Forearm" turns: 3.0 size: 0.078 thickness: 0.013 twist: 90 hang: 0.22 }
+        }
+        asset TornLoincloth {
+            quality: draft
+            material: "WrapCloth"
+            rig: biped
+            retopo_triangles: 0
+            bake_size: 32
+            ao_samples: 4
+            part "Belt" box { width: 0.40 height: 0.055 depth: 0.10 y: 0.02 }
+            cloth "Loincloth" on "Pelvis" { cols: 16 rows: 20 width: 0.38 height: 0.62 ragged: 0.82 holes: 0.24 seed: 9 }
+        }
+    "##;
+    let bundle = rndr_script::compile_source(src).expect("hard-surface DSL should compile");
+    let mut cache = PipelineCache::new();
+    for name in ["SkullWarHammer", "ForearmChainWrap", "TornLoincloth"] {
+        let asset = &bundle.assets[name];
+        let mat = asset
+            .material_ref
+            .as_deref()
+            .and_then(|m| bundle.materials.get(m));
+        let compiled = asset
+            .compile_with_pbr(
+                mat.map(|m| &m.stack),
+                mat.map(|m| m.pbr_hints).unwrap_or_default(),
+                &mut cache,
+            )
+            .unwrap_or_else(|e| panic!("asset '{name}' failed to compile: {e}"));
+        let glb = compiled
+            .glb_bytes
+            .as_ref()
+            .unwrap_or_else(|| panic!("asset '{name}' must emit GLB bytes"));
+        assert!(glb.starts_with(b"glTF"), "{name} GLB magic");
+        rndr_motion::Model::read(glb.clone())
+            .unwrap_or_else(|e| panic!("Model::read failed on '{name}.glb': {e}"));
+    }
+    assert!(bundle.assets["ForearmChainWrap"].cloths.is_empty());
+    assert_eq!(bundle.assets["TornLoincloth"].cloths[0].ragged, 0.82);
+}
+
+#[test]
+fn relative_stroke_alpha_resolves_for_glb_export() {
+    let dir = std::env::temp_dir().join(format!("rndr-script-alpha-{}", std::process::id()));
+    let _ = std::fs::create_dir_all(&dir);
+    let png = dir.join("mask.png");
+    // 1x1 grayscale PNG.
+    std::fs::write(
+        &png,
+        [
+            0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48,
+            0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x00, 0x00, 0x00,
+            0x00, 0x3A, 0x7E, 0x9B, 0x55, 0x00, 0x00, 0x00, 0x0A, 0x49, 0x44, 0x41, 0x54, 0x08,
+            0xD7, 0x63, 0x60, 0x00, 0x00, 0x00, 0x02, 0x00, 0x01, 0xE2, 0x21, 0xBC, 0x33, 0x00,
+            0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
+        ],
+    )
+    .expect("write alpha png");
+    let src = r#"
+        asset StrokeMask {
+            quality: draft
+            retopo_triangles: 0
+            bake_size: 32
+            poly cylinder { radius: 0.2 height: 0.4 }
+            stroke clay {
+                radius: 0.08 strength: 0.1 alpha: image alpha_path: "mask.png"
+                pt 0.0 0.1 0.2
+                pt 0.0 0.2 0.2
+            }
+        }
+    "#;
+    let mut unresolved = rndr_script::compile_source(src).expect("stroke asset compiles");
+    let mut cache = PipelineCache::new();
+    assert!(
+        unresolved.assets["StrokeMask"]
+            .compile(None, &mut cache)
+            .is_err(),
+        "relative alpha paths must fail until they are resolved beside the .gr file"
+    );
+    unresolved.resolve_paths(&dir.join("scene.gr"));
+    let mut cache = PipelineCache::new();
+    let compiled = unresolved.assets["StrokeMask"]
+        .compile(None, &mut cache)
+        .expect("resolved alpha path must export");
+    assert!(compiled.glb_bytes.expect("glb").starts_with(b"glTF"));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn custom_displacement_range_is_kept_on_the_recipe() {
+    let src = r#"
+        asset DispRange {
+            quality: draft
+            retopo_triangles: 40
+            bake_size: 32
+            export_maps: true
+            displacement_range: 0.25
+            sdf union sphere { radius: 0.3 }
+        }
+    "#;
+    let bundle = rndr_script::compile_source(src).expect("displacement asset compiles");
+    assert_eq!(
+        bundle.assets["DispRange"].recipe.bake.displacement_range,
+        0.25
+    );
+    let custom = bundle.assets["DispRange"].recipe.bake.displacement_range;
+    assert_eq!(
+        rndr_script::displacement_encode_range(custom, 0.01),
+        0.25,
+        "exported displacement sidecars must use the custom range"
+    );
+    assert_eq!(rndr_script::displacement_encode_range(0.0, 0.01), 0.01);
+}
+
+#[test]
+fn unknown_chain_wrap_is_an_error() {
+    let src = r#"
+        asset BadWrap {
+            quality: draft
+            retopo_triangles: 0
+            part "Forearm" cylinder { radius: 0.07 height: 0.42 }
+            chain "Wrap" links { wrap: "Forearmm" turns: 2.0 size: 0.03 thickness: 0.006 }
+        }
+    "#;
+    let bundle = rndr_script::compile_source(src);
+    let err = match bundle {
+        Ok(bundle) => {
+            let mut cache = PipelineCache::new();
+            bundle.assets["BadWrap"]
+                .compile(None, &mut cache)
+                .expect_err("misspelled wrap must fail")
+                .to_string()
+        }
+        Err(err) => err.to_string(),
+    };
+    assert!(
+        err.contains("Forearmm") || err.contains("wrap"),
+        "unknown wrap should name the missing target, got {err}"
+    );
+}
+
+#[test]
+fn torn_cloth_inherits_the_attached_bone_transform() {
+    let src = r#"
+        asset TornLoincloth {
+            quality: draft
+            rig: biped
+            retopo_triangles: 0
+            bake_size: 32
+            poly grid { cols: 6 rows: 6 sx: 0.3 sz: 0.4 }
+            cloth "Loincloth" on "Pelvis" { cols: 6 rows: 6 width: 0.3 height: 0.4 ragged: 0.7 holes: 0.1 seed: 3 }
+        }
+    "#;
+    let bundle = rndr_script::compile_source(src).expect("torn cloth compiles");
+    let mut cache = PipelineCache::new();
+    let compiled = bundle.assets["TornLoincloth"]
+        .compile(None, &mut cache)
+        .expect("torn cloth bakes");
+    let max_y = compiled
+        .high_poly
+        .positions
+        .iter()
+        .map(|p| p[1])
+        .fold(f32::NEG_INFINITY, f32::max);
+    assert!(
+        max_y > 0.7,
+        "torn cloth attached to Pelvis should sit near the pelvis, max_y={max_y}"
+    );
+}
+
+#[test]
+fn dress_multires_subdivision_respects_the_memory_guard() {
+    let src = r#"
+        asset Guarded {
+            quality: draft
+            retopo_triangles: 0
+            subdivision_levels: 8
+            poly box { width: 0.4 height: 0.4 depth: 0.4 }
+            stroke clay {
+                radius: 0.08 strength: 0.05
+                pt 0.0 0.1 0.2
+            }
+            modifier weather { chip: 0.1 dent: 0.05 rough: 0.001 seed: 1 }
+        }
+    "#;
+    let err = match rndr_script::compile_source(src) {
+        Ok(bundle) => {
+            let mut cache = PipelineCache::new();
+            bundle.assets["Guarded"]
+                .compile(None, &mut cache)
+                .expect_err("eight dress-path subdivision levels must hit the vertex budget")
+                .to_string()
+        }
+        Err(err) => err.to_string(),
+    };
+    assert!(
+        err.contains("vertex budget"),
+        "subdivision guard should surface, got {err}"
+    );
+}

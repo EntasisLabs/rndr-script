@@ -5,6 +5,12 @@ use std::collections::{BTreeMap, HashMap};
 use std::f32::consts::{PI, TAU};
 use std::sync::Arc;
 
+use crate::lower::canvas3d::{Artwork, Canvas3dBundle};
+use crate::lower::material::MaterialBundle;
+use crate::lower::paint::{
+    self, FaceArea, Procedural, SurfaceOptions, bake_procedural, chance, mix, smooth,
+};
+use crate::lower::scene3d::ObjectSurface;
 use anyhow::{Result, anyhow, bail};
 use rndr_core::Color;
 use rndr_motion::glam::{Quat, Vec3};
@@ -12,14 +18,6 @@ use rndr_motion::{
     Corner, Cube, Edit, Face, Form, LocalLight, Look, Make, MaterialGraph, Model, OrbitCamera,
     PaintCanvas3d, Project, Scene3d, Shape, Sketch,
 };
-use rndr_pipeline::SmartMask;
-
-use crate::lower::canvas3d::{Artwork, Canvas3dBundle};
-use crate::lower::material::MaterialBundle;
-use crate::lower::paint::{
-    self, FaceArea, Procedural, SurfaceOptions, bake_procedural, chance, mix, smooth,
-};
-use crate::lower::scene3d::ObjectSurface;
 
 /// How many local lights the engine shades with at once.
 pub const MOST_LIGHTS: usize = 32;
@@ -163,18 +161,11 @@ fn faces_of(cube: &Cube) -> Vec<FaceArea> {
 
 /// Whether any layer looks at the geometry it is on.
 fn needs_geometry(material: &MaterialBundle) -> bool {
-    material.stack.layers.iter().any(|layer| {
-        matches!(
-            layer.mask,
-            SmartMask::ChamferWear { .. }
-                | SmartMask::ChippedPaint { .. }
-                | SmartMask::RecessGrime { .. }
-                | SmartMask::TopDust { .. }
-                | SmartMask::SubsurfaceThin { .. }
-                | SmartMask::TriplanarNoise { .. }
-                | SmartMask::HeightBand { .. }
-        )
-    })
+    material
+        .stack
+        .layers
+        .iter()
+        .any(|layer| layer.mask.needs_geometry())
 }
 
 fn preset_graph(preset: &str) -> Result<MaterialGraph> {
@@ -253,7 +244,7 @@ impl Sight {
             near = near.min(off.length().max(0.2));
         }
         // A bit more than a texel for each pixel, as filtering softens.
-        near.is_finite().then(|| self.pixels / near * 1.4)
+        near.is_finite().then_some(self.pixels / near * 1.4)
     }
 }
 

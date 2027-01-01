@@ -991,7 +991,7 @@ syntax surface {
 // ── 12. Geometry-Aware PBR Smart Materials (`rndr_pipeline::material_stack`) ─
 
 syntax material {
-    prop preset: custom | worn_robot_armor | organic_creature_hide | tactical_woven_cloth | cobalt_axle_mech | ossified_brute_flesh | forged_steel | brushed_brass | aged_wood | carved_marble | oiled_leather | glazed_ceramic | velvet_cloth | human_skin | obsidian_glass?
+    prop preset: custom | worn_robot_armor | organic_creature_hide | tactical_woven_cloth | cobalt_axle_mech | ossified_brute_flesh | forged_steel | brushed_brass | aged_wood | carved_marble | oiled_leather | glazed_ceramic | velvet_cloth | human_skin | obsidian_glass | creature_flesh | rusty_chain_metal?
     prop bump_strength: Float?
     prop patina: Float?
     prop primary_color: String?
@@ -1011,6 +1011,7 @@ syntax material {
 }
 
 block MatLayer {
+    prop finish: dried_blood | dirt | bone | flesh | wet | rust?
     prop color: String?
     prop roughness: Float?
     prop metallic: Float?
@@ -1021,12 +1022,25 @@ block MatLayer {
     prop opacity: Float?
     prop enabled: Bool?
     prop blend: normal | multiply | screen | overlay | add | darken | lighten?
-    prop mask: full | chamfer_wear | chipped_paint | recess_grime | top_dust | subsurface_thin | triplanar_noise | fabric_weave | height_band | decal?
+    prop mask: full | chamfer_wear | chipped_paint | recess_grime | top_dust | subsurface_thin | triplanar_noise | fabric_weave | height_band | decal | cavity | convex | concave | occlusion | height | voronoi | streaks | noise?
     prop threshold: Float?
     prop sharpness: Float?
     prop scale: Float?
     prop contrast: Float?
     prop seed: Int(0..=1000000)?
+    prop combine: multiply | add | subtract | min | max?
+    prop with: full | chamfer_wear | chipped_paint | recess_grime | top_dust | subsurface_thin | triplanar_noise | fabric_weave | height_band | decal | cavity | convex | concave | occlusion | height | voronoi | streaks | noise?
+    prop also: full | chamfer_wear | chipped_paint | recess_grime | top_dust | subsurface_thin | triplanar_noise | fabric_weave | height_band | decal | cavity | convex | concave | occlusion | height | voronoi | streaks | noise?
+    prop invert: Bool?
+    prop breakup: Float?
+    prop levels_low: Float?
+    prop levels_high: Float?
+    prop gamma: Float?
+    prop from_y: Float?
+    prop to_y: Float?
+    prop min_y: Float?
+    prop max_y: Float?
+    prop stretch: Float?
 }
 
 // ── 12b. 2D Artwork Baked Onto 3D Faces (`rndr_motion::PaintCanvas3d`) ───────
@@ -1113,20 +1127,24 @@ block CanvasGrime {
 // ── 13. 7-Stage 3D Asset Production Pipeline (`rndr_pipeline::recipe`) ───────
 
 syntax asset {
-    prop quality: draft | standard | hero | ultra?
+    prop quality: draft | standard | hero | ultra | cinematic?
     prop voxel_size: Float?
     prop narrow_band: Float?
     prop smooth_iterations: Int(0..=32)?
     prop auto_smooth: Float?
-    prop subdivision_levels: Int(1..=4)?
+    prop subdivision_levels: Int(1..=8)?
     prop retopo_triangles: Int(0..=100000)?
     prop uv_atlas: Int(64..=4096)?
-    prop bake_size: Int(32..=2048)?
+    prop bake_size: Int(32..=4096)?
     prop ao_samples: Int(1..=128)?
     prop supersample: Int(1..=2)?
     prop cage_offset: Float?
     prop max_ray_distance: Float?
     prop dilation_px: Int(0..=32)?
+    prop export_maps: Bool?
+    prop tile_size: Int(0..=4096)?
+    prop displacement_range: Float?
+    prop parallax_scale: Float?
     prop material: String?
     prop glow: Float?
     prop rig: none | biped | quadruped | winged_dragon | serpentine | asymmetric_mech?
@@ -1134,13 +1152,16 @@ syntax asset {
     prop streaming_bundle: Bool?
     prop collision_proxy: none | convex_hull | compound_box?
 
-    clause sdf <op: union | smooth_union | subtract | smooth_subtract | intersect | smooth_intersect> <shape: sphere | ellipsoid | capsule | rounded_box | tapered_limb | curved_horn | torus> block SdfShape
+    clause sdf <op: union | smooth_union | subtract | smooth_subtract | intersect | smooth_intersect> <shape: sphere | ellipsoid | capsule | rounded_box | tapered_limb | curved_horn | torus | spline_tube | muscle | long_bone | rib | skull | spiral_horn> block SdfShape
+    clause displace <kind: fbm | ridged | voronoi> block SdfDisplace
     clause poly <shape: box | cylinder | grid | lathe | extrude> block PolyShape
-    clause modifier <kind: bevel | subdivide | mirror | solidify | linear_array | radial_array> block PolyModifier
+    clause modifier <kind: bevel | subdivide | mirror | solidify | linear_array | radial_array | weather | carve> block PolyModifier
     clause part <name: String> <shape: box | cylinder | grid | lathe | extrude> block KitbashPartSpec
     clause stamp <alpha: soft_dome | scales | rivet_ring | crease_line> at <x: Float> <y: Float> <z: Float> block MultiresStampBlock
+    clause stroke <brush: clay | inflate | pinch | crease | smooth | flatten> block SculptStrokeBlock
     clause attach <name: String> <kind: curved_horn | fang_tooth | claw | tail_spike | armor_plate | wing_membrane> on <bone: String> block AttachSpec?
     clause cloth <name: String> on <bone: String> block ClothSpec?
+    clause chain <name: String> <kind: links | rope | strap | belt> block ChainSpec?
 }
 
 block SdfShape {
@@ -1165,6 +1186,32 @@ block SdfShape {
     prop thickness: Float?
     prop tip_thickness: Float?
     prop material_slot: Int(0..=15)?
+    prop rx: Float?
+    prop ry: Float?
+    prop rz: Float?
+    prop scale: Float?
+    prop mirror: none | x | y | z?
+    prop turns: Float?
+    prop arc: Float?
+    prop belly: Float?
+
+    clause pt <x: Float> <y: Float> <z: Float> block SdfPt?
+}
+
+block SdfPt {
+    prop radius: Float?
+}
+
+block SdfDisplace {
+    prop amplitude: Float?
+    prop frequency: Float?
+    prop octaves: Int(1..=8)?
+    prop seed: Int(0..=9999999)?
+    prop x: Float?
+    prop y: Float?
+    prop z: Float?
+    prop radius: Float?
+    prop falloff: Float?
 }
 
 block ProfilePt {
@@ -1201,6 +1248,21 @@ block PolyModifier {
     prop dx: Float?
     prop dy: Float?
     prop dz: Float?
+    prop chip: Float?
+    prop dent: Float?
+    prop rough: Float?
+    prop seed: Int(0..=9999999)?
+    prop pattern: skull | rivets | runes | noise | height?
+    prop mode: emboss | deboss?
+    prop extent: Float?
+    prop strength: Float?
+    prop x: Float?
+    prop y: Float?
+    prop z: Float?
+    prop nx: Float?
+    prop ny: Float?
+    prop nz: Float?
+    prop image: String?
 }
 
 block KitbashPartSpec {
@@ -1245,6 +1307,28 @@ block MultiresStampBlock {
     prop level: Int(0..=4)?
 }
 
+block StrokePt {
+    prop radius: Float?
+    prop pressure: Float?
+}
+
+block SculptStrokeBlock {
+    prop radius: Float?
+    prop pressure: Float?
+    prop strength: Float?
+    prop spacing: Float?
+    prop level: Int(0..=5)?
+    prop mirror: none | x | y | z?
+    prop curve: polyline | spline?
+    prop alpha: soft_dome | wrinkle | crack | pore | scar | image?
+    prop alpha_path: String?
+    prop frequency: Float?
+    prop angle: Float?
+    prop seed: Int(0..=9999999)?
+
+    clause pt <x: Float> <y: Float> <z: Float> block StrokePt?
+}
+
 block AttachSpec {
     prop x: Float?
     prop y: Float?
@@ -1266,6 +1350,32 @@ block ClothSpec {
     prop width: Float?
     prop height: Float?
     prop steps: Int(1..=200)?
+    prop ragged: Float?
+    prop holes: Float?
+    prop seed: Int(0..=9999999)?
+}
+
+block ChainSpec {
+    prop wrap: String?
+    prop turns: Float?
+    prop radius: Float?
+    prop height: Float?
+    prop size: Float?
+    prop thickness: Float?
+    prop twist: Float?
+    prop sag: Float?
+    prop hang: Float?
+    prop x: Float?
+    prop y: Float?
+    prop z: Float?
+    prop ex: Float?
+    prop ey: Float?
+    prop ez: Float?
+    prop ax: Float?
+    prop ay: Float?
+    prop az: Float?
+
+    clause pt <x: Float> <y: Float> <z: Float>
 }
 
 // ── 14. FP/TP Presentation & Rebindable Input (`presentation` + `input_map`) ─

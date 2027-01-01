@@ -202,7 +202,8 @@ fn build_artifacts(path: &Path, out_dir: &Path) -> Result<()> {
     let src =
         fs::read_to_string(path).with_context(|| format!("failed to read {}", path.display()))?;
     let ir = rndr_script::emit_ext_ir(&src)?;
-    let bundle = rndr_script::compile_source(&src)?;
+    let mut bundle = rndr_script::compile_source(&src)?;
+    bundle.resolve_paths(path);
 
     fs::create_dir_all(out_dir)?;
     fs::write(
@@ -314,6 +315,11 @@ fn build_artifacts(path: &Path, out_dir: &Path) -> Result<()> {
         let compiled = asset.compile_with_pbr(mat_override, pbr_hints, &mut cache)?;
         if let Some(glb_bytes) = &compiled.glb_bytes {
             fs::write(out_dir.join(format!("{name}.glb")), glb_bytes)?;
+        }
+        if asset.export_maps
+            && let Some(maps) = compiled.detail_maps.as_ref()
+        {
+            write_bake_map_sidecars(out_dir, name, maps, asset.recipe.bake.displacement_range)?;
         }
         if asset.streaming_bundle {
             let sbundle = compiled
@@ -804,6 +810,74 @@ fn run_interactive(
     bail!(
         "interactive desktop play requires the `render` feature: run with `cargo run --features render -- run <file.gr>` (or download a prebuilt release binary)"
     )
+}
+
+fn write_bake_map_sidecars(
+    out_dir: &Path,
+    name: &str,
+    maps: &rndr_pipeline::BakedMeshMaps,
+    displacement_range: f32,
+) -> Result<()> {
+    let write_png = |suffix: &str, rgba: &[u8]| -> Result<()> {
+        let path = out_dir.join(format!("{name}_{suffix}.png"));
+        let file = fs::File::create(&path)
+            .with_context(|| format!("failed to create {}", path.display()))?;
+        let mut encoder = png::Encoder::new(file, maps.width, maps.height);
+        encoder.set_color(png::ColorType::Rgba);
+        encoder.set_depth(png::BitDepth::Eight);
+        let mut writer = encoder.write_header()?;
+        writer.write_image_data(rgba)?;
+        Ok(())
+    };
+    write_png(
+        "ao",
+        &rndr_pipeline::BakedMeshMaps::grayscale_rgba8(&maps.ambient_occlusion),
+    )?;
+    write_png(
+        "cavity",
+        &rndr_pipeline::BakedMeshMaps::grayscale_rgba8(&maps.cavity_channel()),
+    )?;
+    write_png(
+        "curvature",
+        &rndr_pipeline::BakedMeshMaps::grayscale_rgba8(&maps.curvature),
+    )?;
+    write_png(
+        "height",
+        &rndr_pipeline::BakedMeshMaps::grayscale_rgba8(&maps.height_field),
+    )?;
+    write_png(
+        "displacement",
+        &maps.displacement_rgba8(rndr_script::displacement_encode_range(
+            displacement_range,
+            maps.max_abs_displacement(),
+        )),
+    )?;
+    write_png("sculpt_normal", &maps.tangent_normal_rgba8())?;
+    let manifest = serde_json::json!({
+        "asset": name,
+        "maps": {
+            "ao": format!("{name}_ao.png"),
+            "cavity": format!("{name}_cavity.png"),
+            "curvature": format!("{name}_curvature.png"),
+            "height": format!("{name}_height.png"),
+            "displacement": format!("{name}_displacement.png"),
+            "sculpt_normal": format!("{name}_sculpt_normal.png"),
+        },
+        "encodings": {
+            "ao": "0 occluded, 1 exposed",
+            "cavity": "0 open, 1 deep cavity; (0.5 - curvature) * 2",
+            "curvature": "0.5 flat, >0.5 convex, <0.5 concave",
+            "height": "0.5 zero displacement",
+            "displacement": "128 zero; grayscale encodes signed meters",
+            "sculpt_normal": "tangent-space n * 0.5 + 0.5",
+        },
+        "glb_extras": "materials[0].extras.rndr_bake_maps",
+    });
+    fs::write(
+        out_dir.join(format!("{name}.maps.json")),
+        serde_json::to_string_pretty(&manifest)?,
+    )?;
+    Ok(())
 }
 
 fn print_usage() {
