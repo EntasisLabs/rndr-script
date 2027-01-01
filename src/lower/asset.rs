@@ -10,13 +10,16 @@ use rndr_pipeline::{
     AnatomyAttachment, AnatomyKind, AssemblyNode, AssetPipeline, AssetRecipe, BakeStageSpec,
     BoneSpec, CompiledAsset, CreatureMaterialSpec, FullPipelineExecutor, GeometrySource,
     HalfEdgeMesh, KitbashAssembly, KitbashPart, LodStageSpec, MaterialStack, MaterialStageSpec,
-    Modifier, ModifierStack, MultiresAlphaKind, MultiresStampSpec, PbrSurfaceHints, PipelineCache,
-    ProxyBuildConfig, RetopoStageSpec, RigStageSpec, SdfBoolOp, SdfField, SdfNode, SdfPrimitive,
-    SkeletonTemplate, StreamingAssetBundle, SymmetryAxis,
+    Modifier, ModifierStack, MultiresAlphaKind, MultiresStampSpec, MultiresStrokeSpec,
+    PbrSurfaceHints, PipelineCache, ProxyBuildConfig, RetopoStageSpec, RigStageSpec,
+    SculptBrushKind, SdfBoolOp, SdfField, SdfNode, SdfPrimitive, SkeletonTemplate,
+    StreamingAssetBundle, StrokeAlpha, StrokeCurveKind, StrokePoint, SymmetryAxis,
 };
 use serde::Serialize;
 
-use crate::helpers::{call_f32s, prop_bool, prop_f32, prop_str, prop_u32, slot_f32, slot_str};
+use crate::helpers::{
+    call_f32s, prop_bool, prop_f32, prop_i64, prop_str, prop_u32, slot_f32, slot_str,
+};
 
 /// Optional PBD cloth simulation attachment spec for a rigged asset.
 #[derive(Debug, Clone, Serialize)]
@@ -337,6 +340,7 @@ pub fn lower_asset(ext: &MirExtension) -> Result<AssetBundle> {
     let mut poly_base: Option<HalfEdgeMesh> = None;
     let mut modifiers: Vec<Modifier> = Vec::new();
     let mut stamps: Vec<MultiresStampSpec> = Vec::new();
+    let mut strokes: Vec<MultiresStrokeSpec> = Vec::new();
     let mut kitbash = KitbashAssembly::new();
     let mut kitbash_node_indices: HashMap<String, usize> = HashMap::new();
     let mut attachments = Vec::new();
@@ -591,6 +595,9 @@ pub fn lower_asset(ext: &MirExtension) -> Result<AssetBundle> {
                     level: prop_u32(children, "level").unwrap_or(subdivision_levels) as usize,
                 });
             }
+            "stroke" => {
+                strokes.push(parse_stroke(item, children, subdivision_levels)?);
+            }
             "attach" => {
                 let att_name = slot_str(item, "name")?.to_string();
                 let kind_str = slot_str(item, "kind")?;
@@ -678,6 +685,14 @@ pub fn lower_asset(ext: &MirExtension) -> Result<AssetBundle> {
     let has_kitbash = !kitbash.nodes.is_empty();
     let has_poly = poly_base.is_some();
     let has_stamps = !stamps.is_empty();
+    let has_strokes = !strokes.is_empty();
+    if has_strokes {
+        ensure!(
+            poly_base.is_some(),
+            "asset '{}' `stroke` clauses require a `poly` base mesh",
+            ext.name
+        );
+    }
 
     let source = if has_kitbash {
         ensure!(
@@ -695,11 +710,12 @@ pub fn lower_asset(ext: &MirExtension) -> Result<AssetBundle> {
             "asset '{}' cannot mix `poly` clauses with `sdf` clauses",
             ext.name
         );
-        if has_stamps {
+        if has_stamps || has_strokes {
             GeometrySource::Multires {
                 base_mesh: base,
                 subdivision_levels,
                 stamps,
+                strokes,
             }
         } else {
             let mut stack = ModifierStack::new(base);
@@ -781,5 +797,143 @@ pub fn lower_asset(ext: &MirExtension) -> Result<AssetBundle> {
         streaming_bundle,
         collision_proxy,
         notes: Vec::new(),
+    })
+}
+
+impl AssetBundle {
+    /// Make stroke alpha image paths absolute, seen from the folder of the `.gr` file.
+    pub fn resolve_paths(&mut self, base: &std::path::Path) {
+        if let GeometrySource::Multires { strokes, .. } = &mut self.recipe.source {
+            for stroke in strokes {
+                if let StrokeAlpha::ImagePath { path } = &mut stroke.alpha {
+                    let current = std::path::Path::new(path);
+                    if current.is_relative() {
+                        *path = base.join(current).to_string_lossy().into_owned();
+                    }
+                }
+            }
+        }
+    }
+
+    /// Grayscale alpha images referenced by sculpt strokes.
+    pub fn stroke_alpha_paths(&self) -> impl Iterator<Item = &str> {
+        let strokes = match &self.recipe.source {
+            GeometrySource::Multires { strokes, .. } => strokes.as_slice(),
+            _ => &[],
+        };
+        strokes.iter().filter_map(|stroke| match &stroke.alpha {
+            StrokeAlpha::ImagePath { path } => Some(path.as_str()),
+            _ => None,
+        })
+    }
+}
+
+fn parse_stroke(
+    item: &Item,
+    children: &[Item],
+    subdivision_levels: u32,
+) -> Result<MultiresStrokeSpec> {
+    let brush = match slot_str(item, "brush")? {
+        "clay" => SculptBrushKind::Clay,
+        "inflate" => SculptBrushKind::Inflate,
+        "pinch" => SculptBrushKind::Pinch,
+        "crease" => SculptBrushKind::Crease,
+        "smooth" => SculptBrushKind::Smooth,
+        "flatten" => SculptBrushKind::Flatten,
+        other => bail!("unsupported sculpt stroke brush '{other}'"),
+    };
+    let curve = match prop_str(children, "curve").unwrap_or("spline") {
+        "polyline" => StrokeCurveKind::Polyline,
+        "spline" => StrokeCurveKind::Spline,
+        other => bail!("unsupported sculpt stroke curve '{other}'"),
+    };
+    let mirror = match prop_str(children, "mirror").unwrap_or("none") {
+        "none" => None,
+        "x" => Some(SymmetryAxis::X),
+        "y" => Some(SymmetryAxis::Y),
+        "z" => Some(SymmetryAxis::Z),
+        other => bail!("unsupported sculpt stroke mirror '{other}'"),
+    };
+    let default_radius = prop_f32(children, "radius").unwrap_or(0.08).max(1e-4);
+    let default_pressure = prop_f32(children, "pressure")
+        .unwrap_or(1.0)
+        .clamp(0.0, 1.0);
+    let mut points = Vec::new();
+    for child in children {
+        if let Item::Clause {
+            clause,
+            children: pt_props,
+            ..
+        } = child
+            && clause == "pt"
+        {
+            points.push(StrokePoint {
+                position: Vec3::new(
+                    slot_f32(child, "x")?,
+                    slot_f32(child, "y")?,
+                    slot_f32(child, "z")?,
+                ),
+                radius: prop_f32(pt_props, "radius")
+                    .unwrap_or(default_radius)
+                    .max(1e-4),
+                pressure: prop_f32(pt_props, "pressure")
+                    .unwrap_or(default_pressure)
+                    .clamp(0.0, 1.0),
+            });
+        }
+    }
+    ensure!(
+        !points.is_empty(),
+        "stroke '{brush:?}' requires at least one `pt <x> <y> <z>`"
+    );
+
+    let alpha_kind = prop_str(children, "alpha").unwrap_or("soft_dome");
+    let alpha = match alpha_kind {
+        "soft_dome" => StrokeAlpha::SoftDome,
+        "wrinkle" => StrokeAlpha::Wrinkle {
+            frequency: prop_f32(children, "frequency").unwrap_or(5.0),
+            angle_radians: prop_f32(children, "angle").unwrap_or(0.0),
+        },
+        "crack" => StrokeAlpha::Crack {
+            seed: prop_i64(children, "seed").unwrap_or(1).max(0) as u32,
+        },
+        "pore" => StrokeAlpha::Pore {
+            frequency: prop_f32(children, "frequency").unwrap_or(6.0),
+        },
+        "scar" => StrokeAlpha::Scar,
+        "image" => {
+            let Some(path) = prop_str(children, "alpha_path") else {
+                bail!("stroke alpha 'image' requires `alpha_path`");
+            };
+            StrokeAlpha::ImagePath {
+                path: path.to_string(),
+            }
+        }
+        other => bail!("unsupported sculpt stroke alpha '{other}'"),
+    };
+
+    let default_strength = match brush {
+        SculptBrushKind::Clay => 0.04,
+        SculptBrushKind::Inflate => 0.03,
+        SculptBrushKind::Pinch => 0.35,
+        SculptBrushKind::Crease => 0.04,
+        SculptBrushKind::Smooth => 0.55,
+        SculptBrushKind::Flatten => 0.65,
+    };
+
+    Ok(MultiresStrokeSpec {
+        brush,
+        curve,
+        points,
+        strength: prop_f32(children, "strength").unwrap_or(default_strength),
+        spacing: prop_f32(children, "spacing")
+            .unwrap_or(match brush {
+                SculptBrushKind::Crease | SculptBrushKind::Pinch => 0.16,
+                _ => 0.28,
+            })
+            .clamp(0.08, 1.5),
+        alpha,
+        mirror,
+        level: prop_u32(children, "level").unwrap_or(subdivision_levels) as usize,
     })
 }

@@ -210,7 +210,7 @@ scene3d S05_CoastalOutpost {
 
 Want autonomous agents or technical artists to build hyper-realistic characters, weapons, vessels, props, materials, or complete 3D scenes without touching your Rust `rndr` SDK codebase?
 
-1. **Author** characters (`preset: real` 1024px skin/pores/strand-hair + 63 validated sculpt `slider`s), multi-lane assets (`sdf`, `poly` with `lathe`/`extrude` + `modifier`, hierarchical `part` kitbash, `multires` `stamp`), photoreal `material`s (`forged_steel`, `brushed_brass`, `glazed_ceramic`, `aged_wood`, `carved_marble`, `oiled_leather`, `velvet_cloth`, `human_skin`, `obsidian_glass`), or complete `scene3d` worlds — see [`examples/photoreal_assets.gr`](examples/photoreal_assets.gr).
+1. **Author** characters (`preset: real` 1024px skin/pores/strand-hair + 63 validated sculpt `slider`s), multi-lane assets (`sdf`, `poly` with `lathe`/`extrude` + `modifier`, hierarchical `part` kitbash, `multires` `stamp` and `stroke`), photoreal `material`s (`forged_steel`, `brushed_brass`, `glazed_ceramic`, `aged_wood`, `carved_marble`, `oiled_leather`, `velvet_cloth`, `human_skin`, `obsidian_glass`), or complete `scene3d` worlds — see [`examples/photoreal_assets.gr`](examples/photoreal_assets.gr).
 2. **Self-QA visually** with headless PNG renders (`rndr-script render <file.gr> --out ./previews --sheet ./previews/sheet.png` — automatically renders 3-point PBR studio full-body + portrait / front + back shots for standalone `character` and `asset` files, or pass `--studio`).
 3. **Export SDK-ready glTF `.glb` binaries & manifests** (`rndr-script build <file.gr> --out ./dist`):
    - `scene3d` -> **complete unified `<SceneName>.glb`** (terrain, water, multi-species vegetation, primitives, micro-clutter, 32-part geared heroes, `env_kit` architecture/splines/rocks, and placed characters/assets) + `<SceneName>.scene.json` + modular `env/<SceneName>/{*.glb,manifest.json}`
@@ -251,7 +251,7 @@ For a single file exercising **17 of the 18 `rndr` capabilities** (including nat
 | `character` | Hyper-realistic rigged humans (`Style::Real` 1024px skin/pores/strand-hair, heritage, 63 sculpt sliders, tailored garments) | `.glb` |
 | `canvas3d` | 2D artwork baked onto 3D objects: neon signs, lit windows, stocked shelves, posters and Japanese text | Baked into the scene / `.glb` |
 | `material` | Layered geometry-aware PBR materials with 14 presets, wear masks, clearcoat, sheen, anisotropy & subsurface | `.material.json` |
-| `asset` | Multi-lane 3D assets (`sdf`, `poly` + `lathe`/`extrude` + `modifier`, `part` kitbash, `multires` `stamp`, rigging, LODs) | `.glb`, `.bundle.json` |
+| `asset` | Multi-lane 3D assets (`sdf`, `poly` + `lathe`/`extrude` + `modifier`, `part` kitbash, `multires` `stamp` / `stroke`, rigging, LODs) | `.glb`, `.bundle.json` |
 | `screen` | Native window layouts, sidebars, controls, glass backdrops, and embedded views | Live native UI window |
 | `chart` | Bar, line, area, scatter, pie, donut, and heatmap charts | Interactive chart scene |
 | `graph` | Node-and-edge diagrams with force-directed layout | Positioned graph |

@@ -1132,7 +1132,7 @@ syntax asset {
     prop narrow_band: Float?
     prop smooth_iterations: Int(0..=32)?
     prop auto_smooth: Float?
-    prop subdivision_levels: Int(1..=4)?
+    prop subdivision_levels: Int(1..=5)?
     prop retopo_triangles: Int(0..=100000)?
     prop uv_atlas: Int(64..=4096)?
     prop bake_size: Int(32..=2048)?
@@ -1153,6 +1153,7 @@ syntax asset {
     clause modifier <kind: bevel | subdivide | mirror | solidify | linear_array | radial_array> block PolyModifier
     clause part <name: String> <shape: box | cylinder | grid | lathe | extrude> block KitbashPartSpec
     clause stamp <alpha: soft_dome | scales | rivet_ring | crease_line> at <x: Float> <y: Float> <z: Float> block MultiresStampBlock
+    clause stroke <brush: clay | inflate | pinch | crease | smooth | flatten> block SculptStrokeBlock
     clause attach <name: String> <kind: curved_horn | fang_tooth | claw | tail_spike | armor_plate | wing_membrane> on <bone: String> block AttachSpec?
     clause cloth <name: String> on <bone: String> block ClothSpec?
 }
@@ -1257,6 +1258,28 @@ block MultiresStampBlock {
     prop extent: Float?
     prop strength: Float?
     prop level: Int(0..=4)?
+}
+
+block StrokePt {
+    prop radius: Float?
+    prop pressure: Float?
+}
+
+block SculptStrokeBlock {
+    prop radius: Float?
+    prop pressure: Float?
+    prop strength: Float?
+    prop spacing: Float?
+    prop level: Int(0..=5)?
+    prop mirror: none | x | y | z?
+    prop curve: polyline | spline?
+    prop alpha: soft_dome | wrinkle | crack | pore | scar | image?
+    prop alpha_path: String?
+    prop frequency: Float?
+    prop angle: Float?
+    prop seed: Int(0..=9999999)?
+
+    clause pt <x: Float> <y: Float> <z: Float> block StrokePt?
 }
 
 block AttachSpec {

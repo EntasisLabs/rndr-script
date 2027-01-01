@@ -98,6 +98,9 @@ impl Bundle {
         for canvas in self.canvases3d.values_mut() {
             canvas.resolve_paths(base);
         }
+        for asset in self.assets.values_mut() {
+            asset.resolve_paths(base);
+        }
         self.share_canvases();
     }
 
